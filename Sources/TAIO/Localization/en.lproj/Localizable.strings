@@ -1324,8 +1324,8 @@
 "worker.restart" = "Restart";
 "worker.restarting" = "Restarting…";
 "worker.services" = "Services";
-"worker.services.hint" = "Services start on demand and exit when idle. Stopping or restarting cancels current tasks. Restarting may take a few seconds and does not repeat the task.";
-"worker.stopped" = "Service stopped.";
+"worker.services.hint" = "Services exit when idle. Stop pauses a service until you restart it or reopen TAIO. Restart cancels current tasks without replaying them and may take about 10 seconds.";
+"worker.stopped" = "Paused. Restart in Settings › Modules.";
 "worker.timeout" = "The service stopped responding. Try again.";
 "worker.windows" = "iDock and iTab window list";
 "worker.working" = "Working";

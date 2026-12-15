@@ -1324,8 +1324,8 @@
 "worker.restart" = "再起動";
 "worker.restarting" = "再起動中…";
 "worker.services" = "サービス";
-"worker.services.hint" = "必要なときに起動し、待機後に終了します。停止・再起動すると現在のタスクはキャンセルされます。再起動には数秒かかり、タスクは再実行されません。";
-"worker.stopped" = "サービスを停止しました。";
+"worker.services.hint" = "待機中は自動終了します。停止するとサービスまたは TAIO を再起動するまで一時停止します。再起動には約 10 秒かかることがあり、現在のタスクはキャンセルされ再実行されません。";
+"worker.stopped" = "一時停止中。「設定 › モジュール」で再起動できます。";
 "worker.timeout" = "サービスが応答しないため停止しました。再試行してください。";
 "worker.windows" = "iDock・iTab ウインドウ一覧";
 "worker.working" = "処理中";

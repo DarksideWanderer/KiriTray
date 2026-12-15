@@ -31,6 +31,7 @@ enum WorkerRole: String, Codable, CaseIterable, Identifiable, Sendable {
 }
 
 @objc protocol WorkerRPC {
+    func cancel(_ ticket: UUID)
     func run(_ ticket: UUID, language: String, payload: Data, attachment: Data?, reply: @escaping (Data?, String?) -> Void)
 }
 
@@ -63,6 +64,7 @@ final class WorkerSupervisor: ObservableObject {
         var active = 0
         var issue: String?
         var hosted = false
+        var paused = false
     }
 
     private final class Channel {
@@ -124,7 +126,10 @@ final class WorkerSupervisor: ObservableObject {
         status[role] = Status(issue: L10n.tr("worker.local"), hosted: true)
     }
 
-    func stop(_ role: WorkerRole) { retire(role, error: .stopped, force: true) }
+    func stop(_ role: WorkerRole) {
+        retire(role, error: .stopped, force: true)
+        status[role] = Status(issue: WorkerFailure.stopped.message, paused: true)
+    }
 
     func restart(_ role: WorkerRole) async {
         let previous = status[role]?.pid
@@ -135,6 +140,7 @@ final class WorkerSupervisor: ObservableObject {
             }
         }
         // Never replay the user's previous request.
+        status[role] = Status()
         do {
             let _: pid_t = try await WorkerRequest.ping(role).call(limit: .seconds(20))
         } catch {
@@ -168,13 +174,13 @@ final class WorkerSupervisor: ObservableObject {
         guard let channel = channels[role], let call = channel.calls.removeValue(forKey: ticket) else { return }
         call.continuation.resume(with: result)
         publish(role, channel)
+        if case .failure(let error) = result, error is CancellationError {
+            // Cancelling one selection must not tear down another live query.
+            (channel.connection.remoteObjectProxy as? WorkerRPC)?.cancel(ticket)
+        }
         if channel.calls.isEmpty {
             channel.deadline?.cancel()
             channel.deadline = nil
-            if case .failure(let error) = result, error is CancellationError {
-                retire(role, error: nil)
-                return
-            }
             channel.idle = Task { [weak self, weak channel] in
                 do { try await Task.sleep(for: .seconds(12)) } catch { return }
                 guard let self, let channel, self.channels[role] === channel, channel.calls.isEmpty else { return }
@@ -198,6 +204,7 @@ final class WorkerSupervisor: ObservableObject {
     func request(_ role: WorkerRole, data: Data, attachment: Data?, limit: Duration,
                  progress: @escaping @Sendable (Data) -> Void) async throws -> Data {
         try Task.checkCancellation()
+        guard status[role]?.paused != true else { throw WorkerFailure.stopped }
         let ticket = UUID()
         let result: Data = try await withTaskCancellationHandler {
             try await withCheckedThrowingContinuation { continuation in

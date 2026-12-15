@@ -1324,8 +1324,8 @@
 "worker.restart" = "重启";
 "worker.restarting" = "正在重启…";
 "worker.services" = "独立服务";
-"worker.services.hint" = "服务按需启动，空闲后退出。停止或重启会取消该服务当前的任务。重启可能需要几秒，任务需手动重新发起。";
-"worker.stopped" = "服务已停止。";
+"worker.services.hint" = "空闲时自动退出。停止后会保持暂停，直到手动重启服务或重新打开 TAIO。重启会取消当前任务，可能需约 10 秒，任务不会自动重做。";
+"worker.stopped" = "已暂停。可在“设置 › 模块管理”重启。";
 "worker.timeout" = "服务无响应，已停止。请重试。";
 "worker.windows" = "iDock 与 iTab 窗口列表";
 "worker.working" = "运行中";

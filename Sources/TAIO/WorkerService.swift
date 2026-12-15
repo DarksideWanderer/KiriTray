@@ -5,7 +5,8 @@ import Foundation
 final class WorkerService: NSObject, NSXPCListenerDelegate, WorkerRPC {
     let role: WorkerRole
     private weak var peer: NSXPCConnection?
-    private let work = DispatchQueue(label: "TAIO.service", qos: .userInitiated)
+    private let lock = NSLock()
+    private var tasks = [UUID: Task<Void, Never>]()
 
     init(role: WorkerRole) { self.role = role }
 
@@ -38,13 +39,22 @@ final class WorkerService: NSObject, NSXPCListenerDelegate, WorkerRPC {
         return true
     }
 
+    func cancel(_ ticket: UUID) {
+        let task = lock.withLock { tasks[ticket] }
+        task?.cancel()
+    }
+
     func run(_ ticket: UUID, language: String, payload: Data, attachment: Data?, reply: @escaping (Data?, String?) -> Void) {
         guard let events = peer?.remoteObjectProxy as? WorkerEvents else { reply(nil, nil); return }
         events.progress(ticket, payload: Data())
-        work.async { [role] in
+        UserDefaults.standard.register(defaults: [L10n.preference: language])
+        lock.lock()
+        defer { lock.unlock() }
+        tasks[ticket] = Task.detached(priority: .userInitiated) { [self] in
+            defer { lock.withLock { tasks[ticket] = nil } }
             autoreleasepool {
                 do {
-                    UserDefaults.standard.register(defaults: [L10n.preference: language])
+                    try Task.checkCancellation()
                     let request = try JSONDecoder().decode(WorkerRequest.self, from: payload)
                     guard request.role == role else { throw CocoaError(.fileReadNoPermission) }
                     reply(try request.perform(attachment: attachment) { events.progress(ticket, payload: $0) }, nil)

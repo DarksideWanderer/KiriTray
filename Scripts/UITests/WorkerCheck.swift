@@ -24,6 +24,17 @@ import CoreText
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: false)
         defer { try? FileManager.default.removeItem(at: folder) }
         try Data(repeating: 9, count: 8192).write(to: folder.appending(path: "sample.log"))
+        let appPID: pid_t = try await WorkerRequest.ping(.applications).call()
+        try check(owned(appPID, .applications), "Wrong applications service")
+        try check(WorkerSample(pid: appPID, role: .applications) != nil, "No process metrics")
+        supervisor.stop(.applications)
+        do {
+            let _: pid_t = try await WorkerRequest.ping(.applications).call()
+            throw CheckFailed(message: "Stopped service restarted on next query")
+        } catch let error as WorkerFailure {
+            try check(error.message == WorkerFailure.stopped.message, "Wrong stopped state")
+        }
+        let restart = Task { await supervisor.restart(.applications) }
         let menu: AXWorker.Reply<[MenuBarAccessibilityReader.Item]> = try await WorkerRequest.menuItems([]).call()
         let windows: AXWorker.Reply<[ManagedWindow]> = try await WorkerRequest.dock(getpid(), getpid()).call()
         print("Accessibility in isolated test only", menu.authorized, windows.authorized)
@@ -74,6 +85,15 @@ import CoreText
         let restarted: pid_t = try await WorkerRequest.ping(.junk).call(limit: .seconds(18))
         try check(restarted != junkPID && owned(restarted, .junk), "No recovery")
         print("Crash contained, snapshot retained, restarted", restarted, t.duration(to: .now))
+        await restart.value
+        let newAppPID: pid_t = try await WorkerRequest.ping(.applications).call()
+        try check(owned(newAppPID, .applications) && newAppPID != appPID, "Manual restart failed")
+        let running = Task { () throws -> pid_t in try await WorkerRequest.ping(.applications).call() }
+        running.cancel()
+        _ = try? await running.value
+        let repeated: pid_t = try await WorkerRequest.ping(.applications).call()
+        try check(repeated == newAppPID, "Cancellation invalidated a shared channel")
+        print("Stop, restart and metrics passed")
     }
 
     @MainActor static func main() async {
