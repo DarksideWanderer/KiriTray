@@ -10,6 +10,7 @@ struct SystemSample: Identifiable {
     let id = UUID()
     let date: Date
     let cpu: Double
+    let gpu: Double?
     let memory: Double
     let download: Int64
     let upload: Int64
@@ -96,15 +97,17 @@ struct MetricDemand: OptionSet, Sendable {
     static let capacity = Self(rawValue: 1 << 4)
     static let battery = Self(rawValue: 1 << 5)
     static let details = Self(rawValue: 1 << 6)
-    static let dashboard: Self = [.cpu, .memory, .network, .diskIO]
+    static let temperature = Self(rawValue: 1 << 7)
+    static let dashboard: Self = [.cpu, .memory, .network, .diskIO, .temperature]
     static let full: Self = [.dashboard, .capacity, .battery, .details]
 
     static func label(_ mode: TAIMenuBarDisplayMode) -> Self {
         switch mode {
         case .iconOnly: []
-        case .cpu: .cpu
+        case .cpu: [.cpu, .temperature]
+        case .temperature: .temperature
         case .memory: .memory
-        case .combined: [.cpu, .memory]
+        case .combined: [.cpu, .memory, .temperature]
         case .network: .network
         case .disk: .capacity
         case .battery: .battery
@@ -113,6 +116,7 @@ struct MetricDemand: OptionSet, Sendable {
 
     var interval: TimeInterval? {
         if isEmpty { return nil }
+        if self == .temperature { return 4 }
         return isDisjoint(with: .dashboard) ? 15 : 2
     }
 }
@@ -189,7 +193,7 @@ final class SystemMonitorService: ObservableObject {
                 let now = Date()
                 if let last = samples.last, now.timeIntervalSince(last.date) > 6 { samples.removeAll() }
                 samples.append(SystemSample(
-                    date: now, cpu: value.cpuUsage, memory: value.memoryUsage,
+                    date: now, cpu: value.cpuUsage, gpu: value.gpuUsage, memory: value.memoryUsage,
                     download: value.downloadRate, upload: value.uploadRate,
                     diskRead: value.diskReadRate, diskWrite: value.diskWriteRate
                 ))
@@ -222,8 +226,8 @@ struct SystemMetricsSnapshot: Sendable {
     var localIPAddress = "—"
     var battery = BatterySnapshot()
     var bluetoothDevices: [BluetoothDeviceSnapshot] = []
-    var thermalLevel: Int?
-    var sensorStatus = L10n.tr("no.public.api")
+    var temperatures = TemperatureReadings()
+    var gpuUsage: Double?
     var loadAverages: [Double] = [0, 0, 0]
 }
 
@@ -249,8 +253,7 @@ actor SystemMetricsCollector {
     var localIPAddress = "—"
     var battery = BatterySnapshot()
     var bluetoothDevices: [BluetoothDeviceSnapshot] = []
-    var thermalLevel: Int?
-    var sensorStatus = L10n.tr("no.public.api")
+    private var sensors = TemperatureSensors()
     var loadAverages: [Double] = [0, 0, 0]
     private var previousCPUTicks: CPUTicks?
     private var previousNetwork: (received: UInt64, sent: UInt64, date: Date)?
@@ -291,8 +294,6 @@ actor SystemMetricsCollector {
         }
         if demand.contains(.details), now.timeIntervalSince(lastSlowRead) >= 15 {
             bluetoothDevices = Self.readBluetoothDevices()
-            thermalLevel = Self.readThermalLevel()
-            sensorStatus = thermalLevel.map { L10n.tr("thermal.pressure.level", "\($0)") } ?? L10n.tr("no.public.temperature.api.on.this.system")
             lastSlowRead = Date()
         }
         return SystemMetricsSnapshot(
@@ -317,8 +318,8 @@ actor SystemMetricsCollector {
             localIPAddress: localIPAddress,
             battery: battery,
             bluetoothDevices: bluetoothDevices,
-            thermalLevel: thermalLevel,
-            sensorStatus: sensorStatus,
+            temperatures: demand.contains(.temperature) ? sensors.read(extras: demand.contains(.dashboard)) : .init(),
+            gpuUsage: demand.contains(.details) ? Self.readGPUUsage() : nil,
             loadAverages: loadAverages
         )
     }
@@ -501,11 +502,15 @@ actor SystemMetricsCollector {
         }
     }
 
-    private static func readThermalLevel() -> Int? {
-        var value = 0
-        var size = MemoryLayout<Int>.size
-        guard sysctlbyname("machdep.xcpm.cpu_thermal_level", &value, &size, nil, 0) == 0 else { return nil }
-        return value
+    private static func readGPUUsage() -> Double? {
+        let gpu = IOServiceGetMatchingService(kIOMainPortDefault, IOServiceMatching("IOAccelerator"))
+        guard gpu != IO_OBJECT_NULL else { return nil }
+        defer { IOObjectRelease(gpu) }
+        guard let stats = IORegistryEntryCreateCFProperty(gpu, "PerformanceStatistics" as CFString,
+                                                         kCFAllocatorDefault, 0)?.takeRetainedValue() as? [String: Any],
+              let utilization = (stats["Device Utilization %"] as? NSNumber)?.doubleValue,
+              (0...100).contains(utilization) else { return nil }
+        return utilization / 100
     }
 
     private static func ipv4String(_ address: UnsafePointer<sockaddr>) -> String? {

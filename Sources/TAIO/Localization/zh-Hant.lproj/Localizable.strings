@@ -664,7 +664,6 @@
 "menu.bar.management" = "選單列管理";
 "menu.bar.management.needs.accessibility" = "選單列管理需要輔助使用權限";
 "menu.group" = "選單分組";
-"metal.provides.static.information.utilization.renderer.load.and" = "靜態裝置資訊由 Metal 提供。動態利用率、渲染器佔用和顯存需要機型相關的 IOReport 資料。";
 "microphone" = "麥克風";
 "middle.click.opens.taio.menu" = "滑鼠中鍵顯示 TAIO 選單";
 "min.usage" = "最小佔用";
@@ -736,8 +735,6 @@
 "no.paired.devices.reported" = "沒有讀取到已配對裝置。";
 "no.pending.permissions.for.active.features" = "自動檢查完成。部分權限需要在使用時手動確認。";
 "no.pinned.images" = "貼圖庫為空";
-"no.public.api" = "公開 API 不可用";
-"no.public.temperature.api.on.this.system" = "此系統未提供公開溫度接口";
 "no.quit.history" = "暫無退出歷史";
 "no.readable.menu.shortcuts" = "應用程式沒有提供可讀取的選單快速鍵。";
 "no.related.files.found" = "沒有找到關聯檔案";
@@ -1185,7 +1182,6 @@
 "the.menu.bar.will.reload.some.icons.may" = "系統選單列會重新載入，部分第三方選單列圖示可能短暫消失。";
 "the.no.window.rule.pauses.when.window.counts" = "視窗統計不準確時，“無視窗退出”規則會自動暫停。";
 "the.overlay.intercepts.keystrokes.click.below.to.finish" = "鍵盤按鍵會被遮罩視窗攔截，按一下下方按鈕結束。";
-"thermal.pressure.level" = "系統熱壓力等級 %1$@";
 "this.archive.may.be.encrypted.enter.the.password" = "封存檔可能已加密，請在壓縮選項中填寫密碼後再解壓縮。7Z 加密封存檔需要 7-Zip。";
 "this.format.cannot.encrypt.choose.zip.or.clear" = "目前格式不支援密碼加密，請改用 ZIP 或清空密碼。";
 "this.screenshot.is.unsaved.clearing.removes.it.permanently" = "目前截圖尚未儲存，清除後無法在此恢復。";
@@ -1346,3 +1342,8 @@
 "uninstall.finder.automation" = "未獲准控制 Finder，相關檔案已保留。可在 Finder 中顯示後按 ⌘⌫ 手動移除，或在「自動化」中允許 TAIO 控制 Finder。";
 "uninstall.finder.unconfirmed" = "無法確認 App 是否已進入垃圾桶，相關檔案未移動。請先在 Finder 核對 App 和垃圾桶，再重新整理列表。";
 "uninstall.finder.error" = "Finder 無法完成移動（%1$@），相關檔案未移動。請結束該 App，在 Finder 中選取並按 ⌘⌫，查看系統提示。";
+"monitor.cpu.and.temperature" = "CPU 使用率與溫度";
+"monitor.cpu.temperature" = "CPU 溫度";
+"monitor.temperature.peak" = "目前各元件可用感測器中的最高溫度。";
+"monitor.sensor.unavailable" = "目前無法讀取此元件的溫度。";
+"monitor.gpu.unavailable" = "目前無法讀取 GPU 使用率。";

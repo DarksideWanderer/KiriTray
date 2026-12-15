@@ -19,27 +19,41 @@ struct SystemMonitorView: View {
                 detail: L10n.tr("macos.prompts.on.first.use.of.screen.lock")
             )
 
-            PermissionInlineBanner(
-                permission: .bluetooth,
-                title: L10n.tr("device.details.require.bluetooth.access"),
-                detail: L10n.tr("show.paired.bluetooth.devices.and.connections")
-            )
-
             ScrollView {
                 VStack(spacing: 16) {
                 LazyVGrid(columns: columns, spacing: 16) {
                     MetricCard(title: "CPU", value: TAIOFormat.percent(monitor.snapshot.cpuUsage), symbol: "cpu") {
                         VStack(spacing: 10) {
-                            MetricChart(samples: monitor.samples, keyPath: \.cpu, color: .red)
+                            MetricChart(samples: monitor.samples, value: { $0.cpu }, color: .red).frame(height: 62)
                             HStack {
                                 MetricLegend(title: L10n.tr("user"), value: TAIOFormat.percent(monitor.snapshot.cpuUser), color: .blue)
                                 MetricLegend(title: L10n.tr("system"), value: TAIOFormat.percent(monitor.snapshot.cpuSystem), color: .red)
                                 MetricLegend(title: L10n.tr("idle.systemmonitordashboardview"), value: TAIOFormat.percent(monitor.snapshot.cpuIdle), color: .secondary)
                             }
-                            Text(monitor.processorName)
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
-                                .frame(maxWidth: .infinity, alignment: .leading)
+                            HStack {
+                                Text(monitor.processorName).foregroundStyle(.secondary)
+                                Spacer()
+                                SensorValue(temperature: monitor.snapshot.temperatures.cpu)
+                            }.font(.callout)
+                        }
+                    }
+
+                    if let gpu = monitor.gpuName {
+                        MetricCard(title: "GPU", value: monitor.snapshot.gpuUsage.map(TAIOFormat.percent) ?? "—", symbol: "cpu.fill") {
+                            VStack(spacing: 12) {
+                                Group {
+                                    if monitor.snapshot.gpuUsage != nil {
+                                        MetricChart(samples: monitor.samples, value: { $0.gpu }, color: .purple)
+                                    } else {
+                                        Text(L10n.tr("monitor.gpu.unavailable")).font(.caption).foregroundStyle(.secondary)
+                                    }
+                                }.frame(height: 83)
+                                HStack {
+                                    Text(gpu).foregroundStyle(.secondary)
+                                    Spacer()
+                                    SensorValue(temperature: monitor.snapshot.temperatures.gpu)
+                                }.font(.callout)
+                            }
                         }
                     }
 
@@ -60,6 +74,24 @@ struct SystemMonitorView: View {
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
                                 .frame(maxWidth: .infinity, alignment: .leading)
+                        }
+                    }
+
+                    if monitor.snapshot.battery.isPresent {
+                        MetricCard(
+                            title: L10n.tr("battery"),
+                            value: TAIOFormat.percent(monitor.snapshot.battery.level),
+                            symbol: monitor.snapshot.battery.isCharging ? "battery.100percent.bolt" : "battery.75percent"
+                        ) {
+                            VStack(spacing: 12) {
+                                ProgressView(value: monitor.snapshot.battery.level).tint(.green)
+                                HStack {
+                                    Text(monitor.snapshot.battery.isCharging ? L10n.tr("power.connected") : L10n.tr("running.on.battery"))
+                                        .foregroundStyle(.secondary)
+                                    Spacer()
+                                    SensorValue(temperature: monitor.snapshot.temperatures.battery)
+                                }.font(.callout)
+                            }
                         }
                     }
 
@@ -100,39 +132,16 @@ struct SystemMonitorView: View {
                         }
                     }
 
-                    if monitor.snapshot.battery.isPresent {
-                        MetricCard(
-                            title: L10n.tr("battery"),
-                            value: TAIOFormat.percent(monitor.snapshot.battery.level),
-                            symbol: monitor.snapshot.battery.isCharging ? "battery.100percent.bolt" : "battery.75percent"
-                        ) {
-                            VStack(spacing: 12) {
-                                ProgressView(value: monitor.snapshot.battery.level).tint(.green)
-                                Text(monitor.snapshot.battery.isCharging ? L10n.tr("power.connected") : L10n.tr("running.on.battery"))
-                                    .font(.caption)
-                                    .foregroundStyle(.secondary)
-                                    .frame(maxWidth: .infinity, alignment: .leading)
-                            }
-                        }
-                    }
-
-                    if let gpu = monitor.gpuName {
-                        MetricCard(title: "GPU", value: gpu, symbol: "cpu.fill") {
-                            VStack(alignment: .leading, spacing: 8) {
-                                Text(L10n.tr("metal.provides.static.information.utilization.renderer.load.and"))
-                                    .font(.caption)
-                                    .foregroundStyle(.secondary)
-                                Text(monitor.snapshot.sensorStatus)
-                                    .font(.caption)
-                                    .foregroundStyle(.tertiary)
-                                Spacer()
-                            }
-                        }
-                    }
-
                     MetricCard(title: L10n.tr("bluetooth"), value: L10n.tr("connected", "\(monitor.snapshot.bluetoothDevices.filter(\.isConnected).count)"), symbol: "dot.radiowaves.left.and.right") {
                         VStack(alignment: .leading, spacing: 6) {
-                            if monitor.snapshot.bluetoothDevices.isEmpty {
+                            if permissions.status(for: .bluetooth).requiresAction {
+                                PermissionInlineBanner(
+                                    permission: .bluetooth,
+                                    title: L10n.tr("device.details.require.bluetooth.access"),
+                                    detail: L10n.tr("show.paired.bluetooth.devices.and.connections"),
+                                    inset: false
+                                )
+                            } else if monitor.snapshot.bluetoothDevices.isEmpty {
                                 Text(L10n.tr("no.paired.devices.reported"))
                                     .font(.caption)
                                     .foregroundStyle(.secondary)
@@ -217,6 +226,16 @@ struct SystemMonitorView: View {
     }
 }
 
+private struct SensorValue: View {
+    let temperature: Double?
+
+    var body: some View {
+        Label(TAIOFormat.temperature(temperature), systemImage: "thermometer.medium")
+            .fontWeight(.medium).monospacedDigit()
+            .help(temperature == nil ? L10n.tr("monitor.sensor.unavailable") : L10n.tr("monitor.temperature.peak"))
+    }
+}
+
 private struct MetricCard<Content: View>: View {
     let title: String
     let value: String
@@ -233,27 +252,28 @@ private struct MetricCard<Content: View>: View {
             content.frame(minHeight: 82)
         }
         .padding(16)
-        .frame(maxWidth: .infinity, alignment: .leading)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .toolSurface()
     }
 }
 
 private struct MetricChart: View {
     let samples: [SystemSample]
-    let keyPath: KeyPath<SystemSample, Double>
+    let value: (SystemSample) -> Double?
     let color: Color
 
     var body: some View {
         Chart(samples) { sample in
-            AreaMark(x: .value(L10n.tr("time"), sample.date), y: .value(L10n.tr("value"), sample[keyPath: keyPath]))
-                .foregroundStyle(color.opacity(0.18))
-            LineMark(x: .value(L10n.tr("time"), sample.date), y: .value(L10n.tr("value"), sample[keyPath: keyPath]))
-                .foregroundStyle(color)
+            if let reading = value(sample) {
+                AreaMark(x: .value(L10n.tr("time"), sample.date), y: .value(L10n.tr("value"), reading))
+                    .foregroundStyle(color.opacity(0.18))
+                LineMark(x: .value(L10n.tr("time"), sample.date), y: .value(L10n.tr("value"), reading))
+                    .foregroundStyle(color)
+            }
         }
         .chartYScale(domain: 0...1)
         .chartXAxis(.hidden)
         .chartYAxis(.hidden)
-        .frame(height: 62)
     }
 }
 

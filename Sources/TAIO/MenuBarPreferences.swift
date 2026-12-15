@@ -3,6 +3,7 @@ import SwiftUI
 enum TAIMenuBarDisplayMode: String, CaseIterable, Identifiable {
     case iconOnly
     case cpu
+    case temperature
     case memory
     case network
     case disk
@@ -13,7 +14,8 @@ enum TAIMenuBarDisplayMode: String, CaseIterable, Identifiable {
     var title: String {
         switch self {
         case .iconOnly: L10n.tr("icon.only")
-        case .cpu: "CPU"
+        case .cpu: L10n.tr("monitor.cpu.and.temperature")
+        case .temperature: L10n.tr("monitor.cpu.temperature")
         case .memory: L10n.tr("memory")
         case .network: L10n.tr("network")
         case .disk: L10n.tr("disk")

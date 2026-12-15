@@ -664,7 +664,6 @@
 "menu.bar.management" = "Menu bar management";
 "menu.bar.management.needs.accessibility" = "Menu bar management needs Accessibility";
 "menu.group" = "Menu group";
-"metal.provides.static.information.utilization.renderer.load.and" = "Metal provides static information. Utilization, renderer load and video memory require model-specific IOReport data.";
 "microphone" = "Microphone";
 "middle.click.opens.taio.menu" = "Middle-click opens TAIO menu";
 "min.usage" = "Min. usage";
@@ -736,8 +735,6 @@
 "no.paired.devices.reported" = "No paired devices reported.";
 "no.pending.permissions.for.active.features" = "Automatic checks are complete. Some permissions must be checked manually when needed.";
 "no.pinned.images" = "No pinned images";
-"no.public.api" = "No public API";
-"no.public.temperature.api.on.this.system" = "No public temperature API on this system";
 "no.quit.history" = "No quit history";
 "no.readable.menu.shortcuts" = "No readable menu shortcuts.";
 "no.related.files.found" = "No related files found";
@@ -1185,7 +1182,6 @@
 "the.menu.bar.will.reload.some.icons.may" = "The menu bar will reload. Some icons may briefly disappear.";
 "the.no.window.rule.pauses.when.window.counts" = "The no-window rule pauses when window counts are unreliable.";
 "the.overlay.intercepts.keystrokes.click.below.to.finish" = "The overlay intercepts keystrokes. Click below to finish.";
-"thermal.pressure.level" = "Thermal pressure level %1$@";
 "this.archive.may.be.encrypted.enter.the.password" = "This archive may be encrypted. Enter the password in archive options. Encrypted 7Z requires 7-Zip.";
 "this.format.cannot.encrypt.choose.zip.or.clear" = "This format cannot encrypt. Choose ZIP or clear the password.";
 "this.screenshot.is.unsaved.clearing.removes.it.permanently" = "This screenshot is unsaved. Clearing removes it permanently from this view.";
@@ -1346,3 +1342,8 @@
 "uninstall.finder.automation" = "Finder control was denied. Related files were left in place. Show the app in Finder and press ⌘⌫, or allow TAIO to control Finder under Automation.";
 "uninstall.finder.unconfirmed" = "TAIO could not confirm the move. Related files were left in place. Check the app and the Trash in Finder before refreshing the list.";
 "uninstall.finder.error" = "Finder could not finish the move (%1$@). Related files were left in place. Quit the app, select it in Finder and press ⌘⌫ to see the system prompt.";
+"monitor.cpu.and.temperature" = "CPU Usage & Temperature";
+"monitor.cpu.temperature" = "CPU Temperature";
+"monitor.temperature.peak" = "Highest current sensor reading for each component.";
+"monitor.sensor.unavailable" = "Temperature is unavailable for this component.";
+"monitor.gpu.unavailable" = "GPU usage is unavailable.";

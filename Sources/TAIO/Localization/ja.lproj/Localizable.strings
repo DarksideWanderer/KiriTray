@@ -664,7 +664,6 @@
 "menu.bar.management" = "メニューバー管理";
 "menu.bar.management.needs.accessibility" = "管理にはアクセシビリティが必要です";
 "menu.group" = "メニューグループ";
-"metal.provides.static.information.utilization.renderer.load.and" = "静的情報は Metal から取得。使用率、レンダラー負荷、ビデオメモリには機種固有の IOReport データが必要です。";
 "microphone" = "マイク";
 "middle.click.opens.taio.menu" = "中クリックで TAIO メニュー";
 "min.usage" = "最小使用量";
@@ -736,8 +735,6 @@
 "no.paired.devices.reported" = "ペアリング済みデバイスなし。";
 "no.pending.permissions.for.active.features" = "自動確認が完了しました。一部の権限は使用時に手動で確認してください。";
 "no.pinned.images" = "ピン留めなし";
-"no.public.api" = "公開 API なし";
-"no.public.temperature.api.on.this.system" = "このシステムに公開温度 API はありません";
 "no.quit.history" = "終了履歴なし";
 "no.readable.menu.shortcuts" = "読取可能なメニューキーなし。";
 "no.related.files.found" = "関連ファイルなし";
@@ -1185,7 +1182,6 @@
 "the.menu.bar.will.reload.some.icons.may" = "メニューバーを再読込します。一部のアイコンが一時的に消える場合があります。";
 "the.no.window.rule.pauses.when.window.counts" = "集計が不確かな場合、ウインドウなしの終了ルールを一時停止します。";
 "the.overlay.intercepts.keystrokes.click.below.to.finish" = "入力を遮断中。下のボタンで終了します。";
-"thermal.pressure.level" = "熱負荷レベル %1$@";
 "this.archive.may.be.encrypted.enter.the.password" = "暗号化の可能性があります。圧縮オプションにパスワードを入力してください。暗号化 7Z には 7-Zip が必要です。";
 "this.format.cannot.encrypt.choose.zip.or.clear" = "暗号化できない形式です。ZIP を選ぶかパスワードを消してください。";
 "this.screenshot.is.unsaved.clearing.removes.it.permanently" = "未保存の画像です。消去後ここでは復元できません。";
@@ -1346,3 +1342,8 @@
 "uninstall.finder.automation" = "Finder の操作が許可されていません。関連ファイルは残っています。Finder に表示して ⌘⌫ を押すか、「オートメーション」で TAIO に Finder の操作を許可してください。";
 "uninstall.finder.unconfirmed" = "ゴミ箱への移動を確認できません。関連ファイルは残っています。Finder でアプリとゴミ箱を確認してから一覧を更新してください。";
 "uninstall.finder.error" = "Finder での移動に失敗しました（%1$@）。関連ファイルは残っています。アプリを終了し、Finder で選択して ⌘⌫ を押して案内を確認してください。";
+"monitor.cpu.and.temperature" = "CPU 使用率と温度";
+"monitor.cpu.temperature" = "CPU 温度";
+"monitor.temperature.peak" = "各部品で現在取得できるセンサーの最高温度です。";
+"monitor.sensor.unavailable" = "この部品の温度は現在取得できません。";
+"monitor.gpu.unavailable" = "GPU 使用率を取得できません。";

@@ -44,6 +44,10 @@ Standard ZIP, encrypted ZIP and standard 7Z use system components. ZIP encryptio
 
 Encrypted 7Z, hidden file names and split volumes require 7-Zip. With Homebrew, run `brew install sevenzip`. Set part size to 0 for a single archive. For a split archive, keep all volumes together in `example.7z.parts` and open only `example.7z.001`. Creating RAR archives requires `rar`. GIF conversion requires `ffmpeg`.
 
+## Temperatures
+
+The default menu bar meter shows CPU usage and temperature. Choose CPU Temperature from the display menu for a smaller meter. Open the panel to see GPU and battery temperatures. TAIO shows the hottest available reading for each component, refreshed about every four seconds. Sensor support varies by Mac. Missing readings appear as a dash. No administrator access is required.
+
 ## Permissions and data
 
 - Click the hand icon in the toolbar for the current tool’s permissions and settings paths. Reading the guide does not request access.

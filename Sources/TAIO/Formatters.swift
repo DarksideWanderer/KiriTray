@@ -6,6 +6,11 @@ enum TAIOFormat {
                                    spellsOutZero: false).locale(L10n.current.locale))
     }
 
+    static func temperature(_ degrees: Double?) -> String {
+        guard let degrees, degrees.isFinite, (1...125).contains(degrees) else { return "—" }
+        return "\(Int(degrees.rounded()))°C"
+    }
+
     static func percent(_ value: Double) -> String {
         value.formatted(.percent.precision(.fractionLength(0)).locale(L10n.current.locale))
     }

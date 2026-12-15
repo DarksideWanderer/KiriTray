@@ -211,6 +211,17 @@ struct DashboardMetrics: View {
                     Image(systemName: expanded ? "chevron.up" : "chevron.down")
                         .font(.caption.weight(.semibold)).foregroundStyle(.secondary)
                 }
+                if snapshot.temperatures != TemperatureReadings() {
+                    HStack(spacing: 12) {
+                        temperature("CPU", snapshot.temperatures.cpu)
+                        temperature("GPU", snapshot.temperatures.gpu)
+                        if snapshot.temperatures.battery != nil {
+                            temperature(L10n.tr("battery"), snapshot.temperatures.battery)
+                        }
+                    }
+                    .font(.caption.monospacedDigit())
+                    .help(L10n.tr("monitor.temperature.peak"))
+                }
                 if expanded {
                     Divider()
                     HStack {
@@ -230,6 +241,13 @@ struct DashboardMetrics: View {
         }
         .buttonStyle(PanelButtonStyle())
         .help(expanded ? L10n.tr("hide.details") : L10n.tr("show.disk.i.o.ip.and.uptime"))
+    }
+
+    private func temperature(_ name: String, _ degrees: Double?) -> some View {
+        HStack(spacing: 4) {
+            Text(name).foregroundStyle(.secondary)
+            Text(TAIOFormat.temperature(degrees)).fontWeight(.semibold)
+        }.frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private func rate(_ label: String, _ icon: String, _ rate: Int64) -> some View {

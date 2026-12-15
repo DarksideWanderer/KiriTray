@@ -8,6 +8,7 @@ import SwiftUI
         let directory = URL(fileURLWithPath: CommandLine.arguments[1])
         var snapshot = SystemMetricsSnapshot()
         snapshot.cpuUsage = 0.26
+        snapshot.temperatures = TemperatureReadings(cpu: 43.2, gpu: 38.7, battery: 29.4)
         snapshot.memoryUsage = 0.63
         snapshot.downloadRate = 341_000
         snapshot.uploadRate = 125_000

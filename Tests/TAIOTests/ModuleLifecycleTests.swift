@@ -13,9 +13,11 @@ struct ModuleLifecycleTests {
 
     @Test func statusItemRequestsOnlyDisplayedMetrics() {
         #expect(MetricDemand.label(.iconOnly).interval == nil)
-        #expect(MetricDemand.label(.cpu) == .cpu)
+        #expect(MetricDemand.label(.cpu) == [.cpu, .temperature])
+        #expect(MetricDemand.label(.temperature) == .temperature)
+        #expect(MetricDemand.temperature.interval == 4)
         #expect(MetricDemand.label(.memory) == .memory)
-        #expect(MetricDemand.label(.combined) == [.cpu, .memory])
+        #expect(MetricDemand.label(.combined) == [.cpu, .memory, .temperature])
         #expect(MetricDemand.label(.network) == .network)
         #expect(MetricDemand.label(.battery) == .battery)
         #expect(MetricDemand.label(.disk) == .capacity)
