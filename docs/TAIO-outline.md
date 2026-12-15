@@ -13,7 +13,7 @@
 | 截图、长图与录屏 | [捕获协调](../Sources/TAIO/CaptureCoordinator.swift)、[长图拼接](../Sources/TAIO/LongScreenshot.swift) | 截图尽早定格。长图按实际位移拼接，保留固定区域一次，无法判断时保留已有结果。 |
 | 剪贴板 | [历史管理](../Sources/TAIO/ClipboardStore.swift) | 后台处理图片，串行保存，粘贴前核对前台应用与剪贴板版本。 |
 | 磁盘与应用 | [目录分析](../Sources/TAIO/DiskScanner.swift)、[关联分析](../Sources/TAIO/ApplicationsStore.swift) | 限制结果数量，标明不完整扫描和弱关联，回收前重验文件身份。 |
-| 垃圾筛选 | [扫描范围](../Sources/TAIO/JunkLocations.swift)、[遍历](../Sources/TAIO/JunkScanner.swift)、[保护规则](../Sources/TAIO/JunkPolicy.swift)、[临时索引](../Sources/TAIO/JunkIndex.swift) | 按需扫描，默认不限时间。SQLite 临时索引只存文件路径与元数据，每页 200 项。容量按分配块统计，清理前重验文件身份和应用状态。 |
+| 垃圾筛选 | [扫描范围](../Sources/TAIO/JunkLocations.swift)、[遍历](../Sources/TAIO/JunkScanner.swift)、[保护规则](../Sources/TAIO/JunkPolicy.swift)、[临时索引](../Sources/TAIO/JunkIndex.swift) | 按需扫描，默认不限时间。SQLite 临时索引保存文件路径、元数据和本次勾选状态，每页 200 项。默认仅清理当前范围推荐项，勾选后仅处理所选可清理项，取消选择后不清理。清理前重验文件身份和应用状态，只扣除已移走文件的分配块，保留当前页面。 |
 | 归档 | [任务队列](../Sources/TAIO/ArchiveEngine.swift)、[ZIP](../Sources/TAIO/PasswordZIP.swift)、[7Z](../Sources/TAIO/SevenZip.swift) | 限制并发，拒绝异常路径，暂存完整结果后再交付，保护同名文件。 |
 | 音频 | [设备](../Sources/TAIO/AudioHardware.swift)、[混音会话](../Sources/TAIO/AppMixer.swift)、[应用缓存](../Sources/TAIO/SoundCatalog.swift) | 区分最低音量和硬件静音。按应用保存偏好，按播放进程连接。面板关闭后停止信号检测。 |
 | 界面语言 | [语言选择与资源读取](../Sources/TAIO/Localization.swift)、[翻译](../Sources/TAIO/Localization) | 启动时确定语言，Finder 使用主程序传来的语言代码。内部标识与显示文案分开。 |

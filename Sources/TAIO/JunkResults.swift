@@ -5,29 +5,139 @@ struct JunkResults: View {
     let index: JunkIndex
     @State private var filter = JunkIndex.Filter()
 
-    private var fileMode: Bool {
-        filter.group != nil || filter.risk != nil || !filter.query.isEmpty
+    @State private var listing: JunkIndex.Listing?
+    @State private var listingRevision = 0
+    @State private var editing = false
+    @State private var pending: JunkIndex.Selection?
+    @State private var issue: String?
+
+    private struct Request: Equatable {
+        let filter: JunkIndex.Filter
+        let revision: Int
+    }
+
+    private var fileMode: Bool { filter.showsFiles }
+    private var busy: Bool {
+        editing || store.moving || listing?.filter != filter || listingRevision != store.revision
     }
 
     var body: some View {
-        VStack(spacing: 0) {
-            navigation
-            overview
+        let request = Request(filter: filter, revision: store.revision)
+        return VStack(spacing: 0) {
+            VStack(spacing: 0) {
+                navigation
+                overview
+                Divider()
+                content
+            }.disabled(editing || store.moving)
             Divider()
-            if index.report.matches == 0 {
-                ToolEmptyState(title: L10n.tr("no.matching.files"), symbol: "magnifyingglass",
-                               message: L10n.tr("change.filters.or.choose.another.folder")) {
-                    Button(L10n.tr("adjust.filters")) { store.clear() }
-                }
-            } else if fileMode {
-                JunkFiles(store: store, index: index, filter: $filter)
-            } else if let kind = filter.kind {
-                groups(kind)
+            if store.moving {
+                HStack {
+                    ProgressView(value: Double(store.processed), total: Double(store.planned)).frame(width: 120)
+                    Text(L10n.tr("junk.moving", String(store.processed), String(store.planned)))
+                        .monospacedDigit()
+                    Spacer()
+                    Button(L10n.tr("stop")) { store.stop() }
+                }.padding(.horizontal, ToolStyle.inset).frame(height: 46)
             } else {
-                categories
+                controls.disabled(busy || issue != nil)
             }
-            Divider()
-            HStack {
+            status
+        }
+        .searchable(text: Binding(get: { filter.query }, set: { value in
+            guard !store.moving && !editing && filter.query != value else { return }
+            filter.query = value
+            filter.page = 0
+        }), prompt: L10n.tr("search.name.or.path"))
+        .task(id: request) {
+            pending = nil
+            issue = nil
+            let source = index
+            do {
+                if !request.filter.query.isEmpty && listing?.filter.query != request.filter.query {
+                    try await Task.sleep(for: .milliseconds(180))
+                }
+                let value = try await BackgroundWork.run { try source.listing(request.filter) }
+                guard request.filter == filter && request.revision == store.revision else { return }
+                listing = value
+                listingRevision = request.revision
+                if value.filter.page != filter.page { filter.page = value.filter.page }
+            } catch is CancellationError { }
+            catch { issue = error.localizedDescription }
+        }
+        .confirmationDialog(L10n.tr("move.selection.to.trash.junkview", String(pending?.size.count ?? 0)),
+                            isPresented: Binding(get: { pending != nil }, set: { if !$0 { pending = nil } }),
+                            titleVisibility: .visible, presenting: pending) { confirmation in
+            Button(L10n.tr("move.to.trash.diskspaceview"), role: .destructive) {
+                guard confirmation.scope == filter && !busy else { return }
+                store.trash(confirmation)
+            }
+            Button(L10n.tr("cancel"), role: .cancel) { pending = nil }
+        } message: { confirmation in
+            Text(details(confirmation))
+        }
+    }
+
+    private func details(_ selection: JunkIndex.Selection) -> String {
+        let f = selection.scope
+        let scope = [store.folder?.lastPathComponent ?? L10n.tr("junk.scan.results"), f.kind?.title,
+                     f.group?.owner, f.risk?.title, f.query.isEmpty ? nil : "“\(f.query)”"]
+            .compactMap { $0 }.joined(separator: " › ")
+        let action = selection.automatic ? L10n.tr("junk.confirm.scope", scope)
+            : L10n.tr("junk.confirm.checked", scope, String(selection.review))
+        return action + "\n" + L10n.tr("junk.confirm", TAIOFormat.bytes(selection.size.bytes))
+    }
+
+    private func mark(_ checked: Bool?, scope: JunkIndex.Filter, id: Int64? = nil) {
+        guard !busy, issue == nil else { return }
+        editing = true
+        store.notice = nil
+        let request = filter
+        let source = index
+        Task {
+            defer { editing = false }
+            do {
+                let value = try await BackgroundWork.run {
+                    try source.mark(checked, in: scope, ids: id.map { [$0] })
+                    return try source.listing(request)
+                }
+                if filter == request { listing = value }
+            } catch { issue = error.localizedDescription }
+        }
+    }
+
+    @ViewBuilder private var content: some View {
+        if let issue {
+            ToolEmptyState(title: L10n.tr("action.failed"), symbol: "exclamationmark.triangle", message: issue)
+        } else if fileMode {
+            if let listing, listing.filter == filter {
+                if listing.page.items.isEmpty { empty }
+                else { List(listing.page.items) { item in fileRow(item, page: listing.page) }.listStyle(.inset) }
+            } else {
+                ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
+            }
+        } else if index.summary(filter).total.count == 0 {
+            empty
+        } else if let kind = filter.kind {
+            groups(kind)
+        } else {
+            categories
+        }
+    }
+
+    private var empty: some View {
+        ToolEmptyState(title: L10n.tr("no.matching.files"), symbol: "magnifyingglass",
+                       message: L10n.tr("change.filters.or.choose.another.folder"))
+    }
+
+    private var status: some View {
+        HStack {
+            if let notice = store.notice {
+                Text(notice).help(notice)
+                Spacer()
+                Button { store.notice = nil } label: { Image(systemName: "xmark.circle.fill") }
+                    .buttonStyle(.plain).accessibilityLabel(L10n.tr("close"))
+            } else {
                 if index.report.unreadable > 0 {
                     Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange)
                 }
@@ -38,11 +148,67 @@ struct JunkResults: View {
                 Text(store.days == 0 ? L10n.tr("junk.all.time") : L10n.tr("junk.older", String(store.days)))
                 if store.minimumMiB > 0 { Text("≥ \(store.minimumMiB) MiB") }
             }
-            .font(.caption).monospacedDigit().foregroundStyle(.secondary).padding(.horizontal, ToolStyle.inset)
-            .frame(minHeight: 32)
+        }.font(.caption).monospacedDigit().foregroundStyle(.secondary).lineLimit(1)
+            .padding(.horizontal, ToolStyle.inset).frame(height: 29)
+    }
+
+    private var controls: some View {
+        let choice = listing?.choice ?? .init()
+        let plan = listingRevision == store.revision && listing?.filter == filter ? listing?.selection : nil
+        let count = listing?.selectable ?? 0
+        let hasSelection = choice.selected.count > 0
+        return HStack(spacing: 10) {
+            if choice.manual {
+                Text(L10n.tr("selected", String(choice.selected.count), TAIOFormat.bytes(choice.selected.bytes)))
+                    .monospacedDigit()
+            } else if let plan {
+                Label(L10n.tr("junk.items", String(plan.size.count)), systemImage: "checkmark.circle")
+                    .foregroundStyle(.secondary)
+            } else if !busy {
+                Text(count > 0 ? L10n.tr("junk.select.hint") : L10n.tr("junk.readonly"))
+                    .foregroundStyle(.secondary)
+            }
+            Spacer(minLength: 4)
+            if choice.manual {
+                Button(L10n.tr("junk.restore")) { mark(nil, scope: filter) }
+            }
+            if count > 0 {
+                Button(hasSelection ? L10n.tr("deselect") : L10n.tr("junk.select.all")) {
+                    mark(!hasSelection, scope: filter)
+                }.help(L10n.tr("junk.select.scope"))
+            }
+            Button(plan?.automatic == true
+                   ? L10n.tr("junk.move.recommended", TAIOFormat.bytes(plan?.size.bytes ?? 0))
+                   : L10n.tr("move.to.trash")) {
+                pending = plan
+            }.buttonStyle(.borderedProminent).disabled(plan == nil)
         }
-        .searchable(text: $filter.query, prompt: L10n.tr("search.name.or.path"))
-        .onChange(of: filter.query) { filter.page = 0 }
+        .lineLimit(1).font(.callout).padding(.horizontal, ToolStyle.inset).frame(height: 46)
+    }
+
+    private var pagination: some View {
+        HStack(spacing: 6) {
+            if listing?.page.hasMore == true || filter.page > 0 {
+                Button { filter.page -= 1 } label: { Image(systemName: "chevron.left") }
+                    .disabled(filter.page == 0 || busy).accessibilityLabel(L10n.tr("junk.previous"))
+                Text(String(filter.page + 1)).monospacedDigit()
+                Button { filter.page += 1 } label: { Image(systemName: "chevron.right") }
+                    .disabled(listing?.page.hasMore != true || busy).accessibilityLabel(L10n.tr("junk.next"))
+            }
+        }.fixedSize()
+    }
+
+    private func check(_ title: String, scope: JunkIndex.Filter, summary: JunkSummary,
+                       choice: JunkIndex.Choice) -> some View {
+        let count = summary.selectable.count
+        // Two endpoints give SwiftUI a native mixed-state checkbox for a partially selected group.
+        let values = [choice.selected.count > 0, count > 0 && choice.selected.count == count]
+        let bindings = values.map { state in
+            Binding(get: { state }, set: { value in mark(value, scope: scope) })
+        }
+        return Toggle(title, sources: bindings, isOn: \.self)
+            .labelsHidden().toggleStyle(.checkbox).disabled(count == 0 || busy)
+            .help(count == 0 ? L10n.tr("junk.readonly") : L10n.tr("junk.select.scope"))
     }
 
     private var navigation: some View {
@@ -73,6 +239,7 @@ struct JunkResults: View {
                 }
                 Spacer(minLength: 4)
                 if fileMode {
+                    pagination
                     Picker(L10n.tr("sort"), selection: $filter.oldestFirst) {
                         Text(L10n.tr("largest")).tag(false)
                         Text(L10n.tr("oldest")).tag(true)
@@ -111,7 +278,7 @@ struct JunkResults: View {
                             }
                         }
                         .frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
-                    }.buttonStyle(.plain).disabled(value.count == 0)
+                    }.buttonStyle(.plain).disabled(value.count == 0 && filter.risk != risk)
                         .help(L10n.tr("junk.filter.by", risk.title, String(value.count)))
                 }
             }.lineLimit(1).minimumScaleFactor(0.85).monospacedDigit()
@@ -144,11 +311,12 @@ struct JunkResults: View {
 
     private var categories: some View {
         let categories = index.report.categories
-        let ordered = JunkKind.allCases.filter { categories[$0] != nil }
+        let ordered = JunkKind.allCases.filter { (categories[$0]?.total.count ?? 0) > 0 }
             .sorted { (categories[$0]?.total.bytes ?? 0) > (categories[$1]?.total.bytes ?? 0) }
         return List(ordered) { kind in
             if let summary = categories[kind] {
-                drillRow(title: kind.title, icon: kind.symbol, summary: summary) {
+                drillRow(title: kind.title, icon: kind.symbol, summary: summary,
+                         scope: .init(kind: kind), choice: listing?.categories[kind] ?? .init()) {
                     filter = .init(kind: kind)
                 }
             }
@@ -156,107 +324,58 @@ struct JunkResults: View {
     }
 
     private func groups(_ kind: JunkKind) -> some View {
-        let groups = index.report.groups.filter { $0.key.kind == kind }
+        let groups = index.report.groups.filter { $0.key.kind == kind && $0.value.total.count > 0 }
             .sorted { $0.value.total.bytes > $1.value.total.bytes }
         return List(groups, id: \.key) { group, summary in
-            drillRow(title: group.owner, icon: "app.dashed", summary: summary) {
+            drillRow(title: group.owner, icon: "app.dashed", summary: summary,
+                     scope: .init(kind: kind, group: group), choice: listing?.groups[group] ?? .init()) {
                 filter = .init(kind: kind, group: group)
             }
         }.listStyle(.inset)
     }
 
-    private func drillRow(title: String, icon: String, summary: JunkSummary, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            HStack(spacing: 12) {
-                ToolGlyph(symbol: icon, size: 32)
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(title).font(.headline).lineLimit(1).truncationMode(.middle).help(title)
-                    Text(L10n.tr("junk.items", String(summary.total.count))).font(.caption).foregroundStyle(.secondary)
+    private func drillRow(title: String, icon: String, summary: JunkSummary,
+                          scope: JunkIndex.Filter, choice: JunkIndex.Choice, action: @escaping () -> Void) -> some View {
+        HStack(spacing: 10) {
+            check(title, scope: scope, summary: summary, choice: choice)
+            Button(action: action) {
+                HStack(spacing: 12) {
+                    ToolGlyph(symbol: icon, size: 32)
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(title).font(.headline).lineLimit(1).truncationMode(.middle).help(title)
+                        Text(L10n.tr("junk.items", String(summary.total.count))).font(.caption).foregroundStyle(.secondary)
+                    }
+                    Spacer()
+                    if choice.selected.count > 0 {
+                        Label(TAIOFormat.bytes(choice.selected.bytes), systemImage: "checkmark.square.fill")
+                            .font(.callout).foregroundStyle(Color.accentColor)
+                    } else if summary.recommended.count > 0 && listing?.choice.manual != true {
+                        Label { Text(TAIOFormat.bytes(summary.recommended.bytes)) }
+                        icon: { Image(systemName: JunkRisk.recommended.icon).foregroundStyle(.green) }
+                            .font(.callout).foregroundStyle(.secondary).help(JunkRisk.recommended.title)
+                    } else if summary.selectable.count == 0 {
+                        Label(JunkRisk.protected.title, systemImage: JunkRisk.protected.icon)
+                            .font(.callout).foregroundStyle(.secondary)
+                    } else if (summary.risks[.review]?.count ?? 0) > 0 {
+                        Label { Text(JunkRisk.review.title) }
+                        icon: { Image(systemName: JunkRisk.review.icon).foregroundStyle(.orange) }
+                            .font(.callout).foregroundStyle(.secondary)
+                    }
+                    Text(TAIOFormat.bytes(summary.total.bytes)).fontWeight(.medium).frame(width: 105, alignment: .trailing)
+                    Image(systemName: "chevron.right").font(.caption.bold()).foregroundStyle(.tertiary)
                 }
-                Spacer()
-                if summary.recommended.count > 0 {
-                    Label { Text(TAIOFormat.bytes(summary.recommended.bytes)) }
-                    icon: { Image(systemName: JunkRisk.recommended.icon).foregroundStyle(.green) }
-                        .font(.callout).foregroundStyle(.secondary).help(JunkRisk.recommended.title)
-                } else if summary.risks[.review] != nil {
-                    Label { Text(JunkRisk.review.title) }
-                    icon: { Image(systemName: JunkRisk.review.icon).foregroundStyle(.orange) }
-                        .font(.callout).foregroundStyle(.secondary)
-                } else {
-                    Label(JunkRisk.protected.title, systemImage: JunkRisk.protected.icon).font(.callout).foregroundStyle(.secondary)
-                }
-                Text(TAIOFormat.bytes(summary.total.bytes)).fontWeight(.medium).frame(width: 105, alignment: .trailing)
-                Image(systemName: "chevron.right").font(.caption.bold()).foregroundStyle(.tertiary)
-            }
-            .lineLimit(1).monospacedDigit().padding(.vertical, 2).contentShape(Rectangle())
-        }.buttonStyle(.plain)
-            .alignmentGuide(.listRowSeparatorLeading) { _ in 44 }
-    }
-}
-
-private struct JunkFiles: View {
-    @ObservedObject var store: JunkStore
-    let index: JunkIndex
-    @Binding var filter: JunkIndex.Filter
-    @State private var loaded: JunkIndex.Filter?
-    @State private var page = JunkIndex.Page()
-    @State private var error: String?
-    @State private var selected = Set<String>()
-    @State private var pending: Confirmation?
-
-    private struct Confirmation {
-        let selection: JunkIndex.Selection
-        let size: JunkSize
-        let description: String
+                .lineLimit(1).monospacedDigit().padding(.vertical, 2).contentShape(Rectangle())
+            }.buttonStyle(.plain)
+        }
+        .alignmentGuide(.listRowSeparatorLeading) { _ in 68 }
     }
 
-    var body: some View {
-        let request = filter
-        return VStack(spacing: 0) {
-            if let error {
-                ToolEmptyState(title: L10n.tr("action.failed"), symbol: "exclamationmark.triangle", message: error)
-            } else if loaded != filter {
-                ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
-            } else if page.items.isEmpty {
-                ToolEmptyState(title: L10n.tr("no.matching.files"), symbol: "magnifyingglass",
-                               message: L10n.tr("change.filters.or.choose.another.folder"))
-            } else {
-                List(page.items) { item in fileRow(item) }.listStyle(.inset)
-                Divider()
-                controls
-            }
-        }
-        .task(id: request) {
-            selected.removeAll()
-            pending = nil
-            error = nil
-            loaded = nil
-            do {
-                if !request.query.isEmpty { try await Task.sleep(for: .milliseconds(200)) }
-                let source = index
-                page = try await BackgroundWork.run { try source.page(request) }
-                loaded = request
-            } catch is CancellationError { }
-            catch { self.error = error.localizedDescription }
-        }
-        .confirmationDialog(L10n.tr("move.selection.to.trash.junkview", String(pending?.size.count ?? 0)),
-                            isPresented: Binding(get: { pending != nil }, set: { if !$0 { pending = nil } }),
-                            titleVisibility: .visible, presenting: pending) { confirmation in
-            Button(L10n.tr("move.to.trash.diskspaceview"), role: .destructive) {
-                store.trash(confirmation.selection, count: confirmation.size.count)
-            }
-            Button(L10n.tr("cancel"), role: .cancel) { pending = nil }
-        } message: { confirmation in
-            Text(confirmation.description + "\n" + L10n.tr("junk.confirm", TAIOFormat.bytes(confirmation.size.bytes)))
-        }
-    }
-
-    private func fileRow(_ item: JunkCandidate) -> some View {
+    private func fileRow(_ item: JunkCandidate, page: JunkIndex.Page) -> some View {
         let risk = item.reason.risk
         return HStack(spacing: 10) {
-            Toggle(item.url.lastPathComponent, isOn: Binding(get: { selected.contains(item.id) }, set: { value in
-                if value { selected.insert(item.id) } else { selected.remove(item.id) }
-            })).labelsHidden().toggleStyle(.checkbox).disabled(risk == .protected)
+            Toggle(item.url.lastPathComponent, isOn: Binding(get: { page.checked.contains(item.rowID) }, set: { value in
+                mark(value, scope: filter, id: item.rowID)
+            })).labelsHidden().toggleStyle(.checkbox).disabled(risk == .protected || busy)
             VStack(alignment: .leading, spacing: 3) {
                 Text(item.url.lastPathComponent).lineLimit(1).truncationMode(.middle)
                 Text(item.url.deletingLastPathComponent().path).font(.caption).foregroundStyle(.secondary)
@@ -274,45 +393,5 @@ private struct JunkFiles: View {
             }.labelStyle(.iconOnly).buttonStyle(.borderless)
         }.padding(.vertical, 4)
             .alignmentGuide(.listRowSeparatorLeading) { _ in 26 }
-    }
-
-    private var controls: some View {
-        let checked = page.items.filter { selected.contains($0.id) }
-        let size = JunkSize(count: checked.count, bytes: checked.reduce(0) { $0 + $1.snapshot.allocated })
-        let recommended = index.summary(filter).recommended
-        let selectable = JunkReport.bulkIDs(page.items)
-        return HStack(spacing: 9) {
-            if page.hasMore || filter.page > 0 {
-                Button { filter.page -= 1 } label: { Image(systemName: "chevron.left") }
-                    .disabled(filter.page == 0 || !selected.isEmpty).accessibilityLabel(L10n.tr("junk.previous"))
-                Text(String(filter.page + 1)).monospacedDigit()
-                Button { filter.page += 1 } label: { Image(systemName: "chevron.right") }
-                    .disabled(!page.hasMore || !selected.isEmpty).accessibilityLabel(L10n.tr("junk.next"))
-            }
-            if checked.isEmpty {
-                Text(L10n.tr("junk.items", String(page.items.count))).font(.callout).foregroundStyle(.secondary)
-                Spacer()
-                if !selectable.isEmpty {
-                    Button(L10n.tr("junk.select.page")) { selected = selectable }
-                }
-                if filter.risk == .recommended && filter.query.isEmpty && recommended.count > 0 {
-                    Button(L10n.tr("junk.move.recommended", TAIOFormat.bytes(recommended.bytes))) {
-                        let scope = filter.group?.owner ?? filter.kind?.title ?? L10n.tr("junk.scan.results")
-                        pending = Confirmation(selection: .recommended(filter), size: recommended,
-                                               description: L10n.tr("junk.confirm.scope", scope))
-                    }.disabled(store.moving)
-                }
-            } else {
-                Text(L10n.tr("selected", String(size.count), TAIOFormat.bytes(size.bytes))).font(.callout)
-                Spacer()
-                Button(L10n.tr("deselect")) { selected.removeAll() }
-                Button(L10n.tr("move.to.trash")) {
-                    let names = checked.prefix(3).map(\.url.lastPathComponent).formatted(.list(type: .and).locale(L10n.current.locale))
-                    pending = Confirmation(selection: .individual(checked), size: size,
-                                           description: names + (checked.count > 3 ? L10n.tr("and.more") : ""))
-                }
-            }
-        }
-        .lineLimit(1).padding(.horizontal, ToolStyle.inset).frame(minHeight: 46)
     }
 }

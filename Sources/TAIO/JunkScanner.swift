@@ -124,6 +124,10 @@ struct JunkSummary: Sendable, Codable {
     var total = JunkSize()
     var risks = [JunkRisk: JunkSize]()
     var recommended: JunkSize { risks[.recommended, default: JunkSize()] }
+    var selectable: JunkSize {
+        let blocked = risks[.protected] ?? JunkSize()
+        return JunkSize(count: total.count - blocked.count, bytes: total.bytes - blocked.bytes)
+    }
 
     mutating func add(_ item: JunkCandidate, count: Int) {
         total.add(item.snapshot.allocated, count: count)
@@ -137,6 +141,7 @@ struct JunkCandidate: Identifiable, Sendable, Codable {
     let group: JunkGroup
     let reason: JunkReason
     let snapshot: FileSnapshot
+    var rowID: Int64 = 0
     var url: URL { URL(fileURLWithPath: path, isDirectory: false) }
     var kind: JunkKind { group.kind }
     var id: String { path }

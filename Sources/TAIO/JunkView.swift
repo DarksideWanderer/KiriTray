@@ -5,14 +5,14 @@ struct JunkView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            if store.scanning || store.moving {
+            if store.scanning {
                 progress
             } else if let index = store.index {
                 JunkResults(store: store, index: index)
             } else {
                 launcher
             }
-            if let notice = store.notice {
+            if let notice = store.notice, store.index == nil {
                 Divider()
                 Label(notice, systemImage: "info.circle").font(.callout).padding(12)
             }
@@ -28,17 +28,12 @@ struct JunkView: View {
 
     private var progress: some View {
         VStack(spacing: 14) {
-            if store.moving {
-                ProgressView(value: Double(store.processed), total: Double(store.planned)).frame(width: 240)
-                Text(L10n.tr("junk.moving", String(store.processed), String(store.planned)))
-            } else {
-                ProgressView()
-                if let progress = store.progress {
-                    Text(L10n.tr("checking", progress.folder)).font(.headline)
-                    Text(L10n.tr("checked.matched", String(progress.scanned), String(progress.matches),
-                                 TAIOFormat.bytes(progress.bytes))).monospacedDigit().foregroundStyle(.secondary)
-                } else { Text(L10n.tr("checking.files")) }
-            }
+            ProgressView()
+            if let progress = store.progress {
+                Text(L10n.tr("checking", progress.folder)).font(.headline)
+                Text(L10n.tr("checked.matched", String(progress.scanned), String(progress.matches),
+                             TAIOFormat.bytes(progress.bytes))).monospacedDigit().foregroundStyle(.secondary)
+            } else { Text(L10n.tr("checking.files")) }
             Button(L10n.tr("stop")) { store.stop() }
         }.frame(maxWidth: .infinity, maxHeight: .infinity)
     }

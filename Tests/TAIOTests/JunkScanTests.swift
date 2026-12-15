@@ -185,7 +185,8 @@ struct JunkScanTests {
         #expect(locked.report.summary.risks[.protected]?.count == 1)
         #expect(locked.report.summary.recommended.count == 0)
         let index = try JunkIndex.build(plan: plan, running: [])
-        let result = try index.remove(.recommended(.init(risk: .recommended)), running: { nil },
+        let planForTrash = try #require(index.listing(.init(risk: .recommended)).selection)
+        let result = try index.remove(planForTrash, running: { nil },
                                       move: { _ in Issue.record("Unverified activity") })
         #expect(result.skipped == 1 && result.moved == 0)
     }
@@ -206,15 +207,16 @@ struct JunkScanTests {
         #expect(Set(first.items.map(\.id)).isDisjoint(with: second.items.map(\.id)))
         #expect((first.items + second.items).allSatisfy { $0.isCurrent() })
         let hit = try index.page(.init(query: "100%_test"))
-        let allPages = try index.remove(.recommended(.init(group: group, risk: .recommended, page: 1)),
+        let choice = try #require(index.listing(.init(group: group, risk: .recommended, page: 1)).selection)
+        let allPages = try index.remove(choice,
                                         running: { [] }, move: { url in
             #expect(url.deletingLastPathComponent().lastPathComponent == "Foo")
         })
         #expect(allPages.moved == JunkIndex.Page.capacity + 3)
         #expect(allPages.skipped == 0)
-        #expect(throws: Error.self) {
-            try index.remove(.recommended(.init(risk: .review)), move: { _ in Issue.record("Review bulk") })
-        }
+        #expect(try index.listing(.init(risk: .review)).selection == nil)
+        #expect(index.report.matches == 1)
+        #expect(try index.listing(.init(group: group, page: 1)).filter.page == 0)
         #expect(hit.items.count == 1)
         #expect(hit.items.first?.group.owner == "Bar")
         #expect(try index.page(.init(query: "' OR 1=1 --")).items.isEmpty)
@@ -233,13 +235,16 @@ struct JunkScanTests {
         try file(base, "Example/late.cache")
         var selected = JunkIndex.Filter(group: .init(kind: .cache, owner: "Example"), risk: .recommended)
         var called = [URL]()
-        let moved = try index.remove(.recommended(selected), running: { [] }, move: { called.append($0) })
+        let plan = try #require(index.listing(selected).selection)
+        let moved = try index.remove(plan, running: { [] }, move: { called.append($0) })
         #expect(called == [expected])
         #expect(moved.moved == 1 && moved.skipped == 1)
-        let busy = try index.remove(.recommended(selected), running: { ["example"] }, move: { _ in Issue.record("Started app") })
-        #expect(busy.skipped == 2 && busy.moved == 0)
+        let remaining = try #require(index.listing(selected).selection)
+        let busy = try index.remove(remaining, running: { ["example"] }, move: { _ in Issue.record("Started app") })
+        #expect(busy.skipped == 1 && busy.moved == 0)
         selected.query = "safe"
-        #expect(throws: Error.self) { try index.remove(.recommended(selected), move: { _ in Issue.record("Search changed") }) }
+        #expect(try index.listing(selected).selection == nil)
+        #expect(throws: Error.self) { try index.remove(plan, move: { _ in Issue.record("Stale confirmation") }) }
         #expect(try String(contentsOf: changed, encoding: .utf8) == "replacement")
     }
 
@@ -256,10 +261,14 @@ struct JunkScanTests {
         let plan = JunkLocations.Plan(roots: [.init(url: cache, kind: .cache)])
         let index = try JunkIndex.build(plan: plan, running: [])
         let candidates = try index.page(.init()).items.filter { $0.path != untouched.path }
-        let result = try index.remove(.individual(candidates), running: { [] }) { url in
+        try index.mark(true, in: .init(), ids: candidates.map(\.rowID))
+        let chosen = try #require(index.listing(.init()).selection)
+        #expect(chosen.size.count == 2 && chosen.review == 1)
+        let result = try index.remove(chosen, running: { [] }) { url in
             try fm.moveItem(at: url, to: destination.appending(path: url.lastPathComponent))
         }
-        #expect(result.moved == 2 && result.skipped == 1)
+        #expect(result.moved == 2 && result.skipped == 0)
+        #expect(index.report.matches == 2 && index.report.summary.recommended.count == 1)
         for url in [selected, review] {
             #expect(!fm.fileExists(atPath: url.path))
             #expect(fm.fileExists(atPath: destination.appending(path: url.lastPathComponent).path))
@@ -274,11 +283,119 @@ struct JunkScanTests {
         defer { try? fm.removeItem(at: base) }
         for i in 0..<5 { try file(base, "Example/\(i).cache") }
         let index = try JunkIndex.build(plan: .init(roots: [.init(url: base, kind: .cache)]), running: [])
+        let choice = try #require(index.listing(.init(risk: .recommended)).selection)
         let result = try await Task.detached {
-            try index.remove(.recommended(.init(risk: .recommended)), running: { [] }, move: { _ in
+            try index.remove(choice, running: { [] }, move: { _ in
                 withUnsafeCurrentTask { $0?.cancel() }
             })
         }.value
         #expect(result.stopped && result.moved == 1)
+        #expect(index.report.matches == 4)
+        #expect(try index.page(.init()).items.count == 4)
+    }
+
+    @Test func manualNoneIsDifferentFromRecommendationsAndIsScoped() throws {
+        let base = try folder()
+        defer { try? fm.removeItem(at: base) }
+        let cache = base.appending(path: "Cache")
+        let other = base.appending(path: "Other")
+        let selected = try file(cache, "Example/old.cache")
+        let manual = try file(cache, "Example/review", days: 3)
+        let locked = try file(cache, "Example/secrets.sqlite")
+        let leftover = try file(other, "Example/residual")
+        let index = try JunkIndex.build(plan: .init(roots: [
+            .init(url: cache, kind: .cache), .init(url: other, kind: .residual)
+        ]), running: [])
+        let caches = JunkIndex.Filter(kind: .cache)
+        let leftovers = JunkIndex.Filter(kind: .residual)
+        let group = JunkGroup(kind: .cache, owner: "Example")
+        let scoped = JunkIndex.Filter(kind: .cache, group: group)
+        let automatic = try #require(index.listing(.init()).selection)
+        #expect(automatic.automatic && automatic.size.count == 1)
+        try index.mark(true, in: leftovers)
+        #expect(try index.listing(caches).selection?.automatic == true)
+        try index.mark(true, in: caches)
+        let both = try index.listing(.init())
+        #expect(both.selection?.size.count == 3 && both.selection?.review == 2)
+        #expect(both.categories[.cache]?.selected.count == 2)
+        #expect(try index.listing(caches).groups[group]?.selected.count == 2)
+        #expect(try index.listing(scoped).page.checked.count == 2)
+        try index.mark(false, in: scoped)
+        let off = try index.listing(caches)
+        #expect(off.choice.manual && off.selection == nil)
+        #expect(try index.listing(.init()).selection?.size.count == 1)
+        try index.mark(false, in: leftovers)
+        #expect(try index.listing(.init()).selection == nil)
+        #expect(throws: Error.self) { try index.remove(automatic, move: { _ in Issue.record("Stale plan") }) }
+        try index.mark(nil, in: caches)
+        #expect(try index.listing(caches).selection?.automatic == true)
+        try index.mark(true, in: leftovers)
+        try index.mark(true, in: caches)
+        let chosen = try #require(index.listing(caches).selection)
+        var moved = Set<URL>()
+        let result = try index.remove(chosen, running: { [] }, move: { moved.insert($0) })
+        #expect(result.moved == 2 && moved == [selected, manual])
+        #expect(index.report.matches == 2 && index.report.summary.recommended.count == 0)
+        #expect(index.summary(caches).total.bytes == FileSnapshot(locked)?.allocated)
+        #expect(try index.listing(caches).selection == nil)
+        #expect(try index.listing(leftovers).selection?.size.count == 1)
+        #expect(try index.page(.init()).items.map(\.path).sorted() == [locked.path, leftover.path].sorted())
+    }
+
+    @Test func searchAndRiskAreHardLimitsForAutomaticAndManualCleanup() throws {
+        let base = try folder()
+        defer { try? fm.removeItem(at: base) }
+        let auto = try file(base, "A/target.cache")
+        let review = try file(base, "A/target.review", days: 2)
+        let other = try file(base, "B/not-a-match")
+        let index = try JunkIndex.build(plan: .init(roots: [.init(url: base, kind: .cache)]), running: [])
+        let search = JunkIndex.Filter(kind: .cache, query: "target.")
+        let plan = try #require(index.listing(search).selection)
+        #expect(plan.automatic && plan.size.count == 1)
+        let removed = try index.remove(plan, running: { [] }, move: { #expect($0 == auto) })
+        #expect(removed.moved == 1)
+        try index.mark(true, in: .init())
+        let reviewed = JunkIndex.Filter(kind: .cache, risk: .review, query: "target.")
+        let choice = try #require(index.listing(reviewed).selection)
+        #expect(!choice.automatic && choice.size.count == 1 && choice.review == 1)
+        _ = try index.remove(choice, running: { [] }, move: { #expect($0 == review) })
+        #expect(try index.listing(reviewed).selection == nil)
+        #expect(try index.page(.init()).items.map(\.path) == [other.path])
+        #expect(try index.listing(.init()).selection?.size.count == 1)
+    }
+
+    @Test func crossPageSelectionKeepsPositionAndFailedFiles() throws {
+        let base = try folder()
+        defer { try? fm.removeItem(at: base) }
+        for i in 0..<(JunkIndex.Page.capacity + 3) { try file(base, "Example/\(i).log") }
+        let index = try JunkIndex.build(plan: .init(roots: [.init(url: base, kind: .cache)]), running: [])
+        let group = JunkGroup(kind: .cache, owner: "Example")
+        let first = JunkIndex.Filter(kind: .cache, group: group, oldestFirst: true)
+        var last = first
+        last.page = 1
+        let head = try #require(index.page(first).items.first)
+        let tail = try #require(index.page(last).items.last)
+        try index.mark(true, in: first, ids: [head.rowID])
+        try index.mark(true, in: last, ids: [tail.rowID])
+        let list = try index.listing(last)
+        #expect(list.page.checked == [tail.rowID])
+        let choice = try #require(list.selection)
+        #expect(choice.size.count == 2)
+        let original = index.report.totalBytes
+        let result = try index.remove(choice, running: { [] }, move: { url in
+            if url == tail.url { throw CocoaError(.fileWriteNoPermission) }
+            #expect(url == head.url)
+        })
+        #expect(result.moved == 1 && result.skipped == 1)
+        let updated = try index.listing(last)
+        #expect(updated.filter == last && updated.page.items.count == 2)
+        #expect(updated.page.checked == [tail.rowID])
+        #expect(index.report.totalBytes == original - head.snapshot.allocated)
+        #expect(index.summary(last).total.bytes == index.report.totalBytes)
+        try index.mark(true, in: last, ids: updated.page.items.map(\.rowID))
+        let final = try #require(index.listing(last).selection)
+        _ = try index.remove(final, running: { [] }, move: { _ in })
+        let clamped = try index.listing(last)
+        #expect(clamped.filter == first && clamped.page.items.count == JunkIndex.Page.capacity)
     }
 }

@@ -8,6 +8,7 @@ final class JunkStore: ObservableObject {
     @Published private(set) var progress: JunkScanner.Progress?
     @Published private(set) var processed = 0
     @Published private(set) var planned = 0
+    @Published private(set) var revision = 0
     @Published var notice: String?
     @Published var folder: URL?
     @Published var days = 0
@@ -22,10 +23,10 @@ final class JunkStore: ObservableObject {
         notice = nil
     }
 
-    func scan(keepingNotice: Bool = false) {
+    func scan() {
         guard !scanning, !moving else { return }
         index = nil
-        if !keepingNotice { notice = nil }
+        notice = nil
         scanning = true
         let token = UUID()
         generation = token
@@ -55,10 +56,11 @@ final class JunkStore: ObservableObject {
 
     func stop() { task?.cancel() }
 
-    func trash(_ selection: JunkIndex.Selection, count: Int) {
-        guard let index, !moving, !scanning, count > 0 else { return }
+    func trash(_ selection: JunkIndex.Selection) {
+        guard let index, !moving, !scanning else { return }
+        notice = nil
         moving = true
-        planned = count
+        planned = selection.size.count
         processed = 0
         let token = UUID()
         generation = token
@@ -80,8 +82,7 @@ final class JunkStore: ObservableObject {
             } catch { notice = error.localizedDescription }
             moving = false
             task = nil
-            self.index = nil
-            if !Task.isCancelled { scan(keepingNotice: true) }
+            revision += 1
         }
     }
 }
