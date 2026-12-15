@@ -75,7 +75,9 @@ final class SoundStore: ObservableObject {
                 Task { @MainActor in self?.powerChanged(name) }
             })
         }
-        automatic = preferences.object(forKey: Self.automaticKey) as? Bool ?? true
+        // Opening TAIO must not create a process tap before the user enables
+        // the mixer. Individual apps still default to enabled within the mixer.
+        automatic = preferences.bool(forKey: Self.automaticKey)
         refresh()
     }
 

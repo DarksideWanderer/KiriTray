@@ -4,6 +4,7 @@ extension Notification.Name { static let taioNavigate = Notification.Name("TAIO.
 
 struct ContentView: View {
     let services: TAIOAppServices
+    @State private var permissionSection: AppSection?
     @State private var selection: AppSection? = .overview
 
     var body: some View {
@@ -24,6 +25,15 @@ struct ContentView: View {
             destination(section)
                 .id(section)
                 .navigationTitle(section.title)
+                .toolbar {
+                    if !section.permissionGuide.isEmpty {
+                        Button(L10n.tr("permissions"), systemImage: "hand.raised") { permissionSection = section }
+                            .help(L10n.tr("permissions")).accessibilityIdentifier("permissions.guide")
+                    }
+                }
+                .sheet(item: $permissionSection) { tool in
+                    PermissionGuide(title: tool.title, ids: tool.permissionGuide).environmentObject(services.permissions)
+                }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .background(Color(nsColor: .windowBackgroundColor))
         }
@@ -45,7 +55,7 @@ struct ContentView: View {
         case .sound: SoundView()
         case .junk: JunkView()
         case .disk: DiskSpaceView().environmentObject(services.diskScanner)
-        case .applications: ApplicationsView().environmentObject(services.applications)
+        case .applications: ApplicationsView().environmentObject(services.applications).environmentObject(services.permissions)
         case .clipboard: ClipboardView().environmentObject(services.clipboard).environmentObject(services.permissions)
         case .archives: ArchiveView().environmentObject(services.archives)
         case .screenshot:
@@ -61,6 +71,29 @@ struct ContentView: View {
         case .menuBar: MenuBarManagerView().environmentObject(services.menuBarManager).environmentObject(services.permissions)
         case .automation: AppOffView().environmentObject(services.appOff).environmentObject(services.permissions)
         case .permissions: PermissionCenterView().environmentObject(services.permissions)
+        }
+    }
+}
+
+extension AppSection {
+    // Contextual help is separate from the setup checklist. Viewing a page
+    // neither requests these permissions nor makes them prerequisites.
+    var permissionGuide: [PermissionID] {
+        switch self {
+        case .overview, .permissions: []
+        case .applications: [.appManagement, .filesAndFolders]
+        case .finder: [.finderExtension, .filesAndFolders, .automation, .accessibility, .inputMonitoring]
+        case .screenshot: [.screenRecording, .microphone, .accessibility, .filesAndFolders]
+        case .disk, .junk: [.filesAndFolders, .fullDiskAccess]
+        case .archives: [.filesAndFolders]
+        case .clipboard: [.accessibility, .filesAndFolders]
+        case .shortcuts: [.accessibility, .inputMonitoring]
+        case .windows: [.accessibility, .screenRecording]
+        case .iTab: [.accessibility, .screenRecording, .inputMonitoring]
+        case .menuBar: [.accessibility, .screenRecording, .loginItems]
+        case .sound: [.systemAudio]
+        case .system: [.bluetooth, .automation, .localNetwork, .accessibility]
+        case .automation: [.screenRecording, .loginItems]
         }
     }
 }

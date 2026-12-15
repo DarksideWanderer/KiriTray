@@ -9,3 +9,4 @@
 "NSNetworkVolumesUsageDescription" = "선택한 네트워크 및 클라우드 폴더에서 파일 관리와 용량 스캔에 사용합니다.";
 "NSRemovableVolumesUsageDescription" = "선택한 외장 디스크에서 파일 생성, 복사, 이동 및 용량 스캔에 사용합니다.";
 "NSScreenCaptureUsageDescription" = "선택한 영역, 윈도우 또는 디스플레이를 캡처합니다.";
+"NSLocalNetworkUsageDescription" = "휴대폰 모니터링을 시작하면 같은 로컬 네트워크에서 링크를 가진 기기가 시스템 지표를 볼 수 있습니다.";

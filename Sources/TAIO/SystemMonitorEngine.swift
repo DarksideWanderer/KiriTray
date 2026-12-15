@@ -3,6 +3,7 @@ import Darwin
 import IOKit
 import IOKit.ps
 import IOBluetooth
+import CoreBluetooth
 import Metal
 
 struct SystemSample: Identifiable {
@@ -484,7 +485,8 @@ actor SystemMetricsCollector {
     }
 
     private static func readBluetoothDevices() -> [BluetoothDeviceSnapshot] {
-        guard let devices = IOBluetoothDevice.pairedDevices() as? [IOBluetoothDevice] else { return [] }
+        guard CBManager.authorization == .allowedAlways,
+              let devices = IOBluetoothDevice.pairedDevices() as? [IOBluetoothDevice] else { return [] }
         return devices.compactMap { device in
             guard let address = device.addressString else { return nil }
             return BluetoothDeviceSnapshot(

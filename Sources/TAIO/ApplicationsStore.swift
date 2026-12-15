@@ -55,6 +55,48 @@ struct RelatedFile: Codable, Identifiable, Hashable, Sendable {
     }
 }
 
+struct AppRemovalFailure: LocalizedError {
+    let target: URL
+    let permission: PermissionID?
+    let movedCount: Int
+    let appMoved: Bool
+    let underlying: Error?
+
+    init(file: RelatedFile, movedCount: Int, appMoved: Bool = false, error: Error?) {
+        self.appMoved = appMoved
+        target = file.url
+        self.movedCount = movedCount
+        underlying = error
+        let path = file.url.standardizedFileURL.path
+        if let error, PermissionID.isAccessDenied(error), !path.hasPrefix("/System/"), !path.hasPrefix("/usr/") {
+            permission = file.category == .application ? .appManagement : .filesAndFolders
+        } else {
+            permission = nil
+        }
+    }
+
+    var title: String {
+        if appMoved { return L10n.tr("permission.uninstall.partial") }
+        if permission == .appManagement { return L10n.tr("permission.uninstall.blocked") }
+        return L10n.tr("uninstall.failed")
+    }
+
+    var errorDescription: String? {
+        var lines = [target.path]
+        if !appMoved && (movedCount > 0 || underlying == nil) {
+            lines.append(L10n.tr("moved.the.rest.were.left.in.place.analyze", "\(movedCount)"))
+        }
+        if permission == .appManagement {
+            lines.append(L10n.tr("permission.uninstall.denied"))
+        } else if permission == .filesAndFolders {
+            lines.append(L10n.tr("permission.file.denied"))
+        } else if let underlying {
+            lines.append(underlying.localizedDescription)
+        }
+        return lines.joined(separator: "\n\n")
+    }
+}
+
 @MainActor
 final class ApplicationsStore: ObservableObject {
     @Published private(set) var applications: [InstalledApplication] = []
@@ -86,10 +128,21 @@ final class ApplicationsStore: ObservableObject {
     private let discover: (@Sendable () throws -> [InstalledApplication])?
     private let findRelated: (@Sendable (InstalledApplication) throws -> [RelatedFile])?
 
+    typealias Recycler = @MainActor ([URL]) async -> (moved: [URL: URL], error: Error?)
+    private let recycle: Recycler
+
     init(
+        recycle: @escaping Recycler = { urls in
+            await withCheckedContinuation { continuation in
+                NSWorkspace.shared.recycle(urls) { moved, error in
+                    continuation.resume(returning: (moved, error))
+                }
+            }
+        },
         discover: (@Sendable () throws -> [InstalledApplication])? = nil,
         findRelated: (@Sendable (InstalledApplication) throws -> [RelatedFile])? = nil
     ) {
+        self.recycle = recycle
         self.discover = discover
         self.findRelated = findRelated
         refresh()
@@ -131,7 +184,7 @@ final class ApplicationsStore: ObservableObject {
                 }
             }
             catch is CancellationError { }
-            catch { discoveryError = error.localizedDescription }
+            catch { discoveryError = PermissionID.fileMessage(error) }
         }
     }
 
@@ -199,25 +252,44 @@ final class ApplicationsStore: ObservableObject {
             return
         }
         isMoving = true
-        NSWorkspace.shared.recycle(selected.map(\.url)) { moved, error in
-            Task { @MainActor in
-                self.isMoving = false
+        // Never submit user data until the system confirms removal of the app.
+        // Keep NSWorkspace's partial results even when it returns an error.
+        let batches = [selected.filter { $0.category == .application },
+                       selected.filter { $0.category != .application }]
+        Task {
+            var removed = Set<UUID>()
+            var failure: Error?
+            for batch in batches where !batch.isEmpty {
+                if let changed = batch.first(where: { $0.snapshot == nil || FileSnapshot($0.url) != $0.snapshot }) {
+                    let error = NSError(domain: "TAIO.Applications", code: 2, userInfo: [
+                        NSLocalizedDescriptionKey: L10n.tr("the.app.or.files.changed.analyze.again")
+                    ])
+                    failure = AppRemovalFailure(file: changed, movedCount: removed.count,
+                                                appMoved: removed.contains(original.id), error: error)
+                    break
+                }
+                let (moved, error) = await recycle(batch.map(\.url))
                 let paths = Set(moved.keys.map { $0.standardizedFileURL.path })
-                let removedIDs = Set(selected.filter { paths.contains($0.url.standardizedFileURL.path) }.map(\.id))
-                if self.analysisID == id {
-                    self.relatedFiles.removeAll { removedIDs.contains($0.id) }
-                    self.selectedIDs.subtract(removedIDs)
+                removed.formUnion(batch.filter { paths.contains($0.url.standardizedFileURL.path) }.map(\.id))
+                let remaining = batch.filter { !removed.contains($0.id) }
+                if let first = remaining.first {
+                    let failedPath = (error as NSError?)?.userInfo[NSFilePathErrorKey] as? String
+                    let file = remaining.first { $0.url.path == failedPath } ?? first
+                    failure = AppRemovalFailure(file: file, movedCount: removed.count,
+                                                appMoved: removed.contains(original.id), error: error)
+                    break
                 }
-                if paths.contains(application.url.standardizedFileURL.path) {
-                    self.applications.removeAll { $0.id == application.id }
-                }
-                if let error { completion(error) }
-                else if removedIDs.count < selected.count {
-                    completion(NSError(domain: "TAIO.Applications", code: 3, userInfo: [
-                        NSLocalizedDescriptionKey: L10n.tr("moved.the.rest.were.left.in.place.analyze", "\(removedIDs.count)")
-                    ]))
-                } else { completion(nil) }
+                if let error { failure = error; break }
             }
+            if analysisID == id {
+                relatedFiles.removeAll { removed.contains($0.id) }
+                selectedIDs.subtract(removed)
+            }
+            if removed.contains(original.id) {
+                applications.removeAll { $0.id == application.id }
+            }
+            isMoving = false
+            completion(failure)
         }
     }
 
@@ -319,7 +391,8 @@ final class ApplicationsStore: ObservableObject {
             // A sibling app or helper can share a prefix. Never preselect it.
             if candidate.hasPrefix(identifier + ".") { return 70 }
         }
-        if name.count >= 4, candidate.replacingOccurrences(of: " ", with: "").contains(name) { return 70 }
+        if name.count >= 4, candidate.replacingOccurrences(of: " ", with: "")
+            .split(whereSeparator: { ".-_".contains($0) }).contains(Substring(name)) { return 70 }
         return nil
     }
 

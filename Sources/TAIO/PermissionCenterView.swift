@@ -70,8 +70,8 @@ struct PermissionInlineBanner: View {
                     Text(detail).font(.caption).foregroundStyle(.secondary)
                 }
                 Spacer()
-                Button(status == .notDetermined ? L10n.tr("request.access") : L10n.tr("open.settings")) {
-                    if status == .notDetermined {
+                Button(permissions.canPrompt(permission) ? L10n.tr("request.access") : L10n.tr("open.settings")) {
+                    if permissions.canPrompt(permission) {
                         Task { _ = await permissions.request(permission) }
                     } else {
                         permissions.openSettings(for: permission)
@@ -90,32 +90,60 @@ struct PermissionInlineBanner: View {
     }
 }
 
+struct PermissionGuide: View {
+    let title: String
+    let ids: [PermissionID]
+    @EnvironmentObject private var permissions: PermissionCenter
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        VStack(spacing: 0) {
+            HStack {
+                Label(title + " · " + L10n.tr("permissions"), systemImage: "hand.raised").font(.headline)
+                Spacer()
+                Button(L10n.tr("close")) { dismiss() }.keyboardShortcut(.cancelAction)
+            }.padding(16)
+            Divider()
+            Form {
+                ForEach(ids) { id in
+                    PermissionLine(descriptor: PermissionCenter.descriptor(for: id))
+                }
+            }.toolForm()
+        }
+        .frame(width: 620, height: min(560, 110 + CGFloat(ids.count) * 115))
+        .background(Color(nsColor: .windowBackgroundColor))
+        .onAppear { permissions.refresh() }
+    }
+}
+
 private struct PermissionLine: View {
     @EnvironmentObject private var permissions: PermissionCenter
     let descriptor: PermissionDescriptor
-    @State private var requesting = false
-
     var body: some View {
         let status = permissions.status(for: descriptor.id)
-        HStack(spacing: 12) {
-            Image(systemName: descriptor.symbol).font(.title3).foregroundStyle(.tint).frame(width: 24)
-            VStack(alignment: .leading, spacing: 2) {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 10) {
+                Image(systemName: descriptor.symbol).font(.title3).foregroundStyle(.tint).frame(width: 24)
                 Text(descriptor.title).fontWeight(.medium)
-                Text(descriptor.shortDescription).font(.callout).foregroundStyle(.secondary)
+                Spacer(minLength: 4)
+                PermissionStatusBadge(status: status)
+                if permissions.canPrompt(descriptor.id) {
+                    Button(L10n.tr("request.access")) {
+                        Task { _ = await permissions.request(descriptor.id) }
+                    }.disabled(permissions.requesting != nil)
+                } else {
+                    Button(L10n.tr("open.settings")) { permissions.openSettings(for: descriptor.id) }
+                }
             }
-            Spacer(minLength: 4)
-            if status != .unknown { PermissionStatusBadge(status: status) }
-            if status == .notDetermined, descriptor.canRequestInApp, descriptor.id != .loginItems {
-                Button(L10n.tr("request.access")) {
-                    requesting = true
-                    Task { _ = await permissions.request(descriptor.id); requesting = false }
-                }.disabled(requesting)
-            } else {
-                Button(L10n.tr("open.settings")) { permissions.openSettings(for: descriptor.id) }
+            VStack(alignment: .leading, spacing: 4) {
+                Text(descriptor.purpose).font(.callout)
+                Text(descriptor.settingsPath).font(.caption).foregroundStyle(.secondary).textSelection(.enabled)
             }
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(.leading, 34)
         }
-        .padding(.vertical, 3)
-        .help(descriptor.purpose + "\n" + descriptor.usedBy)
+        .padding(.vertical, 4)
+        .help(descriptor.shortDescription + " · " + descriptor.usedBy)
     }
 }
 
@@ -217,6 +245,7 @@ struct PermissionWizardView: View {
                     .fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: 470)
 
+                Text(descriptor.settingsPath).font(.caption).foregroundStyle(.secondary)
                 Label(descriptor.usedBy, systemImage: "app.badge")
                     .font(.callout)
                     .foregroundStyle(.secondary)
@@ -225,15 +254,16 @@ struct PermissionWizardView: View {
                     .background(.quaternary.opacity(0.45), in: Capsule())
 
                 VStack(spacing: 10) {
-                    Button {
-                        requestCurrent()
-                    } label: {
-                        Label(descriptor.canRequestInApp ? L10n.tr("request.now") : L10n.tr("open.relevant.settings"), systemImage: descriptor.canRequestInApp ? "checkmark.shield" : "gear")
-                            .frame(width: 220)
+                    if permissions.canPrompt(descriptor.id) {
+                        Button {
+                            requestCurrent()
+                        } label: {
+                            Label(L10n.tr("request.now"), systemImage: "checkmark.shield").frame(width: 220)
+                        }
+                        .buttonStyle(.borderedProminent)
+                        .controlSize(.large)
+                        .disabled(isWorking)
                     }
-                    .buttonStyle(.borderedProminent)
-                    .controlSize(.large)
-                    .disabled(isWorking)
 
                     Button(L10n.tr("go.to.system.settings")) {
                         permissions.openSettings(for: descriptor.id)
@@ -303,8 +333,7 @@ struct PermissionWizardView: View {
         if permissions.status(for: current.id).isGranted {
             advance()
         } else {
-            permissions.openSettings(for: current.id)
-            message = L10n.tr("settings.opened.return.here.when.done")
+            message = L10n.tr("access.not.detected.finish.setup.and.click.done")
         }
     }
 

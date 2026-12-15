@@ -121,6 +121,13 @@ private struct MixerContent: View {
                     }
                 }
             }
+            if !store.automatic || !store.failures.isEmpty {
+                HStack {
+                    Text(L10n.tr("permission.mix.scope")).fixedSize(horizontal: false, vertical: true)
+                    Spacer()
+                    Button(L10n.tr("open.settings")) { PermissionCenter.showSettings(for: .systemAudio) }
+                }.font(.callout).foregroundStyle(.secondary)
+            }
             Text(store.automatic
                  ? L10n.tr("mix.automatically.during.playback.adjust.even.after.pausing")
                  : L10n.tr("playing.original.audio.enable.app.mixer.to.resume"))

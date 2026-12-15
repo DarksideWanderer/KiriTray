@@ -9,3 +9,4 @@
 "NSNetworkVolumesUsageDescription" = "Manage files and scan space in selected network and cloud folders.";
 "NSRemovableVolumesUsageDescription" = "Create, copy, move and scan files on external drives you select.";
 "NSScreenCaptureUsageDescription" = "Capture the region, window or display you select.";
+"NSLocalNetworkUsageDescription" = "When you start phone monitoring, devices on the local network with the link can view system metrics.";

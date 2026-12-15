@@ -143,7 +143,10 @@ struct AppOffView: View {
                 .frame(width: 480, height: 320)
         }
         .alert(L10n.tr("automation"), isPresented: Binding(get: { store.errorMessage != nil }, set: { if !$0 { store.errorMessage = nil } })) {
-            Button(L10n.tr("ok")) { store.errorMessage = nil }
+            if store.loginIssue {
+                Button(L10n.tr("login.background.items")) { permissions.openSettings(for: .loginItems) }
+            }
+            Button(L10n.tr("ok"), role: .cancel) { store.errorMessage = nil }
         } message: { Text(store.errorMessage ?? "") }
     }
 

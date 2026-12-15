@@ -122,6 +122,9 @@ private struct DashboardTools: View {
             }
             if let error = clamshell.errorMessage ?? actions.errorMessage {
                 Text(error).font(.callout).foregroundStyle(.red).textSelection(.enabled)
+                if clamshell.errorMessage == nil, let issue = actions.permissionIssue {
+                    Button(PermissionCenter.descriptor(for: issue).title) { PermissionCenter.showSettings(for: issue) }
+                }
             }
         }
         .alert(L10n.tr("empty.trash.dashboardpanel"), isPresented: $confirmEmptyTrash) {

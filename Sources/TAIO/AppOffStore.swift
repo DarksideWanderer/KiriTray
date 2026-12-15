@@ -144,18 +144,24 @@ final class AppOffStore: ObservableObject {
         if let data = try? JSONEncoder().encode(history) { defaults.set(data, forKey: historyKey) }
     }
 
+    private(set) var loginIssue = false
     var launchAtLogin: Bool { SMAppService.mainApp.status == .enabled }
 
     func setLaunchAtLogin(_ enabled: Bool) {
+        loginIssue = false
         do {
             if enabled, SMAppService.mainApp.status != .enabled {
                 try SMAppService.mainApp.register()
             } else if !enabled, SMAppService.mainApp.status == .enabled {
                 try SMAppService.mainApp.unregister()
             }
+            if enabled && !launchAtLogin {
+                loginIssue = true
+                errorMessage = L10n.tr("allow.taio.in.login.items.in.system.settings")
+            }
         } catch {
+            loginIssue = true
             errorMessage = error.localizedDescription
-            SMAppService.openSystemSettingsLoginItems()
         }
     }
 

@@ -56,9 +56,15 @@ final class WorkerService: NSObject, NSXPCListenerDelegate, WorkerRPC {
                 do {
                     try Task.checkCancellation()
                     let request = try JSONDecoder().decode(WorkerRequest.self, from: payload)
-                    guard request.role == role else { throw CocoaError(.fileReadNoPermission) }
+                    guard request.role == role else { reply(nil, CocoaError(.fileReadNoPermission).localizedDescription); return }
                     reply(try request.perform(attachment: attachment) { events.progress(ticket, payload: $0) }, nil)
-                } catch { reply(nil, error.localizedDescription) }
+                } catch {
+                    // Only the localized message crosses the service boundary.
+                    switch role {
+                    case .disk, .applications, .junk: reply(nil, PermissionID.fileMessage(error))
+                    default: reply(nil, error.localizedDescription)
+                    }
+                }
             }
         }
     }

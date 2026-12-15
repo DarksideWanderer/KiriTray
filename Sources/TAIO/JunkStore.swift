@@ -50,7 +50,7 @@ final class JunkStore: ObservableObject {
                                               minimum: minimum, kinds: types)
                 index = try await FileWorkers.junk(request, progress: update)
             } catch is CancellationError { }
-            catch { notice = error.localizedDescription }
+            catch { notice = PermissionID.fileMessage(error) }
         }
     }
 

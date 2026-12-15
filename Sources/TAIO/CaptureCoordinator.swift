@@ -50,7 +50,10 @@ final class CaptureCoordinator: NSObject, ObservableObject, SCRecordingOutputDel
     private var gifTask: Task<Void, Never>?
     private var gifGeneration = 0
     @Published private(set) var isLongCapturing = false
-    @Published var errorMessage: String?
+    private(set) var permissionIssue: PermissionID?
+    @Published var errorMessage: String? {
+        didSet { if errorMessage == nil { permissionIssue = nil } }
+    }
     private let receipt = CaptureReceipt()
     @Published var screenshotShowsCursor = UserDefaults.standard.bool(forKey: "TAIO.capture.cursor") { didSet { UserDefaults.standard.set(screenshotShowsCursor, forKey: "TAIO.capture.cursor") } }
     @Published var selectionCrosshair = UserDefaults.standard.object(forKey: "TAIO.capture.crosshair") as? Bool ?? true { didSet { UserDefaults.standard.set(selectionCrosshair, forKey: "TAIO.capture.crosshair") } }
@@ -157,8 +160,9 @@ final class CaptureCoordinator: NSObject, ObservableObject, SCRecordingOutputDel
 
     func begin(record: Bool, fromShortcut: Bool = false) {
         guard !busy, !recording else { return }
-        guard CGPreflightScreenCaptureAccess() else {
-            CGRequestScreenCaptureAccess()
+        permissionIssue = nil
+        guard CGPreflightScreenCaptureAccess() || CGRequestScreenCaptureAccess() else {
+            permissionIssue = .screenRecording
             errorMessage = L10n.tr("allow.taio.under.system.settings.privacy.security.screen")
             return
         }
@@ -403,7 +407,12 @@ final class CaptureCoordinator: NSObject, ObservableObject, SCRecordingOutputDel
 
     private func start(filter: SCContentFilter, configuration: SCStreamConfiguration) async throws {
         if microphone {
-            guard await AVCaptureDevice.requestAccess(for: .audio) else { throw CaptureError.message(L10n.tr("disable.the.microphone.or.grant.access.in.system")) }
+            let status = AVCaptureDevice.authorizationStatus(for: .audio)
+            let allowed = status == .notDetermined ? await AVCaptureDevice.requestAccess(for: .audio) : status == .authorized
+            guard allowed else {
+                permissionIssue = .microphone
+                throw CaptureError.message(L10n.tr("disable.the.microphone.or.grant.access.in.system"))
+            }
         }
         try Task.checkCancellation()
         configuration.capturesAudio = systemAudio

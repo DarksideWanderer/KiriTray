@@ -40,6 +40,7 @@ struct ArchiveJob: Identifiable {
     var destination: URL
     var state: ArchiveJobState
     let startedAt: Date
+    var fileAccessDenied = false
 }
 
 @MainActor
@@ -311,7 +312,12 @@ final class ArchiveStore: ObservableObject {
                 }
                 update(id, state: .succeeded)
             } catch is CancellationError { update(id, state: .cancelled) }
-            catch { update(id, state: .failed(error.localizedDescription)) }
+            catch {
+                if PermissionID.isAccessDenied(error), let index = jobs.firstIndex(where: { $0.id == id }) {
+                    jobs[index].fileAccessDenied = true
+                }
+                update(id, state: .failed(error.localizedDescription))
+            }
         }
     }
 

@@ -63,6 +63,8 @@
 	<true/>
 	<key>NSHumanReadableCopyright</key>
 	<string>Copyright © 2026 TAIO</string>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>仅在手动启动手机监测服务后，允许同一局域网内持有链接的设备查看系统指标。</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>在你开启录屏麦克风选项时录制声音。</string>
 	<key>NSNetworkVolumesUsageDescription</key>

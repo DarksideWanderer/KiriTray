@@ -74,7 +74,10 @@ struct DiskSpaceView: View {
             get: { scanner.errorMessage != nil },
             set: { if !$0 { scanner.dismissError() } }
         )) {
-            Button(L10n.tr("ok")) { scanner.dismissError() }
+            if scanner.fileAccessDenied {
+                Button(L10n.tr("files.and.folders")) { PermissionCenter.showSettings(for: .filesAndFolders) }
+            }
+            Button(L10n.tr("ok"), role: .cancel) { scanner.dismissError() }
         } message: { Text(scanner.errorMessage ?? L10n.tr("unknown.error")) }
         .confirmationDialog(L10n.tr("move.to.the.trash", "\(pendingTrash?.name ?? "")"), isPresented: Binding(
             get: { pendingTrash != nil }, set: { if !$0 { pendingTrash = nil } }

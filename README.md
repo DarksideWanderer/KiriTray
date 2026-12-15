@@ -33,7 +33,7 @@ TAIO follows the preferred languages in macOS. Choose **TAIO → Settings → Ge
 | iDock and iTab | Hover over a Dock icon to pick a window. Hold ⌥ and press Tab or ⇧Tab to cycle. Release ⌥ to switch or press Esc to cancel. |
 | FlyKey and iCopy | Once enabled, double-tap ⌘ to see system and app shortcuts. Press ⌥⌘V for clipboard history. |
 | iBar | Arrange icons and assign visibility groups. Auto-arrange restores saved positions after manual changes. |
-| Audio | Click the menu bar speaker. Compatible apps join the mixer during playback and keep their settings afterward. Disable individual apps or the entire mixer. |
+| Audio | Click the menu bar speaker and enable the mixer once. Compatible apps join the mixer during playback and keep their settings afterward. Disable individual apps or the entire mixer. |
 | Finder | Right-click to create a file, copy a path or compress a selection. Try ⇧ + right-click in iCloud Drive or network folders if the native menu is missing. |
 | Files and apps | Explore disk usage and inspect files associated with an app. Browse caches, logs and temporary files by category and app. Review recommendations separately from protected files before confirming a move to the Trash. |
 | System | Check resource usage, configure quit rules and manage permissions and power settings. |
@@ -46,6 +46,8 @@ Encrypted 7Z, hidden file names and split volumes require 7-Zip. With Homebrew, 
 
 ## Permissions and data
 
+- Click the hand icon in the toolbar for the current tool’s permissions and settings paths. Reading the guide does not request access.
+- If macOS denies app removal, select the app in Finder and press ⌘⌫, or check System Settings → Privacy & Security → App Management and retry manually. When both are selected, TAIO confirms the app has moved to the Trash before moving related files. App removal does not require Full Disk Access.
 - Window controls, menu reading, shortcuts and the fallback Finder menu may require Accessibility, Input Monitoring or Automation. Check **Permissions** for details.
 - Capture and previews require Screen Recording. The mixer processes app audio locally using system audio recording access and does not save recordings. Microphone recording requires separate permission.
 - Clipboard history stays on your Mac. Pause it or exclude apps as needed. Remote monitoring uses an HTTP URL with a token. Enable it only on a trusted network and keep the URL private.

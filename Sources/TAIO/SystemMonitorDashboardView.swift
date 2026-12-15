@@ -199,7 +199,10 @@ struct SystemMonitorView: View {
             get: { actions.errorMessage != nil },
             set: { if !$0 { actions.errorMessage = nil } }
         )) {
-            Button(L10n.tr("ok")) { actions.errorMessage = nil }
+            if let issue = actions.permissionIssue {
+                Button(PermissionCenter.descriptor(for: issue).title) { permissions.openSettings(for: issue) }
+            }
+            Button(L10n.tr("ok"), role: .cancel) { actions.errorMessage = nil }
         } message: {
             Text(actions.errorMessage ?? L10n.tr("unknown.error"))
         }

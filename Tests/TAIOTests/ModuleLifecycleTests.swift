@@ -41,9 +41,7 @@ struct ModuleLifecycleTests {
     }
 
     @Test @MainActor func automationAndVisiblePageShareOneSamplingLifetime() throws {
-        let suite = "TAIO.AppOffTests.\(UUID())"
-        let preferences = try #require(UserDefaults(suiteName: suite))
-        defer { preferences.removePersistentDomain(forName: suite) }
+        let preferences = try #require(VolatileDefaults(suiteName: UUID().uuidString))
         let store = AppOffStore(defaults: preferences)
         #expect(!store.isSampling)
         #expect(store.memoryHistory.isEmpty)
@@ -68,5 +66,14 @@ struct ModuleLifecycleTests {
         store.setAutomationEnabled(false)
         #expect(!store.isSampling)
         #expect(!AppOffStore.automationRequested(in: preferences))
+    }
+}
+
+// Avoid leaving an empty per-run plist that can appear in application scans.
+private final class VolatileDefaults: UserDefaults {
+    override func set(_ value: Bool, forKey key: String) {
+        var domain = volatileDomain(forName: UserDefaults.argumentDomain)
+        domain[key] = value
+        setVolatileDomain(domain, forName: UserDefaults.argumentDomain)
     }
 }

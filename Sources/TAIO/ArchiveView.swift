@@ -154,6 +154,8 @@ private struct ArchiveJobRow: View {
             switch job.state {
             case .running: Button(L10n.tr("cancel"), role: .cancel) { store.cancel(job) }
             case .succeeded: Button(L10n.tr("show.in.finder")) { store.reveal(job) }
+            case .failed where job.fileAccessDenied:
+                Button(L10n.tr("files.and.folders")) { PermissionCenter.showSettings(for: .filesAndFolders) }
             case .failed, .cancelled: EmptyView()
             }
         }

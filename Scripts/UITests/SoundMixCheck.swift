@@ -85,7 +85,8 @@ enum SoundMixCheck {
             throw SoundFailure("Timed out: \(label), \(store.failures)")
         }
         store.activate()
-        guard store.automatic else { throw SoundFailure("Automatic mixing did not default on") }
+        guard !store.automatic else { throw SoundFailure("Unexpected audio capture before opt-in") }
+        store.setAutomatic(true)
         children = try [launch(), launch()]
         try await waitFor("background auto start") { store.mixes.count == 2 }
         store.show(page, mixer: true)

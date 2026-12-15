@@ -86,6 +86,7 @@ final class DiskScanner: ObservableObject {
     @Published private(set) var isMoving = false
     @Published private(set) var isScanning = false
     @Published private(set) var inaccessibleCount = 0
+    private(set) var fileAccessDenied = false
     @Published private(set) var errorMessage: String?
     @Published var visualization: DiskVisualization = .treemap
     @Published var selectedNode: DiskNode?
@@ -136,6 +137,7 @@ final class DiskScanner: ObservableObject {
                 // A replacement scan or explicit stop is expected.
             } catch {
                 guard scanID == id, !Task.isCancelled else { return }
+                fileAccessDenied = PermissionID.isAccessDenied(error)
                 errorMessage = error.localizedDescription
             }
             guard scanID == id else { return }
@@ -196,6 +198,7 @@ final class DiskScanner: ObservableObject {
                 }
                 completion(nil)
             } catch {
+                fileAccessDenied = PermissionID.isAccessDenied(error)
                 errorMessage = error.localizedDescription
                 completion(error)
             }

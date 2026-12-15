@@ -49,7 +49,6 @@ struct FinderContextSettings: View {
                     Button(L10n.tr("choose.and.authorize.folder")) { _ = access.authorize() }
                     HStack {
                         Button(L10n.tr("files.and.folders.access")) { permissions.openSettings(for: .filesAndFolders) }
-                        Button(L10n.tr("full.disk.access")) { permissions.openSettings(for: .fullDiskAccess) }
                     }
                     Text(L10n.tr("read.only.offline.and.unavailable.cloud.files.report"))
                         .font(.caption).foregroundStyle(.secondary)

@@ -7,7 +7,10 @@ import SwiftUI
 final class SystemActionsController: ObservableObject {
     static let shared = SystemActionsController()
     @Published private(set) var isKeepingAwake = false
-    @Published var errorMessage: String?
+    private(set) var permissionIssue: PermissionID?
+    @Published var errorMessage: String? {
+        didSet { if errorMessage == nil { permissionIssue = nil } }
+    }
 
     private var activity: NSObjectProtocol?
     private var cleaningOverlay: CleaningOverlayController?
@@ -55,7 +58,11 @@ final class SystemActionsController: ObservableObject {
         let script = NSAppleScript(source: "tell application \"Finder\" to empty trash")
         var error: NSDictionary?
         script?.executeAndReturnError(&error)
-        if let error { self.errorMessage = error[NSAppleScript.errorMessage] as? String ?? L10n.tr("cannot.empty.trash") }
+        if let error {
+            let code = (error[NSAppleScript.errorNumber] as? NSNumber)?.intValue
+            permissionIssue = code == -1743 || code == -1744 ? .automation : nil
+            self.errorMessage = error[NSAppleScript.errorMessage] as? String ?? L10n.tr("cannot.empty.trash")
+        }
     }
 
     func openActivityMonitor() {
@@ -187,6 +194,16 @@ final class SystemActionsController: ObservableObject {
             let data = errorPipe.fileHandleForReading.readDataToEndOfFile()
             let message = String(data: data, encoding: .utf8)?.trimmingCharacters(in: .whitespacesAndNewlines)
             Task { @MainActor in
+                if executable == "/usr/bin/osascript", let message {
+                    // osascript reports the Apple Event result code in parentheses.
+                    if message.hasSuffix("(-1743)") || message.hasSuffix("(-1744)") {
+                        self?.permissionIssue = .automation
+                    } else if arguments.last?.contains("keystroke") == true && !AXIsProcessTrusted() {
+                        self?.permissionIssue = .accessibility
+                    } else {
+                        self?.permissionIssue = nil
+                    }
+                }
                 self?.errorMessage = message?.isEmpty == false ? message : L10n.tr("system.action.failed", "\(process.terminationStatus)")
             }
         }

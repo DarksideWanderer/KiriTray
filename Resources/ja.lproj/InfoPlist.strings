@@ -9,3 +9,4 @@
 "NSNetworkVolumesUsageDescription" = "選択したネットワークやクラウドのファイル操作と容量集計に使用します。";
 "NSRemovableVolumesUsageDescription" = "選択した外部ディスクでファイルの作成、コピー、移動、容量集計を行います。";
 "NSScreenCaptureUsageDescription" = "選択した範囲、ウインドウ、画面を撮影します。";
+"NSLocalNetworkUsageDescription" = "スマートフォン監視を開始すると、同じローカルネットワーク上でリンクを持つデバイスからシステム指標を確認できます。";

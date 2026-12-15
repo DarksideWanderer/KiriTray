@@ -178,6 +178,12 @@ struct RemoteMonitorAccessView: View {
                 .multilineTextAlignment(.center)
                 .foregroundStyle(.secondary)
 
+            HStack {
+                Text(L10n.tr("for.mobile.monitoring.and.device.communication.off.by"))
+                    .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                Button(L10n.tr("local.network")) { PermissionCenter.showSettings(for: .localNetwork) }
+            }.font(.callout)
+
             if let qr = qrImage(server.urlString) {
                 Image(nsImage: qr)
                     .interpolation(.none)

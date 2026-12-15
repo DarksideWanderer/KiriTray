@@ -64,7 +64,10 @@ struct MenuBarManagerView: View {
             if !active { draggingID = nil; dropTarget = nil }
         }
         .alert(L10n.tr("menu.bar.management"), isPresented: Binding(get: { store.errorMessage != nil }, set: { if !$0 { store.errorMessage = nil } })) {
-            Button(L10n.tr("ok")) { store.errorMessage = nil }
+            if store.loginIssue {
+                Button(L10n.tr("login.background.items")) { PermissionCenter.showSettings(for: .loginItems) }
+            }
+            Button(L10n.tr("ok"), role: .cancel) { store.errorMessage = nil }
         } message: { Text(store.errorMessage ?? "") }
     }
 

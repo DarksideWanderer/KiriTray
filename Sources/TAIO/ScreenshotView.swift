@@ -33,7 +33,12 @@ struct ScreenshotView: View {
         }
         .navigationTitle(L10n.tr("screen.capture"))
         .alert(L10n.tr("screen.capture.screenshotview"), isPresented: Binding(get: { capture.errorMessage != nil }, set: { if !$0 { capture.errorMessage = nil } })) {
-            Button(L10n.tr("ok")) { capture.errorMessage = nil }
+            if let permission = capture.permissionIssue {
+                Button(L10n.tr("permission.open.section", PermissionCenter.descriptor(for: permission).title)) {
+                    permissions.openSettings(for: permission)
+                }
+            }
+            Button(L10n.tr("ok"), role: .cancel) { capture.errorMessage = nil }
         } message: { Text(capture.errorMessage ?? "") }
         .sheet(isPresented: $showCaptureSettings) { CaptureSettingsView(capture: capture) }
         .toolbar {

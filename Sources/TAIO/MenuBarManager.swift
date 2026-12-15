@@ -68,7 +68,7 @@ final class MenuBarManagerStore: NSObject, ObservableObject {
     @Published private(set) var layoutDragActive = false
     private var layoutDragEndTimer: Timer?
     @Published private(set) var itemImages: [String: NSImage] = [:]
-    @Published var errorMessage: String?
+    @Published var errorMessage: String? { didSet { if errorMessage == nil { loginIssue = false } } }
     @Published var notchWarning = ""
     @Published private(set) var isAggregationPanelVisible = false
     @Published var displayBarVisible = UserDefaults.standard.object(forKey: "TAIO.iBar.displayBarVisible") as? Bool ?? false {
@@ -270,12 +270,18 @@ final class MenuBarManagerStore: NSObject, ObservableObject {
         }
     }
 
+    private(set) var loginIssue = false
+
     func setLoginEnabled(_ enabled: Bool) {
+        loginIssue = false
         do {
             if enabled { try SMAppService.mainApp.register() } else { try SMAppService.mainApp.unregister() }
             loginEnabled = SMAppService.mainApp.status == .enabled
-            if enabled && !loginEnabled { errorMessage = L10n.tr("allow.taio.in.login.items.in.system.settings") }
-        } catch { errorMessage = error.localizedDescription }
+            if enabled && !loginEnabled {
+                loginIssue = true
+                errorMessage = L10n.tr("allow.taio.in.login.items.in.system.settings")
+            }
+        } catch { loginIssue = true; errorMessage = error.localizedDescription }
     }
 
     private func shutdown() {

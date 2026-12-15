@@ -5,7 +5,8 @@ struct ApplicationsView: View {
     @State private var selectedApplication: InstalledApplication?
     @State private var search = ""
     @State private var confirmUninstall = false
-    @State private var operationError: String?
+    @EnvironmentObject private var permissions: PermissionCenter
+    @State private var operationError: Error?
 
     private var filtered: [InstalledApplication] {
         search.isEmpty ? store.applications : store.applications.filter {
@@ -68,16 +69,30 @@ struct ApplicationsView: View {
             Button(L10n.tr("move.selection.to.trash"), role: .destructive) {
                 guard let app = selectedApplication else { return }
                 store.uninstall(app) { error in
-                    operationError = error?.localizedDescription
+                    operationError = error
                     if !store.applications.contains(where: { $0.id == app.id }), selectedApplication?.id == app.id { selectedApplication = nil }
                 }
             }
         } message: {
             Text(L10n.tr("move.to.the.trash.you.can.restore.them", "\(store.selectedIDs.count)"))
         }
-        .alert(L10n.tr("uninstall.failed"), isPresented: Binding(get: { operationError != nil }, set: { if !$0 { operationError = nil } })) {
-            Button(L10n.tr("ok")) { operationError = nil }
-        } message: { Text(operationError ?? "") }
+        .alert((operationError as? AppRemovalFailure)?.title ?? L10n.tr("uninstall.failed"), isPresented: Binding(
+            get: { operationError != nil }, set: { if !$0 { operationError = nil } }
+        ), presenting: operationError) { error in
+            if let failure = error as? AppRemovalFailure {
+                if let permission = failure.permission {
+                    Button(L10n.tr("permission.open.section", PermissionCenter.descriptor(for: permission).title)) {
+                        permissions.openSettings(for: permission)
+                    }
+                }
+                if failure.permission != nil || failure.appMoved {
+                    Button(L10n.tr("show.in.finder")) {
+                        NSWorkspace.shared.activateFileViewerSelecting([failure.target])
+                    }
+                }
+            }
+            Button(L10n.tr("close"), role: .cancel) {}
+        } message: { error in Text(error.localizedDescription) }
     }
 
     private var applicationList: some View {
@@ -96,6 +111,7 @@ struct ApplicationsView: View {
                 .tag(app)
             }
             .listStyle(.inset(alternatesRowBackgrounds: false))
+            .disabled(store.isMoving)
             .frame(minWidth: 280, idealWidth: 330, maxHeight: .infinity)
 
             Group {

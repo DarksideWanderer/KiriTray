@@ -3,6 +3,7 @@ import ApplicationServices
 import AVFoundation
 import CoreBluetooth
 import Foundation
+import FinderSync
 import IOKit.hid
 import ServiceManagement
 
@@ -16,10 +17,38 @@ enum PermissionID: String, CaseIterable, Identifiable, Sendable {
     case bluetooth
     case filesAndFolders
     case loginItems
-    case notifications
+    case appManagement
+    case systemAudio
+    case finderExtension
     case localNetwork
 
     var id: String { rawValue }
+
+    static func fileMessage(_ error: Error) -> String {
+        guard isAccessDenied(error) else { return error.localizedDescription }
+        return error.localizedDescription + "\n" + L10n.tr("permission.privacy.path") + " → " + L10n.tr("files.and.folders")
+    }
+
+    // File errors may wrap POSIX or File Manager errors. Never infer a TCC
+    // decision from a localized error string or from ownership of a file.
+    static func isAccessDenied(_ error: Error) -> Bool {
+        var current: NSError? = error as NSError
+        for _ in 0..<8 {
+            guard let value = current else { break }
+            switch value.domain {
+            case NSCocoaErrorDomain:
+                if [NSFileReadNoPermissionError, NSFileWriteNoPermissionError].contains(value.code) { return true }
+                if value.code == NSUserCancelledError { return false }
+            case NSPOSIXErrorDomain:
+                if [Int(EPERM), Int(EACCES)].contains(value.code) { return true }
+            case NSOSStatusErrorDomain:
+                if [-54, -5000].contains(value.code) { return true }
+            default: break
+            }
+            current = value.userInfo[NSUnderlyingErrorKey] as? NSError
+        }
+        return false
+    }
 }
 
 enum PermissionStatus: Equatable, Sendable {
@@ -52,15 +81,24 @@ struct PermissionDescriptor: Identifiable, Sendable {
     let purpose: String
     let symbol: String
     let canRequestInApp: Bool
-    let settingsActionTitle: String
     let usedBy: String
+
+    var settingsPath: String {
+        switch id {
+        case .finderExtension: L10n.tr("permission.login.path") + " → " + L10n.tr("finder.extension")
+        case .loginItems: L10n.tr("permission.login.path")
+        case .systemAudio: L10n.tr("permission.privacy.path") + " → " + L10n.tr("screen.system.audio.recording") + " → " + title
+        default: L10n.tr("permission.privacy.path") + " → " + title
+        }
+    }
 }
 
 @MainActor
 final class PermissionCenter: ObservableObject {
     @Published private(set) var statuses: [PermissionID: PermissionStatus] = [:]
-    @Published var errorMessage: String?
+    @Published private(set) var requesting: PermissionID?
 
+    private var requestedThisSession = Set<PermissionID>()
     private var activationObserver: NSObjectProtocol?
     private var bluetoothPromptManager: CBCentralManager?
 
@@ -96,7 +134,8 @@ final class PermissionCenter: ObservableObject {
         var result = Set<PermissionID>()
         if tab || dock || bar || fly || defaults.bool(forKey: "clipboard.autoPaste") { result.insert(.accessibility) }
         if dock || (tab && previews) { result.insert(.screenRecording) }
-        if fly { result.insert(.inputMonitoring) }
+        // FlyKey can receive modifier changes with Accessibility access.
+        // Keep Input Monitoring available as a fallback, not a second requirement.
         return result
     }
 
@@ -116,10 +155,26 @@ final class PermissionCenter: ObservableObject {
         for id in PermissionID.allCases {
             updated[id] = Self.readStatus(for: id)
         }
-        statuses = updated
+        if updated[.bluetooth] != .notDetermined { bluetoothPromptManager = nil }
+        if updated != statuses { statuses = updated }
+    }
+
+    func canPrompt(_ id: PermissionID) -> Bool {
+        Self.descriptor(for: id).canRequestInApp && !requestedThisSession.contains(id)
+            && [.notDetermined, .requiresApproval].contains(status(for: id))
     }
 
     func request(_ id: PermissionID) async -> Bool {
+        guard requesting == nil else { return false }
+        refresh()
+        if status(for: id) == .granted { return true }
+        guard canPrompt(id) else {
+            openSettings(for: id)
+            return false
+        }
+        requestedThisSession.insert(id)
+        requesting = id
+        defer { requesting = nil }
         switch id {
         case .accessibility:
             let options = [kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String: true] as CFDictionary
@@ -145,20 +200,10 @@ final class PermissionCenter: ObservableObject {
                 openSettings(for: id)
             }
 
-        case .automation:
-            requestAutomationAccess()
-
-        case .loginItems:
-            if SMAppService.mainApp.status != .enabled {
-                do {
-                    try SMAppService.mainApp.register()
-                } catch {
-                    errorMessage = L10n.tr("allow.taio.background.activity.in.login.items.extensions", "\(error.localizedDescription)")
-                    openSettings(for: id)
-                }
-            }
-
-        case .fullDiskAccess, .filesAndFolders, .notifications, .localNetwork:
+        case .automation, .loginItems, .fullDiskAccess, .filesAndFolders, .localNetwork,
+             .appManagement, .systemAudio, .finderExtension:
+            // Settings-only permissions must never start services or generate
+            // artificial access requests just to check their status.
             openSettings(for: id)
         }
 
@@ -168,37 +213,38 @@ final class PermissionCenter: ObservableObject {
     }
 
     func openSettings(for id: PermissionID) {
-        let urls = Self.settingsURLs(for: id)
-        openFirstAvailable(urls, index: 0)
+        Self.showSettings(for: id)
     }
 
-    private func openFirstAvailable(_ urls: [URL], index: Int) {
-        guard urls.indices.contains(index) else {
-            errorMessage = L10n.tr("open.system.settings.privacy.security.manually")
+    static func showSettings(for id: PermissionID) {
+        if id == .finderExtension {
+            FIFinderSyncController.showExtensionManagementInterface()
             return
         }
-        NSWorkspace.shared.open(urls[index], configuration: .init()) { [weak self] application, error in
-            guard application == nil || error != nil else { return }
-            Task { @MainActor in self?.openFirstAvailable(urls, index: index + 1) }
-        }
+        openFirstAvailable(settingsURLs(for: id)[...], id: id)
     }
 
-    private func requestAutomationAccess() {
-        let script = NSAppleScript(source: "tell application \"System Events\" to get name of first process")
-        var error: NSDictionary?
-        _ = script?.executeAndReturnError(&error)
-        if error != nil {
-            openSettings(for: .automation)
+    private static func openFirstAvailable(_ urls: ArraySlice<URL>, id: PermissionID) {
+        guard let url = urls.first else {
+            let alert = NSAlert()
+            alert.messageText = L10n.tr("open.settings")
+            alert.informativeText = descriptor(for: id).settingsPath
+            alert.runModal()
+            return
+        }
+        NSWorkspace.shared.open(url, configuration: .init()) { application, error in
+            guard application == nil || error != nil else { return }
+            Task { @MainActor in openFirstAvailable(urls.dropFirst(), id: id) }
         }
     }
 
     private static func readStatus(for id: PermissionID) -> PermissionStatus {
         switch id {
         case .accessibility:
-            return AXIsProcessTrusted() ? .granted : .denied
+            return AXIsProcessTrusted() ? .granted : .requiresApproval
 
         case .screenRecording:
-            return CGPreflightScreenCaptureAccess() ? .granted : .denied
+            return CGPreflightScreenCaptureAccess() ? .granted : .requiresApproval
 
         case .microphone:
             return mapAVAuthorization(AVCaptureDevice.authorizationStatus(for: .audio))
@@ -237,8 +283,11 @@ final class PermissionCenter: ObservableObject {
             @unknown default: return .unknown
             }
 
-        case .notifications:
+        case .appManagement, .systemAudio:
             return .unknown
+
+        case .finderExtension:
+            return FIFinderSyncController.isExtensionEnabled ? .granted : .requiresApproval
 
         case .localNetwork:
             return .unknown
@@ -254,14 +303,14 @@ final class PermissionCenter: ObservableObject {
         }
     }
 
-    private static func settingsURLs(for id: PermissionID) -> [URL] {
+    static func settingsURLs(for id: PermissionID) -> [URL] {
         let modern: String
         let legacy: String?
         switch id {
         case .accessibility:
             modern = "x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension?Privacy_Accessibility"
             legacy = "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility"
-        case .screenRecording:
+        case .screenRecording, .systemAudio:
             modern = "x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension?Privacy_ScreenCapture"
             legacy = "x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture"
         case .microphone:
@@ -282,12 +331,12 @@ final class PermissionCenter: ObservableObject {
         case .filesAndFolders:
             modern = "x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension?Privacy_FilesAndFolders"
             legacy = "x-apple.systempreferences:com.apple.preference.security?Privacy_FilesAndFolders"
-        case .loginItems:
+        case .loginItems, .finderExtension:
             modern = "x-apple.systempreferences:com.apple.LoginItems-Settings.extension"
             legacy = "x-apple.systempreferences:com.apple.preference.users?LoginItems"
-        case .notifications:
-            modern = "x-apple.systempreferences:com.apple.Notifications-Settings.extension"
-            legacy = nil
+        case .appManagement:
+            modern = "x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension?Privacy_AppBundles"
+            legacy = "x-apple.systempreferences:com.apple.preference.security?Privacy_AppBundles"
         case .localNetwork:
             modern = "x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension?Privacy_LocalNetwork"
             legacy = "x-apple.systempreferences:com.apple.preference.security?Privacy_LocalNetwork"
@@ -295,7 +344,7 @@ final class PermissionCenter: ObservableObject {
         return [modern, legacy].compactMap { $0 }.compactMap(URL.init(string:))
     }
 
-    private static func descriptor(for id: PermissionID) -> PermissionDescriptor {
+    static func descriptor(for id: PermissionID) -> PermissionDescriptor {
         switch id {
         case .accessibility:
             PermissionDescriptor(
@@ -305,7 +354,6 @@ final class PermissionCenter: ObservableObject {
                 purpose: L10n.tr("used.by.flykey.shortcuts.auto.paste.windows.and"),
                 symbol: "accessibility",
                 canRequestInApp: true,
-                settingsActionTitle: L10n.tr("request.access"),
                 usedBy: "FlyKey、iCopy、iDock、iTab、iBar"
             )
         case .screenRecording:
@@ -316,7 +364,6 @@ final class PermissionCenter: ObservableObject {
                 purpose: L10n.tr("used.for.screenshots.recording.system.audio.window.and"),
                 symbol: "rectangle.dashed.badge.record",
                 canRequestInApp: true,
-                settingsActionTitle: L10n.tr("request.access"),
                 usedBy: L10n.tr("capture.idock.itab.ibar")
             )
         case .microphone:
@@ -327,7 +374,6 @@ final class PermissionCenter: ObservableObject {
                 purpose: L10n.tr("taio.accesses.the.microphone.only.when.microphone.recording"),
                 symbol: "mic",
                 canRequestInApp: true,
-                settingsActionTitle: L10n.tr("request.access"),
                 usedBy: L10n.tr("screen.capture")
             )
         case .inputMonitoring:
@@ -338,7 +384,6 @@ final class PermissionCenter: ObservableObject {
                 purpose: L10n.tr("detect.double.and.finder.modifiers.shortcuts.register.through"),
                 symbol: "keyboard",
                 canRequestInApp: true,
-                settingsActionTitle: L10n.tr("request.access"),
                 usedBy: L10n.tr("flykey.and.finder.tools")
             )
         case .fullDiskAccess:
@@ -349,7 +394,6 @@ final class PermissionCenter: ObservableObject {
                 purpose: L10n.tr("read.protected.folders.app.leftovers.and.disk.usage"),
                 symbol: "externaldrive.badge.checkmark",
                 canRequestInApp: false,
-                settingsActionTitle: L10n.tr("open.system.settings"),
                 usedBy: L10n.tr("disk.space.app.manager.and.finder.tools")
             )
         case .automation:
@@ -359,8 +403,7 @@ final class PermissionCenter: ObservableObject {
                 shortDescription: L10n.tr("toggle.dark.mode.empty.trash.and.other.system"),
                 purpose: L10n.tr("used.for.actions.without.a.direct.system.api"),
                 symbol: "gearshape.2",
-                canRequestInApp: true,
-                settingsActionTitle: L10n.tr("request.access"),
+                canRequestInApp: false,
                 usedBy: L10n.tr("system.monitor.and.menu.bar.actions")
             )
         case .bluetooth:
@@ -371,7 +414,6 @@ final class PermissionCenter: ObservableObject {
                 purpose: L10n.tr("show.paired.bluetooth.devices.and.connections"),
                 symbol: "dot.radiowaves.left.and.right",
                 canRequestInApp: true,
-                settingsActionTitle: L10n.tr("request.access"),
                 usedBy: L10n.tr("system.monitor")
             )
         case .filesAndFolders:
@@ -382,7 +424,6 @@ final class PermissionCenter: ObservableObject {
                 purpose: L10n.tr("for.actions.you.choose.taio.does.not.scan"),
                 symbol: "folder.badge.person.crop",
                 canRequestInApp: false,
-                settingsActionTitle: L10n.tr("open.system.settings"),
                 usedBy: L10n.tr("finder.tools.disk.space.and.archives")
             )
         case .loginItems:
@@ -392,20 +433,29 @@ final class PermissionCenter: ObservableObject {
                 shortDescription: L10n.tr("start.taio.when.you.log.in"),
                 purpose: L10n.tr("optional.you.can.also.open.taio.manually"),
                 symbol: "power",
-                canRequestInApp: true,
-                settingsActionTitle: L10n.tr("register.and.open.settings"),
+                canRequestInApp: false,
                 usedBy: L10n.tr("taio.startup.settings")
             )
-        case .notifications:
+        case .appManagement:
             PermissionDescriptor(
-                id: id,
-                title: L10n.tr("notifications"),
-                shortDescription: L10n.tr("notify.when.background.actions.finish"),
-                purpose: L10n.tr("reports.saved.captures.recordings.rules.and.errors.results"),
-                symbol: "bell",
-                canRequestInApp: false,
-                settingsActionTitle: L10n.tr("open.system.settings"),
-                usedBy: L10n.tr("global")
+                id: id, title: L10n.tr("permission.app.management"),
+                shortDescription: L10n.tr("permission.app.scope"),
+                purpose: L10n.tr("permission.uninstall.purpose"),
+                symbol: "app.badge.checkmark", canRequestInApp: false, usedBy: L10n.tr("app.manager")
+            )
+        case .systemAudio:
+            PermissionDescriptor(
+                id: id, title: L10n.tr("permission.system.audio"),
+                shortDescription: L10n.tr("automatic.mixing"),
+                purpose: L10n.tr("permission.mix.scope"),
+                symbol: "waveform", canRequestInApp: false, usedBy: L10n.tr("automatic.mixing")
+            )
+        case .finderExtension:
+            PermissionDescriptor(
+                id: id, title: L10n.tr("finder.extension"),
+                shortDescription: L10n.tr("finder.context.menu"),
+                purpose: L10n.tr("the.extension.adds.finder.actions.taio.checks.disk"),
+                symbol: "puzzlepiece.extension", canRequestInApp: false, usedBy: L10n.tr("finder.tools")
             )
         case .localNetwork:
             PermissionDescriptor(
@@ -415,7 +465,6 @@ final class PermissionCenter: ObservableObject {
                 purpose: L10n.tr("for.mobile.monitoring.and.device.communication.off.by"),
                 symbol: "network",
                 canRequestInApp: false,
-                settingsActionTitle: L10n.tr("open.system.settings"),
                 usedBy: L10n.tr("mobile.monitoring.and.lan.devices")
             )
         }
