@@ -10,6 +10,12 @@ codesign --verify --deep --strict --verbose .build/preview/TAIO.app
 
 没有安装 7-Zip 时，依赖它的测试会跳过。需要完整归档覆盖时先确认 `7zz` 或 `7z` 可用，再运行 `swift test --filter SevenZipTests`。macOS 的权限、硬件状态和第三方应用会影响实机结果，不能用单测数量推算可用率。
 
+## 服务隔离检查
+
+先运行 `swift build`，再运行 `zsh Scripts/UITests/check-workers.sh`。脚本使用当前调试产物创建一次性宿主。只对这个宿主包内且已核验路径的测试进程发送挂起和终止信号。测试覆盖独立进程编号、超时、已完成索引在服务崩溃后继续使用、按需恢复、手动停止、重启、采样、只读音频枚举和生成图片的文字识别。系统可能推迟服务重启约 10 秒。
+
+在打包版打开「设置 → 模块管理」，检查暂停后后台事件不会拉起该服务。重启后主动发起新任务。切换页面、刷新结果、关闭窗口后核对旧响应不会覆盖新选择。测试音频时区分设备枚举和混音开关。只在用户许可下操作实际播放设备。未打包的 `swift run` 和普通单测使用进程内执行路径，不能证明进程隔离。
+
 ## 多语言检查
 
 运行 `swift test --filter LocalizationTests` 核对五种语言的键、占位符、权限用途、Finder 菜单及旧配置兼容性。主应用资源位于 `Sources/TAIO/Localization`，权限提示在 `Resources`，Finder 扩展独立加载 `Extensions/TAIOFinderSync` 下的资源。共用菜单的翻译需要保持一致。格式参数使用带序号的字符串占位符，如 `%1$@` 和 `%2$@`，可按语序调整位置。
@@ -45,5 +51,7 @@ xcrun swiftc -O -parse-as-library Scripts/UITests/SoundMixCheck.swift \
 ```
 
 ## 提交前
+
+采用 Conventional Commits。标题使用 `type(scope): summary`，例如 `fix(finder): move transfers off the main actor`。类型按改动选择 `feat`、`fix`、`refactor`、`test`、`docs` 或 `build`。每次提交聚焦一个可独立验证的改动，相关测试和翻译一起提交。需要解释行为变化时在正文写明影响与原因。
 
 检查 `git status --short` 和 `git diff --cached --check`。构建产物、个人截图、研究材料、证书和本机配置留在仓库之外。新增测试图片应来自可复现的自有样本，逐项确认画面与元数据后再加入白名单。

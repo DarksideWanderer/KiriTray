@@ -15,6 +15,10 @@ open .build/preview/TAIO.app
 
 Preview builds skip Finder extension registration. To use the native Finder menu, quit the preview, run `Scripts/build-app.sh`, then `open dist/TAIO.app`. The script replaces the previous app in the output directory and registers the extension. Enable the extension in System Settings. Both builds use the same bundle identifier.
 
+## Modules
+
+Open **Settings → Modules** to pause or restart individual XPC services, inspect their activity and manage background features. Stopping a service cancels its tasks until you restart the service or reopen TAIO. Restarting does not replay tasks. The [architecture notes](docs/TAIO-outline.md) list which operations still run in the main app.
+
 ## Language
 
 TAIO follows the preferred languages in macOS. Choose **TAIO → Settings → General → Interface language** to override it for TAIO. English, 简体中文, 繁體中文, 日本語 and 한국어 are available. Quit and reopen TAIO to apply the change to windows, panels and Finder menus. macOS chooses the language for permission prompts. Titles and commands from other apps keep their original wording.
