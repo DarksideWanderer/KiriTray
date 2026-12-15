@@ -1,4 +1,5 @@
 import Foundation
+import SwiftUI
 import Testing
 @testable import TAIO
 
@@ -17,6 +18,33 @@ struct JunkScanTests {
         try Data(repeating: 42, count: 4096).write(to: url)
         try fm.setAttributes([.modificationDate: Date().addingTimeInterval(-days * 86_400)], ofItemAtPath: url.path)
         return url
+    }
+
+    @MainActor @Test func resultsFitInsideTheMainSplitWindow() throws {
+        _ = NSApplication.shared
+        let base = try folder()
+        defer { try? fm.removeItem(at: base) }
+        try file(base, "Example/old.cache")
+        let index = try JunkIndex.build(plan: .init(roots: [.init(url: base, kind: .cache)]), running: [])
+        let results = JunkResults(store: JunkStore(), index: index)
+        // A normal-width rendering misses AppKit's zero-width minimum-size probe.
+        let detail = NSHostingController(rootView: results)
+        #expect(detail.sizeThatFits(in: .zero).height <= 660)
+
+        let split = NavigationSplitView {
+            List { Text("Overview") }.listStyle(.sidebar)
+                .navigationSplitViewColumnWidth(min: 180, ideal: 220, max: 280)
+        } detail: {
+            results.frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
+        let host = NSHostingController(rootView: split.frame(minWidth: 980, minHeight: 660))
+        let window = NSWindow(contentViewController: host)
+        defer { window.orderOut(nil) }
+        window.styleMask = [.titled, .closable, .resizable, .fullSizeContentView]
+        window.toolbarStyle = .unified
+        window.setFrame(NSRect(x: 0, y: 0, width: 980, height: 712), display: false)
+        host.view.layoutSubtreeIfNeeded()
+        #expect(host.view.fittingSize.height <= window.frame.height + 1)
     }
 
     @Test func discoversOnlyTargetedLocations() throws {

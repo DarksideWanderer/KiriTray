@@ -124,8 +124,11 @@ struct JunkResults: View {
                     }
                 }
             }.frame(height: 5).clipShape(Capsule())
+            // The split view probes at zero width. An unbounded, fixed-height
+            // paragraph there can push both columns outside the window.
             Text(explanation)
-                .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                .font(.caption).foregroundStyle(.secondary)
+                .lineLimit(3).help(explanation)
         }
         .padding(14).toolSurface().padding(.horizontal, ToolStyle.inset).padding(.bottom, 14)
     }
