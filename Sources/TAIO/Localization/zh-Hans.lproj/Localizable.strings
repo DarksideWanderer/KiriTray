@@ -1313,8 +1313,17 @@
 "wired" = "有线";
 "without.access.taio.still.shows.apps.and.memory" = "没有权限时 TAIO 仍可显示应用和内存，但不会执行“无可见窗口时退出”，避免误操作。";
 "worker.disconnected" = "服务已断开，请重试。";
+"worker.dormant" = "按需启动";
+"worker.features" = "后台功能";
+"worker.features.hint" = "这里的开关与各工具页同步。关闭某一功能不影响其他功能。";
+"worker.modules" = "模块管理";
+"worker.restart" = "重启";
+"worker.restarting" = "正在重启…";
+"worker.services" = "独立服务";
+"worker.services.hint" = "服务按需启动，空闲后退出。停止或重启会取消该服务当前的任务。重启可能需要几秒，任务需手动重新发起。";
 "worker.stopped" = "服务已停止。";
 "worker.timeout" = "服务无响应，已停止。请重试。";
+"worker.working" = "运行中";
 "works.on.ac.or.battery.and.stays.active" = "接电和电池供电均可手动开启。关闭主窗口后继续生效；关闭开关或退出 TAIO 后恢复休眠。需要管理员授权。";
 "writable.provider.manages.cloud.sync" = "目录可写（云端同步状态由提供商管理）";
 "write" = "写入 %1$@";

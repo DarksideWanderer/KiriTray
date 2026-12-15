@@ -45,6 +45,9 @@ struct SettingsView: View {
             .toolForm()
             .tabItem { Label("iCopy", systemImage: "clipboard") }
 
+            ModuleSettings()
+                .tabItem { Label(L10n.tr("worker.modules"), systemImage: "square.grid.2x2") }
+
             PermissionCenterView()
                 .tabItem { Label(L10n.tr("permissions.settingsview"), systemImage: "hand.raised") }
         }

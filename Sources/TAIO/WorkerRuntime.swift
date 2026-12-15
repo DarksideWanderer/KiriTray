@@ -114,20 +114,36 @@ final class WorkerSupervisor: ObservableObject {
         }
     }
 
-    func stop(_ role: WorkerRole) { retire(role, error: .stopped) }
+    func stop(_ role: WorkerRole) { retire(role, error: .stopped, force: true) }
 
-    func shutdown() {
-        for role in Array(channels.keys) { stop(role) }
+    func restart(_ role: WorkerRole) async {
+        let previous = status[role]?.pid
+        stop(role)
+        if let previous {
+            for _ in 0..<30 where role.owns(previous) {
+                do { try await Task.sleep(for: .milliseconds(50)) } catch { return }
+            }
+        }
+        // Never replay the user's previous request.
+        do {
+            let _: pid_t = try await WorkerRequest.ping(role).call(limit: .seconds(20))
+        } catch {
+            if channels[role] == nil { status[role] = Status(issue: error.localizedDescription) }
+        }
     }
 
-    private func retire(_ role: WorkerRole, error: WorkerFailure?, timedOut: Bool = false) {
+    func shutdown() {
+        for role in Array(channels.keys) { retire(role, error: .stopped) }
+    }
+
+    private func retire(_ role: WorkerRole, error: WorkerFailure?, force: Bool = false) {
         guard let channel = channels.removeValue(forKey: role) else { return }
         channel.deadline?.cancel()
         channel.idle?.cancel()
         // A suspended service cannot process its invalidation handler. Limit
         // forced termination to this connection's verified, read-only worker.
         let pid = channel.connection.processIdentifier
-        if timedOut && role.owns(pid) {
+        if force && role.owns(pid) {
             kill(pid, SIGKILL)
         }
         channel.connection.invalidate()
@@ -164,7 +180,7 @@ final class WorkerSupervisor: ObservableObject {
             do { try await Task.sleep(until: deadline, clock: .continuous) } catch { return }
             guard let self, let channel, self.channels[role] === channel else { return }
             if channel.calls.values.contains(where: { $0.deadline <= .now }) {
-                self.retire(role, error: .timeout, timedOut: true)
+                self.retire(role, error: .timeout, force: true)
             } else { self.scheduleDeadline(role, channel) }
         }
     }

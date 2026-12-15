@@ -1313,8 +1313,17 @@
 "wired" = "와이어드";
 "without.access.taio.still.shows.apps.and.memory" = "권한이 없어도 앱과 메모리는 표시되며 윈도우가 없을 때 종료하는 규칙은 일시 정지됩니다.";
 "worker.disconnected" = "서비스 연결이 끊겼습니다. 다시 시도하세요.";
+"worker.dormant" = "필요 시 시작";
+"worker.features" = "백그라운드 기능";
+"worker.features.hint" = "각 도구의 설정과 동기화됩니다. 다른 기능은 계속 실행됩니다.";
+"worker.modules" = "모듈 관리";
+"worker.restart" = "다시 시작";
+"worker.restarting" = "다시 시작하는 중…";
+"worker.services" = "서비스";
+"worker.services.hint" = "서비스는 필요할 때 시작되고 유휴 상태에서 종료됩니다. 중지하거나 다시 시작하면 현재 작업이 취소됩니다. 재시작에는 몇 초가 걸리며 작업은 자동으로 재실행되지 않습니다.";
 "worker.stopped" = "서비스를 중지했습니다.";
 "worker.timeout" = "서비스가 응답하지 않아 중지했습니다. 다시 시도하세요.";
+"worker.working" = "실행 중";
 "works.on.ac.or.battery.and.stays.active" = "전원 및 배터리에서 동작하며 메인 윈도우를 닫아도 유지됩니다. 끄거나 TAIO를 종료하면 잠자기가 복구됩니다. 관리자 승인이 필요합니다.";
 "writable.provider.manages.cloud.sync" = "쓰기 가능 · 동기화는 제공업체에서 관리";
 "write" = "쓰기 %1$@";

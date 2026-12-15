@@ -1313,8 +1313,17 @@
 "wired" = "Wired";
 "without.access.taio.still.shows.apps.and.memory" = "Without access, TAIO still shows apps and memory but skips the no-window quit rule.";
 "worker.disconnected" = "The service disconnected. Try again.";
+"worker.dormant" = "On demand";
+"worker.features" = "Background features";
+"worker.features.hint" = "These switches share the settings of each tool. Turning off one feature leaves the others running.";
+"worker.modules" = "Modules";
+"worker.restart" = "Restart";
+"worker.restarting" = "Restarting…";
+"worker.services" = "Services";
+"worker.services.hint" = "Services start on demand and exit when idle. Stopping or restarting cancels current tasks. Restarting may take a few seconds and does not repeat the task.";
 "worker.stopped" = "Service stopped.";
 "worker.timeout" = "The service stopped responding. Try again.";
+"worker.working" = "Working";
 "works.on.ac.or.battery.and.stays.active" = "Works on AC or battery and stays active with the main window closed. Disable or quit TAIO to restore sleep. Requires administrator approval.";
 "writable.provider.manages.cloud.sync" = "Writable · Provider manages cloud sync";
 "write" = "Write %1$@";
