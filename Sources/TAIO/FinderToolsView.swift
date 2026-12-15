@@ -143,10 +143,6 @@ final class FinderToolsStore: ObservableObject {
         NSWorkspace.shared.open(directory.url)
     }
 
-    func copyOrMoveToCommonDirectory(_ directory: FinderCommonDirectory, move: Bool) {
-        copyOrMove(to: directory.url, move: move)
-    }
-
     func copyPaths() {
         let value = items.map(\.path).joined(separator: "\n")
         copyText(value)
@@ -205,25 +201,13 @@ final class FinderToolsStore: ObservableObject {
         } catch { errorMessage = error.localizedDescription }
     }
 
-    func copyOrMove(move: Bool) {
+    func transferDestination(move: Bool) -> URL? {
         let panel = NSOpenPanel()
         panel.canChooseFiles = false
         panel.canChooseDirectories = true
         panel.canCreateDirectories = true
         panel.prompt = move ? L10n.tr("move.here") : L10n.tr("copy.here")
-        guard panel.runModal() == .OK, let destination = panel.url else { return }
-        copyOrMove(to: destination, move: move)
-    }
-
-    func copyOrMove(to destination: URL, move: Bool) {
-        do {
-            for item in items {
-                let target = destination.appending(path: item.lastPathComponent)
-                if move { try FileManager.default.moveItem(at: item, to: target) }
-                else { try FileManager.default.copyItem(at: item, to: target) }
-            }
-            if move { items = [] }
-        } catch { errorMessage = error.localizedDescription }
+        return panel.runModal() == .OK ? panel.url : nil
     }
 
     func chooseArchiveDestination() -> URL? {
@@ -371,6 +355,11 @@ struct FinderToolsView: View {
     @State private var showNewFilePicker = false
     @State private var showDiskScan = false
 
+    private func transfer(move: Bool) {
+        guard !context.isWorking, let directory = store.transferDestination(move: move) else { return }
+        context.transferSelection(to: directory, move: move)
+    }
+
     private func extractSelection() {
         let items = store.items
         if items.isEmpty || items.contains(where: { $0.hasDirectoryPath }) {
@@ -382,6 +371,15 @@ struct FinderToolsView: View {
 
     var body: some View {
         VStack(spacing: 0) {
+            if context.isWorking {
+                HStack {
+                    ProgressView().controlSize(.small)
+                    Text(context.operationStatus).lineLimit(1)
+                    Spacer()
+                    Button(L10n.tr("cancel")) { context.cancel() }
+                }.padding(12)
+                Divider()
+            }
             if store.items.isEmpty {
                 ToolLauncher(heading: L10n.tr("file.actions"), hint: L10n.tr("copy.paths.calculate.hashes.convert.images.or.open")) {
                     ToolActionTile(title: L10n.tr("select.items"), symbol: "folder.badge.plus", detail: L10n.tr("open.file.or.folder")) { store.chooseItems() }
@@ -423,8 +421,8 @@ struct FinderToolsView: View {
                                     FinderAction(L10n.tr("open.in.terminal"), "terminal", store.openInTerminal)
                                     FinderAction(L10n.tr("open.with.another.app"), "arrow.up.forward.app", store.openWithApplication)
                                     FinderAction(L10n.tr("hide.show"), "eye.slash", store.toggleHidden)
-                                    FinderAction(L10n.tr("copy.to.findertoolsview"), "plus.square.on.square", { store.copyOrMove(move: false) })
-                                    FinderAction(L10n.tr("move.to.findertoolsview"), "folder", { store.copyOrMove(move: true) })
+                                    FinderAction(L10n.tr("copy.to.findertoolsview"), "plus.square.on.square", { transfer(move: false) })
+                                    FinderAction(L10n.tr("move.to.findertoolsview"), "folder", { transfer(move: true) })
                                 }
                                 .padding(8)
                             }
@@ -441,8 +439,8 @@ struct FinderToolsView: View {
                                                 Spacer()
                                                 Menu {
                                                     Button(L10n.tr("open.in.finder")) { store.openCommonDirectory(directory) }
-                                                    Button(L10n.tr("copy.here")) { store.copyOrMoveToCommonDirectory(directory, move: false) }
-                                                    Button(L10n.tr("move.here")) { store.copyOrMoveToCommonDirectory(directory, move: true) }
+                                                    Button(L10n.tr("copy.here")) { context.transferSelection(to: directory.url, move: false) }
+                                                    Button(L10n.tr("move.here")) { context.transferSelection(to: directory.url, move: true) }
                                                     Divider()
                                                     Button(L10n.tr("remove"), role: .destructive) { store.removeCommonDirectory(directory) }
                                                 } label: { Image(systemName: "ellipsis.circle") }

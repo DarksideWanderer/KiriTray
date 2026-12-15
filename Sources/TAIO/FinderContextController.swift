@@ -142,19 +142,35 @@ final class FinderContextController: NSObject, ObservableObject {
         case "sendCopy", "sendMove":
             guard !selected.isEmpty, let entry = tools.commonDirectories.first(where: { $0.id.uuidString == request.parameter }) else { return }
             let move = request.action == "sendMove"
-            perform(label: move ? L10n.tr("moving.files") : L10n.tr("copying.files"), path: entry.path) {
-                var completed: [URL] = []
-                for source in selected {
-                    try Task.checkCancellation()
-                    if !move { try await FinderFileOperations.prepareCloudRead(source) }
-                    completed.append(try FinderFileOperations.transfer(source: source, to: entry.url, move: move))
-                }
-                return completed
-            }
+            transfer(selected, to: entry.url, move: move, fromPanel: false)
         default: break
         }
     }
-    private func perform(label: String, path: String, operation: @escaping @Sendable () async throws -> [URL]) {
+
+    func transferSelection(to destination: URL, move: Bool) {
+        transfer(tools.items, to: destination, move: move, fromPanel: true)
+    }
+
+    private func transfer(_ sources: [URL], to destination: URL, move: Bool, fromPanel: Bool) {
+        guard !sources.isEmpty else { return }
+        perform(label: move ? L10n.tr("moving.files") : L10n.tr("copying.files"), path: destination.path,
+                onSuccess: { [weak self] result in
+            if !fromPanel { NSWorkspace.shared.activateFileViewerSelecting(result) }
+            else if move && self?.tools.items == sources { self?.tools.items = []; self?.tools.hashes = [] }
+        }) {
+            var completed: [URL] = []
+            for source in sources {
+                try Task.checkCancellation()
+                if !move { try await FinderFileOperations.prepareCloudRead(source) }
+                completed.append(try FinderFileOperations.transfer(source: source, to: destination, move: move))
+            }
+            return completed
+        }
+    }
+
+    private func perform(label: String, path: String,
+                         onSuccess: @escaping ([URL]) -> Void = { NSWorkspace.shared.activateFileViewerSelecting($0) },
+                         operation: @escaping @Sendable () async throws -> [URL]) {
         guard !isWorking else { errorMessage = L10n.tr("wait.for.the.current.operation.or.cancel.it"); return }
         let bookmarks = access.grants.map(\.bookmark)
         isWorking = true; operationStatus = label
@@ -169,7 +185,7 @@ final class FinderContextController: NSObject, ObservableObject {
                     try await worker.value
                 } onCancel: { worker.cancel() }
                 operationStatus = L10n.tr("completed", "\(result.count)")
-                NSWorkspace.shared.activateFileViewerSelecting(result)
+                onSuccess(result)
             } catch is CancellationError {
                 operationStatus = L10n.tr("cancelled.completed.files.kept")
             } catch {
