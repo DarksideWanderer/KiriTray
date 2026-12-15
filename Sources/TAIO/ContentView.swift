@@ -11,7 +11,7 @@ struct ContentView: View {
             List(selection: $selection) {
                 sidebarItem(.overview)
                 ForEach(ToolGroup.allCases) { group in
-                    Section(group.rawValue) {
+                    Section(group.title) {
                         ForEach(group.sections) { section in sidebarItem(section) }
                     }
                 }
@@ -33,7 +33,8 @@ struct ContentView: View {
     }
 
     private func sidebarItem(_ section: AppSection) -> some View {
-        Label(section.title, systemImage: section.symbol).tag(section)
+        Label(section.title, systemImage: section.symbol)
+            .accessibilityIdentifier("sidebar." + section.rawValue).tag(section)
     }
 
     @ViewBuilder private func destination(_ section: AppSection) -> some View {

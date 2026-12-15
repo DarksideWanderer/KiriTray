@@ -17,7 +17,7 @@ func children(_ owner: AXUIElement) -> [AXUIElement] {
     (value(owner, kAXChildrenAttribute) as? [AXUIElement]) ?? []
 }
 func containsMixer(_ element: AXUIElement, _ depth: Int = 0) -> Bool {
-    if labels(element).contains("应用混音") { return true }
+    if labels(element).contains("taio.mixer.apps") { return true }
     return depth < 20 && children(element).contains { containsMixer($0, depth + 1) }
 }
 guard AXIsProcessTrusted(),
@@ -38,7 +38,7 @@ for item in items {
     }
     print("TAIO status item", labels(item), point)
 }
-let matching = items.filter { labels($0).contains(where: { $0.contains("应用混音") }) }
+let matching = items.filter { labels($0).contains("taio.mixer.status") }
 guard matching.count == 1, let item = matching.first else { print("No unambiguous mixer button"); exit(2) }
 guard let pos = value(item, kAXPositionAttribute), CFGetTypeID(pos) == AXValueGetTypeID() else { exit(2) }
 var origin = CGPoint.zero

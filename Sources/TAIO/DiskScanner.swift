@@ -67,7 +67,7 @@ final class DiskNode: Identifiable, @unchecked Sendable {
         guard canTrash, parent.resolvingSymlinksInPath().standardizedFileURL.path == parent.standardizedFileURL.path,
               matchesScan() else {
             throw NSError(domain: "TAIO.Disk", code: 1, userInfo: [NSLocalizedDescriptionKey:
-                "文件已变化、无法完整检查或属于受保护目录。未移走任何项目，请重新扫描。"])
+                L10n.tr("files.changed.are.protected.or.could.not.be")])
         }
         try move(url)
     }
@@ -76,7 +76,7 @@ final class DiskNode: Identifiable, @unchecked Sendable {
 enum DiskVisualization: String, CaseIterable, Identifiable {
     case treemap, sunburst, outline
     var id: String { rawValue }
-    var title: String { switch self { case .treemap: "矩形地图"; case .sunburst: "旭日图"; case .outline: "目录" } }
+    var title: String { switch self { case .treemap: L10n.tr("treemap"); case .sunburst: L10n.tr("sunburst"); case .outline: L10n.tr("folder") } }
     var symbol: String { switch self { case .treemap: "square.grid.3x3.fill"; case .sunburst: "circle.hexagongrid.fill"; case .outline: "list.bullet.indent" } }
 }
 
@@ -104,7 +104,7 @@ final class DiskScanner: ObservableObject {
         panel.canChooseDirectories = true
         panel.canChooseFiles = false
         panel.allowsMultipleSelection = false
-        panel.prompt = "扫描"
+        panel.prompt = L10n.tr("scan")
         guard panel.runModal() == .OK, let url = panel.url else { return }
         scan(url)
     }

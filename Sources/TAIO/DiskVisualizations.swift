@@ -86,7 +86,7 @@ struct SunburstView: View {
                 let radius = min(size.width, size.height) * 0.43
                 draw(nodes: root.children, context: &context, center: center, inner: radius * 0.22, ring: radius * 0.24, start: -.pi / 2, sweep: .pi * 2, depth: 0)
                 context.draw(Text(root.name).font(.headline), at: center)
-                context.draw(Text(TAIOFormat.bytes.string(fromByteCount: root.size)).font(.caption).foregroundStyle(.secondary), at: CGPoint(x: center.x, y: center.y + 18))
+                context.draw(Text(TAIOFormat.bytes(root.size)).font(.caption).foregroundStyle(.secondary), at: CGPoint(x: center.x, y: center.y + 18))
             }
         }
         .padding(16)

@@ -1,0 +1,11 @@
+"NSAppleEventsUsageDescription" = "요청한 Finder 메뉴 동작, 선택 파일 및 폴더 확인, 숨김 파일 표시와 시스템 동작에 사용합니다.";
+"NSAudioCaptureUsageDescription" = "화면 기록 중 시스템 오디오 녹음 및 선택 앱의 실시간 음량 조절에 사용합니다. 믹서는 녹음을 저장하지 않습니다.";
+"NSBluetoothAlwaysUsageDescription" = "주변 Bluetooth 기기 및 배터리를 표시하며 알 수 없는 기기에 연결하지 않습니다.";
+"NSBluetoothPeripheralUsageDescription" = "주변 Bluetooth 기기 및 배터리를 표시하며 알 수 없는 기기에 연결하지 않습니다.";
+"NSDesktopFolderUsageDescription" = "선택하거나 정리할 데스크탑 파일에 사용합니다.";
+"NSDocumentsFolderUsageDescription" = "선택하거나 정리할 문서 파일에 사용합니다.";
+"NSDownloadsFolderUsageDescription" = "선택하거나 정리할 다운로드 파일에 사용합니다.";
+"NSMicrophoneUsageDescription" = "화면 기록에서 마이크를 켰을 때 소리를 녹음합니다.";
+"NSNetworkVolumesUsageDescription" = "선택한 네트워크 및 클라우드 폴더에서 파일 관리와 용량 스캔에 사용합니다.";
+"NSRemovableVolumesUsageDescription" = "선택한 외장 디스크에서 파일 생성, 복사, 이동 및 용량 스캔에 사용합니다.";
+"NSScreenCaptureUsageDescription" = "선택한 영역, 윈도우 또는 디스플레이를 캡처합니다.";

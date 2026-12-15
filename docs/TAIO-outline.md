@@ -15,6 +15,7 @@
 | 磁盘、清理与应用 | [目录分析](../Sources/TAIO/DiskScanner.swift)、[垃圾筛选](../Sources/TAIO/JunkScanner.swift)、[关联分析](../Sources/TAIO/ApplicationsStore.swift) | 限制结果数量，标明不完整扫描和弱关联，回收前重验文件身份。 |
 | 归档 | [任务队列](../Sources/TAIO/ArchiveEngine.swift)、[ZIP](../Sources/TAIO/PasswordZIP.swift)、[7Z](../Sources/TAIO/SevenZip.swift) | 限制并发，拒绝异常路径，暂存完整结果后再交付，保护同名文件。 |
 | 音频 | [设备](../Sources/TAIO/AudioHardware.swift)、[混音会话](../Sources/TAIO/AppMixer.swift)、[应用缓存](../Sources/TAIO/SoundCatalog.swift) | 区分最低音量和硬件静音。按应用保存偏好，按播放进程连接。面板关闭后停止信号检测。 |
+| 界面语言 | [语言选择与资源读取](../Sources/TAIO/Localization.swift)、[翻译](../Sources/TAIO/Localization) | 启动时确定语言，Finder 使用主程序传来的语言代码。内部标识与显示文案分开。 |
 | 监测、自动化与权限 | [系统监测](../Sources/TAIO/SystemMonitorEngine.swift)、[退出规则](../Sources/TAIO/AppOffStore.swift)、[权限中心](../Sources/TAIO/PermissionCenter.swift) | 限制后台工作，区分未知和拒绝授权，自动退出只发正常退出请求。 |
 
 ## 已知限制与验证顺序

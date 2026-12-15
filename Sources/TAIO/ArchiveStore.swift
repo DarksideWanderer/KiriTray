@@ -60,7 +60,7 @@ final class ArchiveStore: ObservableObject {
         panel.canChooseFiles = true
         panel.canChooseDirectories = format != .xz && format != .zstd
         panel.allowsMultipleSelection = format.supportsMultiple
-        panel.prompt = "选择"
+        panel.prompt = L10n.tr("choose")
         guard panel.runModal() == .OK else { return }
         chooseCompression(for: panel.urls, as: format)
     }
@@ -68,8 +68,8 @@ final class ArchiveStore: ObservableObject {
     func chooseCompression(for sources: [URL], as selected: ArchiveFormat) {
         guard let source = sources.first else { return }
         let save = NSSavePanel()
-        save.nameFieldStringValue = (sources.count > 1 ? "TAIO 归档" : source.deletingPathExtension().lastPathComponent) + "." + selected.fileExtension
-        save.prompt = "压缩为 " + selected.title
+        save.nameFieldStringValue = (sources.count > 1 ? L10n.tr("taio.archive") : source.deletingPathExtension().lastPathComponent) + "." + selected.fileExtension
+        save.prompt = L10n.tr("compress.as") + selected.title
         guard save.runModal() == .OK, let destination = save.url else { return }
         if sources.count == 1 {
             compress(source: source, destination: destination, format: selected, keepParentFolder: keepParentFolder)
@@ -83,7 +83,7 @@ final class ArchiveStore: ObservableObject {
         panel.canChooseFiles = true
         panel.canChooseDirectories = false
         panel.allowsMultipleSelection = true
-        panel.prompt = "解压"
+        panel.prompt = L10n.tr("extract")
         guard panel.runModal() == .OK else { return }
         chooseDestination(for: panel.urls)
     }
@@ -98,13 +98,13 @@ final class ArchiveStore: ObservableObject {
         panel.canChooseFiles = false
         panel.canChooseDirectories = true
         panel.canCreateDirectories = true
-        panel.prompt = sources.count == 1 ? "解压到这里" : "逐个解压到独立目录"
+        panel.prompt = sources.count == 1 ? L10n.tr("extract.here") : L10n.tr("extract.into.separate.folders")
         guard panel.runModal() == .OK, let destination = panel.url else { return }
         let batchPassword = password
         password = ""
         for source in sources {
             if sources.count > 1, source.pathExtension.lowercased() == "dmg" {
-                addFailure(title: "跳过磁盘映像", source: source, destination: destination, message: "请单独打开磁盘映像以挂载。")
+                addFailure(title: L10n.tr("skip.disk.images"), source: source, destination: destination, message: L10n.tr("open.disk.images.separately.to.mount.them"))
             } else {
                 extract(source: source, destination: destination, separate: sources.count > 1, batchPassword: batchPassword)
             }
@@ -116,7 +116,7 @@ final class ArchiveStore: ObservableObject {
     func compress(source: URL, destination: URL, format: ArchiveFormat, keepParentFolder: Bool = true) {
         guard !FileManager.default.fileExists(atPath: destination.path),
               !FinderFileOperations.isInside(destination, directory: source) else {
-            addFailure(title: "压缩", source: source, destination: destination, message: "请使用新名称，且不要把归档放入源文件夹。")
+            addFailure(title: L10n.tr("compress"), source: source, destination: destination, message: L10n.tr("use.a.new.name.and.save.outside.the"))
             return
         }
         if !password.isEmpty, format == .zip {
@@ -124,11 +124,11 @@ final class ArchiveStore: ObservableObject {
             return
         }
         guard password.isEmpty || format == .sevenZip || format == .rar else {
-            addFailure(title: "压缩", source: source, destination: destination, message: "当前格式不支持密码加密，请改用 ZIP 或清空密码。")
+            addFailure(title: L10n.tr("compress"), source: source, destination: destination, message: L10n.tr("this.format.cannot.encrypt.choose.zip.or.clear"))
             return
         }
         if (format == .sevenZip || format == .rar) && !(0...102400).contains(splitVolumeMB) {
-            addFailure(title: "压缩", source: source, destination: destination, message: "分卷大小应为 0 至 102400 MB，0 表示不分卷。")
+            addFailure(title: L10n.tr("compress"), source: source, destination: destination, message: L10n.tr("part.size.must.be.0.102400.mb.use"))
             return
         }
         let secret = password
@@ -154,7 +154,7 @@ final class ArchiveStore: ObservableObject {
         case .rar:
             stageOutput = splitVolumeMB == 0
             guard let tool = Self.findExecutable(["rar"]) else {
-                addFailure(title: "压缩 \(source.lastPathComponent)", source: source, destination: destination, message: "创建 RAR 需要 RARLAB 的 rar 命令行工具；TAIO 不会内置专有 RAR 创建器。")
+                addFailure(title: L10n.tr("compress.archivestore", "\(source.lastPathComponent)"), source: source, destination: destination, message: L10n.tr("creating.rar.requires.rarlab.s.rar.command.taio"))
                 return
             }
             var arguments = ["a", "-idq", "-ep1"]
@@ -167,11 +167,11 @@ final class ArchiveStore: ObservableObject {
             command = ("/usr/bin/bsdtar", ["-czf", destination.path, "--options", "gzip:compression-level=\(level)", "--", relative], cwd)
         case .xz, .zstd:
             guard let tool = Self.findExecutable([format == .xz ? "xz" : "zstd"]), FileSnapshot(source)?.directory == false else {
-                addFailure(title: "压缩", source: source, destination: destination, message: "请确认已安装对应工具，并选择单个文件。")
+                addFailure(title: L10n.tr("compress"), source: source, destination: destination, message: L10n.tr("install.the.required.tool.and.select.a.single"))
                 return
             }
             let level = "-\(compressionLevel + 3)"
-            submit(title: "压缩 \(source.lastPathComponent)", source: source, destination: destination) {
+            submit(title: L10n.tr("compress.archivestore", "\(source.lastPathComponent)"), source: source, destination: destination) {
                 try await ArchiveGate.shared.run {
                     try await ArchiveEngine.stage(destination) { _, result in
                         try await ArchiveEngine.run(tool, arguments: ["-c", level, "--", source.path], output: result)
@@ -182,7 +182,7 @@ final class ArchiveStore: ObservableObject {
         case .dmg:
             command = ("/usr/bin/hdiutil", ["create", "-format", "UDZO", "-srcfolder", source.path, destination.path], nil)
         }
-        let title = "压缩 \(source.lastPathComponent)"
+        let title = L10n.tr("compress.archivestore", "\(source.lastPathComponent)")
         if !stageOutput {
             start(title: title, source: source, destination: destination, command: command, password: secret)
         } else {
@@ -202,7 +202,7 @@ final class ArchiveStore: ObservableObject {
         let secret = password, volume = splitVolumeMB, solid = solidCompression
         let compression = Self.sevenZipLevel(compressionLevel)
         password = ""
-        submit(title: (secret.isEmpty ? "7Z" : "加密 7Z") + " · \(items.count) 个项目", source: first, destination: destination) {
+        submit(title: (secret.isEmpty ? "7Z" : L10n.tr("encrypted.7z")) + L10n.tr("items", "\(items.count)"), source: first, destination: destination) {
             try await SevenZip.create(items: items, to: destination, keepParent: keepParent,
                                       password: secret, volumeMB: volume, level: compression, solid: solid)
         }
@@ -212,7 +212,7 @@ final class ArchiveStore: ObservableObject {
         guard let first = items.first else { return }
         let secret = password, compression = level
         password = ""
-        submit(title: "加密 ZIP · \(items.count) 个项目", source: first, destination: destination) {
+        submit(title: L10n.tr("encrypted.zip.items", "\(items.count)"), source: first, destination: destination) {
             try await PasswordZIP.create(items: items, to: destination, password: secret,
                                          level: compression, keepParent: keepParent)
         }
@@ -221,9 +221,9 @@ final class ArchiveStore: ObservableObject {
     func compress(items: [URL]) {
         guard !items.isEmpty else { return }
         let save = NSSavePanel()
-        save.nameFieldStringValue = (items.count == 1 ? items[0].deletingPathExtension().lastPathComponent : "TAIO 归档") + ".zip"
+        save.nameFieldStringValue = (items.count == 1 ? items[0].deletingPathExtension().lastPathComponent : L10n.tr("taio.archive")) + ".zip"
         save.allowedContentTypes = [.zip]
-        save.prompt = "压缩为 ZIP"
+        save.prompt = L10n.tr("compress.as.zip")
         guard save.runModal() == .OK, let destination = save.url else { return }
         compress(items: items, destination: destination)
     }
@@ -239,25 +239,25 @@ final class ArchiveStore: ObservableObject {
             return
         }
         guard password.isEmpty, format.supportsMultiple, format != .sevenZip || splitVolumeMB == 0 else {
-            addFailure(title: "压缩", source: items[0], destination: destination, message: "多项加密支持 ZIP 和 7Z。普通多项压缩还支持 TAR.GZ。")
+            addFailure(title: L10n.tr("compress"), source: items[0], destination: destination, message: L10n.tr("multi.file.encryption.supports.zip.and.7z.unencrypted"))
             return
         }
         let level = self.level
-        submit(title: "压缩 \(items.count) 个项目 · \(format.title)", source: items[0], destination: destination) {
+        submit(title: L10n.tr("archive.compress.multiple", "\(items.count)", "\(format.title)"), source: items[0], destination: destination) {
             try await FinderArchive.create(items: items, destination: destination, format: format, level: level)
         }
     }
 
     func extract(source: URL, destination: URL, separate: Bool = false, batchPassword: String? = nil) {
         if source.pathExtension.lowercased() == "dmg" {
-            start(title: "挂载 \(source.lastPathComponent)", source: source, destination: source,
+            start(title: L10n.tr("mount", "\(source.lastPathComponent)"), source: source, destination: source,
                   command: ("/usr/bin/hdiutil", ["attach", source.path], nil))
             return
         }
         let password = batchPassword ?? self.password
         self.password = ""
         let output = separate ? nextDirectory(source, parent: destination) : destination
-        submit(title: "解压 \(source.lastPathComponent)", source: source, destination: output) {
+        submit(title: L10n.tr("extract.archivestore", "\(source.lastPathComponent)"), source: source, destination: output) {
             if separate { try FileManager.default.createDirectory(at: output, withIntermediateDirectories: false) }
             do {
                 return try await ArchiveEngine.extract(source, to: output, password: password, intoFolder: true)

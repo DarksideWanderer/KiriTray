@@ -28,13 +28,13 @@ struct FlyKeyColumns: View {
         let system = FlyKeyController.systemShortcuts.filter(matches)
         let app = controller.entries.filter { !$0.id.hasPrefix("system:") && matches($0) }
         HStack(spacing: 0) {
-            column("系统默认", symbol: "macwindow", items: system, empty: "没有匹配的快捷键")
+            column(L10n.tr("system.default"), symbol: "macwindow", items: system, empty: L10n.tr("no.matching.shortcuts"))
                 .frame(minWidth: 264, idealWidth: 288, maxWidth: 306)
             Divider()
-            column(controller.currentApplicationName == "系统" ? "应用" : controller.currentApplicationName,
+            column(controller.currentApplicationName,
                    symbol: "app", items: app,
-                   empty: controller.readingMenu ? "正在读取应用菜单…" :
-                    (search.isEmpty ? controller.menuNotice ?? "切到目标应用后双击 ⌘ 查看快捷键" : "没有匹配的快捷键"))
+                   empty: controller.readingMenu ? L10n.tr("reading.app.menus") :
+                    (search.isEmpty ? controller.menuNotice ?? L10n.tr("switch.to.an.app.and.double.tap") : L10n.tr("no.matching.shortcuts")))
         }
         .onChange(of: search) { selected = nil }
     }
@@ -66,7 +66,7 @@ struct FlyKeyColumns: View {
                             .background(.quaternary.opacity(0.6), in: RoundedRectangle(cornerRadius: 5))
                     }
                     .frame(minHeight: 28).contentShape(Rectangle()).tag(entry.id)
-                    .help(entry.group + " · " + entry.title + (interactive ? " · 双击执行" : ""))
+                    .help(entry.group + " · " + entry.title + (interactive ? L10n.tr("double.click.to.run") : ""))
                     .onTapGesture(count: 2) { if interactive { controller.execute(entry) } }
                 }.listStyle(.inset).scrollContentBackground(.hidden)
             }

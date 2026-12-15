@@ -35,12 +35,12 @@ enum PermissionStatus: Equatable, Sendable {
 
     var title: String {
         switch self {
-        case .granted: "已授权"
-        case .denied: "未授权"
-        case .notDetermined: "尚未请求"
-        case .requiresApproval: "需要在系统设置中确认"
-        case .unavailable: "当前不可用"
-        case .unknown: "手动核对"
+        case .granted: L10n.tr("granted")
+        case .denied: L10n.tr("denied")
+        case .notDetermined: L10n.tr("not.requested")
+        case .requiresApproval: L10n.tr("verify.in.system.settings")
+        case .unavailable: L10n.tr("unavailable")
+        case .unknown: L10n.tr("check.manually")
         }
     }
 }
@@ -153,7 +153,7 @@ final class PermissionCenter: ObservableObject {
                 do {
                     try SMAppService.mainApp.register()
                 } catch {
-                    errorMessage = "请在“登录项与扩展”中允许 TAIO 在后台运行：\(error.localizedDescription)"
+                    errorMessage = L10n.tr("allow.taio.background.activity.in.login.items.extensions", "\(error.localizedDescription)")
                     openSettings(for: id)
                 }
             }
@@ -174,7 +174,7 @@ final class PermissionCenter: ObservableObject {
 
     private func openFirstAvailable(_ urls: [URL], index: Int) {
         guard urls.indices.contains(index) else {
-            errorMessage = "无法打开对应的系统设置页面，请手动打开“系统设置 → 隐私与安全性”。"
+            errorMessage = L10n.tr("open.system.settings.privacy.security.manually")
             return
         }
         NSWorkspace.shared.open(urls[index], configuration: .init()) { [weak self] application, error in
@@ -300,123 +300,123 @@ final class PermissionCenter: ObservableObject {
         case .accessibility:
             PermissionDescriptor(
                 id: id,
-                title: "辅助功能",
-                shortDescription: "监听快捷键、读取窗口和自动操作",
-                purpose: "用于 FlyKey、全局快捷键、自动粘贴、窗口与 Dock 操作。TAIO 只读取完成当前动作所需的信息，不记录键盘内容。",
+                title: L10n.tr("accessibility"),
+                shortDescription: L10n.tr("shortcuts.window.access.and.automation"),
+                purpose: L10n.tr("used.by.flykey.shortcuts.auto.paste.windows.and"),
                 symbol: "accessibility",
                 canRequestInApp: true,
-                settingsActionTitle: "请求授权",
+                settingsActionTitle: L10n.tr("request.access"),
                 usedBy: "FlyKey、iCopy、iDock、iTab、iBar"
             )
         case .screenRecording:
             PermissionDescriptor(
                 id: id,
-                title: "屏幕与系统音频录制",
-                shortDescription: "截图、窗口识别、录屏与系统声音",
-                purpose: "用于区域与窗口截图、屏幕录制、系统音频采集和窗口缩略图。窗口和菜单栏预览也会读取对应图像。应用混音仅处理所选进程的声音，首次启用时由系统单独确认。",
+                title: L10n.tr("screen.system.audio.recording"),
+                shortDescription: L10n.tr("capture.window.detection.recording.and.system.audio"),
+                purpose: L10n.tr("used.for.screenshots.recording.system.audio.window.and"),
                 symbol: "rectangle.dashed.badge.record",
                 canRequestInApp: true,
-                settingsActionTitle: "请求授权",
-                usedBy: "截图与录屏、iDock、iTab、iBar"
+                settingsActionTitle: L10n.tr("request.access"),
+                usedBy: L10n.tr("capture.idock.itab.ibar")
             )
         case .microphone:
             PermissionDescriptor(
                 id: id,
-                title: "麦克风",
-                shortDescription: "为录屏添加麦克风声音",
-                purpose: "只有在你开启麦克风录制时采集声音；关闭选项后不会访问麦克风。",
+                title: L10n.tr("microphone"),
+                shortDescription: L10n.tr("add.microphone.audio.to.recordings"),
+                purpose: L10n.tr("taio.accesses.the.microphone.only.when.microphone.recording"),
                 symbol: "mic",
                 canRequestInApp: true,
-                settingsActionTitle: "请求授权",
-                usedBy: "截图与录屏"
+                settingsActionTitle: L10n.tr("request.access"),
+                usedBy: L10n.tr("screen.capture")
             )
         case .inputMonitoring:
             PermissionDescriptor(
                 id: id,
-                title: "输入监控",
-                shortDescription: "检测修饰键和鼠标操作",
-                purpose: "用于检测双击 ⌘ 和 Finder 中的修饰键操作。快捷键本身通过系统接口注册。",
+                title: L10n.tr("input.monitoring"),
+                shortDescription: L10n.tr("detect.modifiers.and.mouse.actions"),
+                purpose: L10n.tr("detect.double.and.finder.modifiers.shortcuts.register.through"),
                 symbol: "keyboard",
                 canRequestInApp: true,
-                settingsActionTitle: "请求授权",
-                usedBy: "FlyKey、右键与 Finder 工具"
+                settingsActionTitle: L10n.tr("request.access"),
+                usedBy: L10n.tr("flykey.and.finder.tools")
             )
         case .fullDiskAccess:
             PermissionDescriptor(
                 id: id,
-                title: "完全磁盘访问",
-                shortDescription: "扫描受保护目录、应用残留和磁盘占用",
-                purpose: "用于读取系统保护的目录、应用残留和部分磁盘空间统计。没有权限时仍可扫描已授权目录。",
+                title: L10n.tr("full.disk.access.permissioncenter"),
+                shortDescription: L10n.tr("scan.protected.folders.leftovers.and.disk.usage"),
+                purpose: L10n.tr("read.protected.folders.app.leftovers.and.disk.usage"),
                 symbol: "externaldrive.badge.checkmark",
                 canRequestInApp: false,
-                settingsActionTitle: "打开系统设置",
-                usedBy: "磁盘空间、应用管理、右键与 Finder 工具"
+                settingsActionTitle: L10n.tr("open.system.settings"),
+                usedBy: L10n.tr("disk.space.app.manager.and.finder.tools")
             )
         case .automation:
             PermissionDescriptor(
                 id: id,
-                title: "自动化",
-                shortDescription: "执行深色模式、清倒废纸篓等系统动作",
-                purpose: "用于少数系统没有公开直接接口的动作。每次动作都显示用途，不发送脚本内容到网络。",
+                title: L10n.tr("automation.findercontextsettings"),
+                shortDescription: L10n.tr("toggle.dark.mode.empty.trash.and.other.system"),
+                purpose: L10n.tr("used.for.actions.without.a.direct.system.api"),
                 symbol: "gearshape.2",
                 canRequestInApp: true,
-                settingsActionTitle: "请求授权",
-                usedBy: "系统监测、菜单栏快捷操作"
+                settingsActionTitle: L10n.tr("request.access"),
+                usedBy: L10n.tr("system.monitor.and.menu.bar.actions")
             )
         case .bluetooth:
             PermissionDescriptor(
                 id: id,
-                title: "蓝牙",
-                shortDescription: "查看已配对设备和连接状态",
-                purpose: "用于显示已配对蓝牙设备和连接状态。",
+                title: L10n.tr("bluetooth"),
+                shortDescription: L10n.tr("paired.devices.and.connection.status"),
+                purpose: L10n.tr("show.paired.bluetooth.devices.and.connections"),
                 symbol: "dot.radiowaves.left.and.right",
                 canRequestInApp: true,
-                settingsActionTitle: "请求授权",
-                usedBy: "系统监测"
+                settingsActionTitle: L10n.tr("request.access"),
+                usedBy: L10n.tr("system.monitor")
             )
         case .filesAndFolders:
             PermissionDescriptor(
                 id: id,
-                title: "文件与文件夹",
-                shortDescription: "访问桌面、文稿、下载和用户选择的目录",
-                purpose: "用于用户主动选择的文件操作。TAIO 不后台扫描整个磁盘，也不会上传文件内容。",
+                title: L10n.tr("files.and.folders"),
+                shortDescription: L10n.tr("access.desktop.documents.downloads.and.selected.folders"),
+                purpose: L10n.tr("for.actions.you.choose.taio.does.not.scan"),
                 symbol: "folder.badge.person.crop",
                 canRequestInApp: false,
-                settingsActionTitle: "打开系统设置",
-                usedBy: "Finder 工具、磁盘、压缩解压"
+                settingsActionTitle: L10n.tr("open.system.settings"),
+                usedBy: L10n.tr("finder.tools.disk.space.and.archives")
             )
         case .loginItems:
             PermissionDescriptor(
                 id: id,
-                title: "登录项与后台项目",
-                shortDescription: "登录 Mac 后自动启动 TAIO",
-                purpose: "按需启用登录时启动。手动打开 TAIO 也可以使用各项功能。",
+                title: L10n.tr("login.background.items"),
+                shortDescription: L10n.tr("start.taio.when.you.log.in"),
+                purpose: L10n.tr("optional.you.can.also.open.taio.manually"),
                 symbol: "power",
                 canRequestInApp: true,
-                settingsActionTitle: "注册并打开设置",
-                usedBy: "TAIO 启动设置"
+                settingsActionTitle: L10n.tr("register.and.open.settings"),
+                usedBy: L10n.tr("taio.startup.settings")
             )
         case .notifications:
             PermissionDescriptor(
                 id: id,
-                title: "通知",
-                shortDescription: "在后台完成操作后给出结果提醒",
-                purpose: "用于截图保存、录屏完成、规则执行和错误提醒。关闭后仍可在 TAIO 主窗口查看结果。",
+                title: L10n.tr("notifications"),
+                shortDescription: L10n.tr("notify.when.background.actions.finish"),
+                purpose: L10n.tr("reports.saved.captures.recordings.rules.and.errors.results"),
                 symbol: "bell",
                 canRequestInApp: false,
-                settingsActionTitle: "打开系统设置",
-                usedBy: "全局"
+                settingsActionTitle: L10n.tr("open.system.settings"),
+                usedBy: L10n.tr("global")
             )
         case .localNetwork:
             PermissionDescriptor(
                 id: id,
-                title: "本地网络",
-                shortDescription: "在局域网内连接 TAIO 移动端或辅助设备",
-                purpose: "仅用于未来移动端监控和设备通信。默认不启用，也不会自动广播设备信息。",
+                title: L10n.tr("local.network"),
+                shortDescription: L10n.tr("connect.mobile.or.companion.devices.over.lan"),
+                purpose: L10n.tr("for.mobile.monitoring.and.device.communication.off.by"),
                 symbol: "network",
                 canRequestInApp: false,
-                settingsActionTitle: "打开系统设置",
-                usedBy: "移动端监控、局域网设备"
+                settingsActionTitle: L10n.tr("open.system.settings"),
+                usedBy: L10n.tr("mobile.monitoring.and.lan.devices")
             )
         }
     }

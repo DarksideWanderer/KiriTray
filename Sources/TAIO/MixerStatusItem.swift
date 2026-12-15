@@ -24,9 +24,10 @@ final class MixerStatusItem: NSObject, NSPopoverDelegate {
             let buttonItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
             buttonItem.autosaveName = "TAIO.sound.mixer"
             if let button = buttonItem.button {
-                button.image = NSImage(systemSymbolName: "speaker.wave.2", accessibilityDescription: "应用混音")
-                button.toolTip = "TAIO · 应用混音"
-                button.setAccessibilityLabel("应用混音")
+                button.image = NSImage(systemSymbolName: "speaker.wave.2", accessibilityDescription: L10n.tr("app.mixer"))
+                button.toolTip = L10n.tr("taio.app.mixer")
+                button.setAccessibilityIdentifier("taio.mixer.status")
+                button.setAccessibilityLabel(L10n.tr("app.mixer"))
                 button.setAccessibilityIdentifier("TAIO.sound.mixer")
                 button.target = self
                 button.action = #selector(toggle)

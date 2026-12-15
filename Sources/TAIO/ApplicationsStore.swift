@@ -10,14 +10,20 @@ struct InstalledApplication: Identifiable, Hashable, Sendable {
 }
 
 enum RelatedFileCategory: String, CaseIterable, Sendable {
-    case application = "应用本体"
-    case container = "容器"
-    case support = "支持文件"
-    case preferences = "偏好设置"
-    case caches = "缓存"
-    case logs = "日志"
-    case savedState = "保存状态"
-    case launchAgent = "后台项目"
+    case application, container, support, preferences, caches, logs, savedState, launchAgent
+
+    var title: String {
+        switch self {
+        case .application: L10n.tr("app.bundle")
+        case .container: L10n.tr("container")
+        case .support: L10n.tr("support.files")
+        case .preferences: L10n.tr("preferences")
+        case .caches: L10n.tr("caches")
+        case .logs: L10n.tr("logs")
+        case .savedState: L10n.tr("saved.state")
+        case .launchAgent: L10n.tr("background.items")
+        }
+    }
 }
 
 struct RelatedFile: Identifiable, Hashable, Sendable {
@@ -37,14 +43,14 @@ struct RelatedFile: Identifiable, Hashable, Sendable {
     }
 
     func reason(for app: InstalledApplication, multipleInstalls: Bool) -> String {
-        if category == .application { return "选中的安装位置" }
-        if url.deletingLastPathComponent().lastPathComponent == "Group Containers" { return "共享容器，可能供多个应用使用" }
-        if multipleInstalls { return "多个安装版本可能共用" }
-        if confidence >= 90 { return "标识符完全匹配" }
+        if category == .application { return L10n.tr("selected.installation") }
+        if url.deletingLastPathComponent().lastPathComponent == "Group Containers" { return L10n.tr("container.may.be.shared.by.other.apps") }
+        if multipleInstalls { return L10n.tr("may.be.shared.by.installed.versions") }
+        if confidence >= 90 { return L10n.tr("exact.identifier.match") }
         if url.lastPathComponent.lowercased().hasPrefix(app.bundleIdentifier.lowercased() + ".") {
-            return "仅标识符前缀匹配"
+            return L10n.tr("identifier.prefix.only")
         }
-        return "仅名称相似"
+        return L10n.tr("similar.name.only")
     }
 }
 
@@ -92,7 +98,7 @@ final class ApplicationsStore: ObservableObject {
         let panel = NSOpenPanel()
         panel.canChooseFiles = false
         panel.canChooseDirectories = true
-        panel.prompt = "同时扫描此目录"
+        panel.prompt = L10n.tr("also.scan.this.folder")
         guard panel.runModal() == .OK, let url = panel.url else { return }
         includeDirectory(url)
     }
@@ -175,7 +181,7 @@ final class ApplicationsStore: ObservableObject {
     func uninstall(_ application: InstalledApplication, completion: @escaping (Error?) -> Void) {
         guard analyzedApplicationID == application.id, !isLoading, discoveryError == nil, applications.contains(where: { $0.id == application.id }) else {
             completion(NSError(domain: "TAIO.Applications", code: 1, userInfo: [
-                NSLocalizedDescriptionKey: "请等待当前应用的关联文件分析完成，再卸载所选项目。"
+                NSLocalizedDescriptionKey: L10n.tr("wait.for.file.analysis.to.finish.before.uninstalling")
             ]))
             return
         }
@@ -187,7 +193,7 @@ final class ApplicationsStore: ObservableObject {
               selected.allSatisfy({ $0.snapshot != nil && FileSnapshot($0.url) == $0.snapshot }),
               !selected.contains(where: { $0.category == .application && $0.url != application.url }) else {
             completion(NSError(domain: "TAIO.Applications", code: 2, userInfo: [
-                NSLocalizedDescriptionKey: "应用或选中文件已经变化。请重新分析后再操作。"
+                NSLocalizedDescriptionKey: L10n.tr("the.app.or.files.changed.analyze.again")
             ]))
             return
         }
@@ -207,7 +213,7 @@ final class ApplicationsStore: ObservableObject {
                 if let error { completion(error) }
                 else if removedIDs.count < selected.count {
                     completion(NSError(domain: "TAIO.Applications", code: 3, userInfo: [
-                        NSLocalizedDescriptionKey: "已移走 \(removedIDs.count) 项，其余项目未移走，请重新分析。"
+                        NSLocalizedDescriptionKey: L10n.tr("moved.the.rest.were.left.in.place.analyze", "\(removedIDs.count)")
                     ]))
                 } else { completion(nil) }
             }

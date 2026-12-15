@@ -16,12 +16,12 @@ struct AppOffView: View {
         VStack(spacing: 0) {
             PermissionInlineBanner(
                 permission: .screenRecording,
-                title: "窗口统计需要屏幕录制权限",
-                detail: "没有权限时 TAIO 仍可显示应用和内存，但不会执行“无可见窗口时退出”，避免误操作。"
+                title: L10n.tr("screen.recording.access.required.to.count.windows"),
+                detail: L10n.tr("without.access.taio.still.shows.apps.and.memory")
             )
 
             Table(filteredApplications, selection: $selection) {
-                TableColumn("应用") { app in
+                TableColumn(L10n.tr("apps")) { app in
                     HStack(spacing: 9) {
                         if let url = app.bundleURL {
                             Image(nsImage: NSWorkspace.shared.icon(forFile: url.path)).resizable().frame(width: 28, height: 28)
@@ -34,19 +34,19 @@ struct AppOffView: View {
                     }
                 }
                 .width(min: 220, ideal: 280)
-                TableColumn("状态") { app in
-                    Label(app.isActive ? "正在使用" : backgroundText(app), systemImage: app.isActive ? "circle.fill" : "clock")
+                TableColumn(L10n.tr("status")) { app in
+                    Label(app.isActive ? L10n.tr("in.use") : backgroundText(app), systemImage: app.isActive ? "circle.fill" : "clock")
                         .foregroundStyle(app.isActive ? .green : .secondary)
                 }
                 .width(min: 120, ideal: 160)
-                TableColumn("窗口") { app in Text("\(app.visibleWindowCount)").monospacedDigit() }
+                TableColumn(L10n.tr("windows")) { app in Text("\(app.visibleWindowCount)").monospacedDigit() }
                     .width(55)
-                TableColumn("内存") { app in
-                    Text(TAIOFormat.bytes.string(fromByteCount: Int64(app.memoryBytes))).monospacedDigit()
+                TableColumn(L10n.tr("memory")) { app in
+                    Text(TAIOFormat.bytes(Int64(app.memoryBytes))).monospacedDigit()
                 }
                 .width(90)
-                TableColumn("规则") { app in
-                    Text(store.rule(for: app.bundleIdentifier).isEnabled ? "已启用" : "关闭")
+                TableColumn(L10n.tr("rules")) { app in
+                    Text(store.rule(for: app.bundleIdentifier).isEnabled ? L10n.tr("enabled") : L10n.tr("off"))
                         .foregroundStyle(store.rule(for: app.bundleIdentifier).isEnabled ? .blue : .secondary)
                 }
                 .width(70)
@@ -55,49 +55,49 @@ struct AppOffView: View {
             .scrollContentBackground(.hidden)
             .overlay {
                 if filteredApplications.isEmpty {
-                    ToolEmptyState(title: searchText.isEmpty ? "暂无可管理的应用" : "没有匹配的应用",
+                    ToolEmptyState(title: searchText.isEmpty ? L10n.tr("no.apps.to.manage") : L10n.tr("no.matching.apps"),
                                    symbol: "bolt.badge.clock",
-                                   message: searchText.isEmpty ? "打开应用后，可在此为它配置自动退出规则。" : "请尝试应用名或其他关键词。") {
-                        if !searchText.isEmpty { Button("清除搜索") { searchText = "" } }
+                                   message: searchText.isEmpty ? L10n.tr("open.an.app.to.set.up.automatic.quit") : L10n.tr("try.an.app.name.or.another.keyword")) {
+                        if !searchText.isEmpty { Button(L10n.tr("clear.search")) { searchText = "" } }
                     }
                 }
             }
             Divider()
             HStack {
-                Text("自动退出只发送正常退出请求，不会强制结束进程。")
+                Text(L10n.tr("auto.quit.requests.a.normal.quit.and.never"))
                     .font(.caption).foregroundStyle(.secondary)
                 Spacer()
-                Button(selectedApplication.map { store.isIgnored($0.bundleIdentifier) ? "恢复管理" : "忽略应用" } ?? "忽略应用") {
+                Button(selectedApplication.map { store.isIgnored($0.bundleIdentifier) ? L10n.tr("resume.managing") : L10n.tr("ignore.app") } ?? L10n.tr("ignore.app")) {
                     guard let app = selectedApplication else { return }
                     store.setIgnored(!store.isIgnored(app.bundleIdentifier), for: app.bundleIdentifier)
                 }
                 .disabled(selectedApplication == nil)
-                Button("退出应用") {
+                Button(L10n.tr("quit.app")) {
                     if let app = selectedApplication { store.terminate(app) }
                 }
                 .disabled(selectedApplication == nil)
-                Button("设置规则…") { editingApplication = selectedApplication }
+                Button(L10n.tr("edit.rules")) { editingApplication = selectedApplication }
                     .disabled(selectedApplication == nil)
             }
             .padding(.horizontal, ToolStyle.inset).padding(.vertical, 12)
         }
-        .navigationTitle("自动化规则")
+        .navigationTitle(L10n.tr("automation"))
         .onAppear { store.setViewVisible(true) }
         .onDisappear { store.setViewVisible(false) }
-        .searchable(text: $searchText, placement: .toolbar, prompt: "搜索应用")
+        .searchable(text: $searchText, placement: .toolbar, prompt: L10n.tr("search.apps"))
         .toolbar {
-            Toggle(isOn: Binding(get: { store.automationEnabled }, set: { store.setAutomationEnabled($0) })) { Label("自动执行", systemImage: "bolt.badge.clock") }
+            Toggle(isOn: Binding(get: { store.automationEnabled }, set: { store.setAutomationEnabled($0) })) { Label(L10n.tr("run.automatically"), systemImage: "bolt.badge.clock") }
                 .toggleStyle(.button)
-            Button { store.refresh() } label: { Label("刷新", systemImage: "arrow.clockwise") }
+            Button { store.refresh() } label: { Label(L10n.tr("refresh"), systemImage: "arrow.clockwise") }
             Menu {
-                Button("内存历史", systemImage: "chart.xyaxis.line") { showMemoryHistory = true }
-                Button("退出历史", systemImage: "clock.arrow.circlepath") { showHistory = true }
+                Button(L10n.tr("memory.history"), systemImage: "chart.xyaxis.line") { showMemoryHistory = true }
+                Button(L10n.tr("quit.history"), systemImage: "clock.arrow.circlepath") { showHistory = true }
                 Divider()
-                Toggle("显示已忽略应用", isOn: $includeIgnored)
+                Toggle(L10n.tr("show.ignored.apps"), isOn: $includeIgnored)
                 Divider()
-                Button("自动化设置…") { showAutomationSettings = true }
+                Button(L10n.tr("automation.settings")) { showAutomationSettings = true }
             } label: {
-                Label("更多", systemImage: "ellipsis.circle")
+                Label(L10n.tr("more"), systemImage: "ellipsis.circle")
             }
         }
         .sheet(item: $editingApplication) { app in
@@ -109,7 +109,7 @@ struct AppOffView: View {
             NavigationStack {
                 Group {
                     if store.history.isEmpty {
-                        ToolEmptyState(title: "暂无退出历史", symbol: "clock.arrow.circlepath")
+                        ToolEmptyState(title: L10n.tr("no.quit.history"), symbol: "clock.arrow.circlepath")
                     } else {
                         List(store.history) { item in
                             LabeledContent {
@@ -123,11 +123,11 @@ struct AppOffView: View {
                         }
                     }
                 }
-                .navigationTitle("退出历史")
+                .navigationTitle(L10n.tr("quit.history"))
                 .toolbar {
-                    Button("清空", role: .destructive) { store.clearHistory() }
+                    Button(L10n.tr("clear"), role: .destructive) { store.clearHistory() }
                         .disabled(store.history.isEmpty)
-                    Button("完成") { showHistory = false }
+                    Button(L10n.tr("done")) { showHistory = false }
                 }
             }
             .frame(width: 520, height: 420)
@@ -142,8 +142,8 @@ struct AppOffView: View {
                 .environmentObject(store)
                 .frame(width: 480, height: 320)
         }
-        .alert("自动化规则", isPresented: Binding(get: { store.errorMessage != nil }, set: { if !$0 { store.errorMessage = nil } })) {
-            Button("好") { store.errorMessage = nil }
+        .alert(L10n.tr("automation"), isPresented: Binding(get: { store.errorMessage != nil }, set: { if !$0 { store.errorMessage = nil } })) {
+            Button(L10n.tr("ok")) { store.errorMessage = nil }
         } message: { Text(store.errorMessage ?? "") }
     }
 
@@ -163,8 +163,8 @@ struct AppOffView: View {
     }
 
     private func backgroundText(_ app: ManagedApplication) -> String {
-        guard let date = app.backgroundSince else { return "后台" }
-        return "后台 \(date.formatted(.relative(presentation: .numeric)))"
+        guard let date = app.backgroundSince else { return L10n.tr("background") }
+        return L10n.tr("background.appoffview", "\(date.formatted(.relative(presentation: .numeric).locale(L10n.current.locale)))")
     }
 }
 
@@ -176,19 +176,19 @@ private struct AppOffMemoryHistoryView: View {
         NavigationStack {
             Group {
                 if store.memoryHistory.count < 2 {
-                    ToolEmptyState(title: "正在收集内存历史", symbol: "chart.xyaxis.line", message: "停留在自动化规则页几秒后即可看到趋势。开启自动执行后，离开页面仍会采样。")
+                    ToolEmptyState(title: L10n.tr("collecting.memory.history"), symbol: "chart.xyaxis.line", message: L10n.tr("stay.here.a.few.seconds.to.see.trends"))
                 } else {
                     Chart(store.memoryHistory) { sample in
                         AreaMark(
-                            x: .value("时间", sample.date),
-                            y: .value("应用内存", sample.bytes)
+                            x: .value(L10n.tr("time"), sample.date),
+                            y: .value(L10n.tr("app.memory"), sample.bytes)
                         )
                         .foregroundStyle(.blue.gradient)
                         .interpolationMethod(.catmullRom)
 
                         LineMark(
-                            x: .value("时间", sample.date),
-                            y: .value("应用内存", sample.bytes)
+                            x: .value(L10n.tr("time"), sample.date),
+                            y: .value(L10n.tr("app.memory"), sample.bytes)
                         )
                         .foregroundStyle(.blue)
                         .interpolationMethod(.catmullRom)
@@ -198,7 +198,7 @@ private struct AppOffMemoryHistoryView: View {
                             AxisGridLine()
                             AxisValueLabel {
                                 if let bytes = value.as(UInt64.self) {
-                                    Text(TAIOFormat.bytes.string(fromByteCount: Int64(bytes)))
+                                    Text(TAIOFormat.bytes(Int64(bytes)))
                                 }
                             }
                         }
@@ -212,8 +212,8 @@ private struct AppOffMemoryHistoryView: View {
                     .padding(20)
                 }
             }
-            .navigationTitle("应用内存历史")
-            .toolbar { Button("完成") { dismiss() } }
+            .navigationTitle(L10n.tr("app.memory.history"))
+            .toolbar { Button(L10n.tr("done")) { dismiss() } }
         }
     }
 }
@@ -225,16 +225,16 @@ private struct AppOffAutomationSettingsView: View {
     var body: some View {
         NavigationStack {
             Form {
-                Section("保护") {
-                    Text("TAIO 永远不会自动退出系统应用、当前前台应用、自身进程或忽略清单中的应用。")
-                    Text("窗口统计不准确时，“无窗口退出”规则会自动暂停。")
+                Section(L10n.tr("protection")) {
+                    Text(L10n.tr("taio.never.auto.quits.system.apps.the.frontmost"))
+                    Text(L10n.tr("the.no.window.rule.pauses.when.window.counts"))
                         .foregroundStyle(.secondary)
-                    Toggle("登录时启动 TAIO", isOn: Binding(get: { store.launchAtLogin }, set: { store.setLaunchAtLogin($0) }))
+                    Toggle(L10n.tr("launch.taio.at.login"), isOn: Binding(get: { store.launchAtLogin }, set: { store.setLaunchAtLogin($0) }))
                 }
 
-                Section("总内存阈值") {
+                Section(L10n.tr("total.memory.limit")) {
                     Stepper(
-                        store.totalMemoryLimitMB == 0 ? "不限制" : "超过 \(store.totalMemoryLimitMB) MB 时退出最大占用应用",
+                        store.totalMemoryLimitMB == 0 ? L10n.tr("unlimited") : L10n.tr("quit.the.largest.app.above.mb.total", "\(store.totalMemoryLimitMB)"),
                         value: Binding(
                             get: { store.totalMemoryLimitMB },
                             set: { store.setTotalMemoryLimit($0) }
@@ -245,9 +245,9 @@ private struct AppOffAutomationSettingsView: View {
                 }
             }
             .toolForm()
-            .navigationTitle("自动化设置")
+            .navigationTitle(L10n.tr("automation.settings.appoffview"))
             .toolbar {
-                ToolbarItem(placement: .confirmationAction) { Button("完成") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) { Button(L10n.tr("done")) { dismiss() } }
             }
         }
     }
@@ -267,18 +267,18 @@ private struct AppOffRuleEditor: View {
 
     var body: some View {
         Form {
-            Toggle("管理这个应用", isOn: $rule.isEnabled)
-            Toggle("没有可见窗口时退出", isOn: $rule.closeWithoutWindows)
-            Stepper("后台超过 \(rule.backgroundMinutes) 分钟", value: $rule.backgroundMinutes, in: 5...720, step: 5)
-            Stepper("内存超过 \(rule.memoryLimitMB == 0 ? "不限制" : "\(rule.memoryLimitMB) MB")", value: $rule.memoryLimitMB, in: 0...32768, step: 256)
+            Toggle(L10n.tr("manage.this.app"), isOn: $rule.isEnabled)
+            Toggle(L10n.tr("quit.when.no.windows.are.visible"), isOn: $rule.closeWithoutWindows)
+            Stepper(L10n.tr("background.over.min", "\(rule.backgroundMinutes)"), value: $rule.backgroundMinutes, in: 5...720, step: 5)
+            Stepper(L10n.tr("memory.above", "\(rule.memoryLimitMB == 0 ? L10n.tr("unlimited") : "\(rule.memoryLimitMB) MB")"), value: $rule.memoryLimitMB, in: 0...32768, step: 256)
         }
         .toolForm()
         .frame(width: 440, height: 280)
         .navigationTitle(application.name)
         .toolbar {
-            ToolbarItem(placement: .cancellationAction) { Button("取消") { dismiss() } }
+            ToolbarItem(placement: .cancellationAction) { Button(L10n.tr("cancel")) { dismiss() } }
             ToolbarItem(placement: .confirmationAction) {
-                Button("保存") { onSave(rule); dismiss() }.keyboardShortcut(.defaultAction)
+                Button(L10n.tr("save")) { onSave(rule); dismiss() }.keyboardShortcut(.defaultAction)
             }
         }
     }

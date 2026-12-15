@@ -1,0 +1,11 @@
+"NSAppleEventsUsageDescription" = "TAIO uses Finder selections and folders for context menu actions, hidden file visibility and system shortcuts you request.";
+"NSAudioCaptureUsageDescription" = "Record system audio during screen recording and adjust selected app audio in real time. The mixer never saves audio.";
+"NSBluetoothAlwaysUsageDescription" = "Show nearby Bluetooth devices and battery levels without connecting to unknown devices.";
+"NSBluetoothPeripheralUsageDescription" = "Show nearby Bluetooth devices and battery levels without connecting to unknown devices.";
+"NSDesktopFolderUsageDescription" = "Work with Desktop files you select or organize.";
+"NSDocumentsFolderUsageDescription" = "Work with Documents files you select or organize.";
+"NSDownloadsFolderUsageDescription" = "Work with Downloads files you select or organize.";
+"NSMicrophoneUsageDescription" = "Record your voice when microphone capture is enabled.";
+"NSNetworkVolumesUsageDescription" = "Manage files and scan space in selected network and cloud folders.";
+"NSRemovableVolumesUsageDescription" = "Create, copy, move and scan files on external drives you select.";
+"NSScreenCaptureUsageDescription" = "Capture the region, window or display you select.";

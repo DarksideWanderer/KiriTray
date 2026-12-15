@@ -15,14 +15,14 @@ struct SystemMonitorView: View {
         VStack(spacing: 0) {
             PermissionInlineBanner(
                 permission: .automation,
-                title: "部分系统快捷动作需要自动化权限",
-                detail: "首次执行锁屏、清倒废纸篓或外观切换时，macOS 会请求对应权限。"
+                title: L10n.tr("some.system.actions.need.automation.access"),
+                detail: L10n.tr("macos.prompts.on.first.use.of.screen.lock")
             )
 
             PermissionInlineBanner(
                 permission: .bluetooth,
-                title: "蓝牙设备信息需要蓝牙权限",
-                detail: "用于显示已配对蓝牙设备和连接状态。"
+                title: L10n.tr("device.details.require.bluetooth.access"),
+                detail: L10n.tr("show.paired.bluetooth.devices.and.connections")
             )
 
             ScrollView {
@@ -32,9 +32,9 @@ struct SystemMonitorView: View {
                         VStack(spacing: 10) {
                             MetricChart(samples: monitor.samples, keyPath: \.cpu, color: .red)
                             HStack {
-                                MetricLegend(title: "用户", value: TAIOFormat.percent(monitor.snapshot.cpuUser), color: .blue)
-                                MetricLegend(title: "系统", value: TAIOFormat.percent(monitor.snapshot.cpuSystem), color: .red)
-                                MetricLegend(title: "空闲", value: TAIOFormat.percent(monitor.snapshot.cpuIdle), color: .secondary)
+                                MetricLegend(title: L10n.tr("user"), value: TAIOFormat.percent(monitor.snapshot.cpuUser), color: .blue)
+                                MetricLegend(title: L10n.tr("system"), value: TAIOFormat.percent(monitor.snapshot.cpuSystem), color: .red)
+                                MetricLegend(title: L10n.tr("idle.systemmonitordashboardview"), value: TAIOFormat.percent(monitor.snapshot.cpuIdle), color: .secondary)
                             }
                             Text(monitor.processorName)
                                 .font(.caption)
@@ -44,19 +44,19 @@ struct SystemMonitorView: View {
                     }
 
                     MetricCard(
-                        title: "内存",
-                        value: "\(TAIOFormat.bytes.string(fromByteCount: Int64(monitor.snapshot.memoryUsed))) / \(TAIOFormat.bytes.string(fromByteCount: Int64(monitor.snapshot.memoryTotal)))",
+                        title: L10n.tr("memory"),
+                        value: "\(TAIOFormat.bytes(Int64(monitor.snapshot.memoryUsed))) / \(TAIOFormat.bytes(Int64(monitor.snapshot.memoryTotal)))",
                         symbol: "memorychip"
                     ) {
                         VStack(spacing: 10) {
                             ProgressView(value: monitor.snapshot.memoryUsage).tint(.blue)
                             MetricGrid(items: [
                                 ("App", Int64(monitor.snapshot.memoryApp)),
-                                ("有线", Int64(monitor.snapshot.memoryWired)),
-                                ("压缩", Int64(monitor.snapshot.memoryCompressed)),
-                                ("可用", Int64(monitor.snapshot.memoryAvailable))
+                                (L10n.tr("wired"), Int64(monitor.snapshot.memoryWired)),
+                                (L10n.tr("compress"), Int64(monitor.snapshot.memoryCompressed)),
+                                (L10n.tr("available"), Int64(monitor.snapshot.memoryAvailable))
                             ])
-                            Text("缓存 \(TAIOFormat.bytes.string(fromByteCount: Int64(monitor.snapshot.memoryCached))) 可由系统按需回收")
+                            Text(L10n.tr("system.can.reclaim.of.cache.as.needed", TAIOFormat.bytes(Int64(monitor.snapshot.memoryCached))))
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
                                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -64,51 +64,51 @@ struct SystemMonitorView: View {
                     }
 
                     MetricCard(
-                        title: "磁盘",
-                        value: "\(TAIOFormat.bytes.string(fromByteCount: monitor.snapshot.diskUsed)) / \(TAIOFormat.bytes.string(fromByteCount: monitor.snapshot.diskTotal))",
+                        title: L10n.tr("disk"),
+                        value: "\(TAIOFormat.bytes(monitor.snapshot.diskUsed)) / \(TAIOFormat.bytes(monitor.snapshot.diskTotal))",
                         symbol: "internaldrive"
                     ) {
                         VStack(spacing: 12) {
                             ProgressView(value: monitor.snapshot.diskTotal > 0 ? Double(monitor.snapshot.diskUsed) / Double(monitor.snapshot.diskTotal) : 0)
                                 .tint(.purple)
                             HStack {
-                                MetricLegend(title: "读取", value: TAIOFormat.speed(monitor.snapshot.diskReadRate), color: .blue)
-                                MetricLegend(title: "写入", value: TAIOFormat.speed(monitor.snapshot.diskWriteRate), color: .orange)
+                                MetricLegend(title: L10n.tr("read.systemmonitordashboardview"), value: TAIOFormat.speed(monitor.snapshot.diskReadRate), color: .blue)
+                                MetricLegend(title: L10n.tr("write.systemmonitordashboardview"), value: TAIOFormat.speed(monitor.snapshot.diskWriteRate), color: .orange)
                             }
                         }
                     }
 
                     MetricCard(
-                        title: "网络",
+                        title: L10n.tr("network"),
                         value: monitor.snapshot.localIPAddress,
                         symbol: "network"
                     ) {
                         VStack(spacing: 12) {
                             HStack {
-                                MetricLegend(title: "下载", value: TAIOFormat.speed(monitor.snapshot.downloadRate), color: .blue)
-                                MetricLegend(title: "上传", value: TAIOFormat.speed(monitor.snapshot.uploadRate), color: .red)
+                                MetricLegend(title: L10n.tr("download"), value: TAIOFormat.speed(monitor.snapshot.downloadRate), color: .blue)
+                                MetricLegend(title: L10n.tr("upload"), value: TAIOFormat.speed(monitor.snapshot.uploadRate), color: .red)
                             }
                             NetworkChart(samples: monitor.samples)
                         }
                     }
 
-                    MetricCard(title: "系统", value: monitor.modelName, symbol: "desktopcomputer") {
+                    MetricCard(title: L10n.tr("system"), value: monitor.modelName, symbol: "desktopcomputer") {
                         VStack(spacing: 9) {
-                            InfoRow(title: "处理器核心", value: "\(monitor.coreCount)")
-                            InfoRow(title: "系统负载", value: monitor.snapshot.loadAverages.map { $0.formatted(.number.precision(.fractionLength(2))) }.joined(separator: "  "))
-                            InfoRow(title: "开机时间", value: TAIOFormat.uptime(monitor.systemUptime))
+                            InfoRow(title: L10n.tr("cpu.cores"), value: "\(monitor.coreCount)")
+                            InfoRow(title: L10n.tr("load.average"), value: monitor.snapshot.loadAverages.map { $0.formatted(.number.precision(.fractionLength(2)).locale(L10n.current.locale)) }.joined(separator: "  "))
+                            InfoRow(title: L10n.tr("uptime"), value: TAIOFormat.uptime(monitor.systemUptime))
                         }
                     }
 
                     if monitor.snapshot.battery.isPresent {
                         MetricCard(
-                            title: "电池",
+                            title: L10n.tr("battery"),
                             value: TAIOFormat.percent(monitor.snapshot.battery.level),
                             symbol: monitor.snapshot.battery.isCharging ? "battery.100percent.bolt" : "battery.75percent"
                         ) {
                             VStack(spacing: 12) {
                                 ProgressView(value: monitor.snapshot.battery.level).tint(.green)
-                                Text(monitor.snapshot.battery.isCharging ? "已连接电源" : "正在使用电池")
+                                Text(monitor.snapshot.battery.isCharging ? L10n.tr("power.connected") : L10n.tr("running.on.battery"))
                                     .font(.caption)
                                     .foregroundStyle(.secondary)
                                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -119,7 +119,7 @@ struct SystemMonitorView: View {
                     if let gpu = monitor.gpuName {
                         MetricCard(title: "GPU", value: gpu, symbol: "cpu.fill") {
                             VStack(alignment: .leading, spacing: 8) {
-                                Text("静态设备信息由 Metal 提供。动态利用率、渲染器占用和显存需要机型相关的 IOReport 数据。")
+                                Text(L10n.tr("metal.provides.static.information.utilization.renderer.load.and"))
                                     .font(.caption)
                                     .foregroundStyle(.secondary)
                                 Text(monitor.snapshot.sensorStatus)
@@ -130,10 +130,10 @@ struct SystemMonitorView: View {
                         }
                     }
 
-                    MetricCard(title: "蓝牙", value: "\(monitor.snapshot.bluetoothDevices.filter(\.isConnected).count) 已连接", symbol: "dot.radiowaves.left.and.right") {
+                    MetricCard(title: L10n.tr("bluetooth"), value: L10n.tr("connected", "\(monitor.snapshot.bluetoothDevices.filter(\.isConnected).count)"), symbol: "dot.radiowaves.left.and.right") {
                         VStack(alignment: .leading, spacing: 6) {
                             if monitor.snapshot.bluetoothDevices.isEmpty {
-                                Text("没有读取到已配对设备。")
+                                Text(L10n.tr("no.paired.devices.reported"))
                                     .font(.caption)
                                     .foregroundStyle(.secondary)
                             } else {
@@ -143,7 +143,7 @@ struct SystemMonitorView: View {
                                             .foregroundStyle(device.isConnected ? .blue : .secondary)
                                         Text(device.name).lineLimit(1)
                                         Spacer()
-                                        Text(device.isConnected ? "已连接" : "未连接")
+                                        Text(device.isConnected ? L10n.tr("connected.systemmonitordashboardview") : L10n.tr("disconnected.systemmonitordashboardview"))
                                             .font(.caption)
                                             .foregroundStyle(.secondary)
                                     }
@@ -153,36 +153,36 @@ struct SystemMonitorView: View {
                     }
                 }
 
-                    GroupBox("快捷操作") {
+                    GroupBox(L10n.tr("quick.actions")) {
                     VStack(alignment: .leading, spacing: 10) {
-                    Text("合盖不休眠：\(clamshell.status)").font(.callout).foregroundStyle(.secondary)
+                    Text(L10n.tr("closed.lid.mode", "\(clamshell.status)")).font(.callout).foregroundStyle(.secondary)
                     if let error = clamshell.errorMessage { Text(error).font(.caption).foregroundStyle(.red) }
                     LazyVGrid(columns: [GridItem(.adaptive(minimum: 145), spacing: 10)], spacing: 10) {
-                        QuickActionButton(title: clamshell.isEnabled ? "关闭合盖不休眠" : "合盖不休眠", symbol: "laptopcomputer", action: clamshell.toggle)
+                        QuickActionButton(title: clamshell.isEnabled ? L10n.tr("disable.closed.lid.mode") : L10n.tr("power.closed.lid.short"), symbol: "laptopcomputer", action: clamshell.toggle)
                             .disabled(clamshell.isBusy)
                         QuickActionButton(
-                            title: actions.isKeepingAwake ? "停止保持唤醒" : "保持唤醒",
+                            title: actions.isKeepingAwake ? L10n.tr("stop.keeping.awake") : L10n.tr("keep.awake"),
                             symbol: actions.isKeepingAwake ? "cup.and.saucer.fill" : "cup.and.saucer",
                             action: actions.toggleKeepAwake
                         )
-                        QuickActionButton(title: "启动屏幕保护", symbol: "play.display", action: actions.startScreenSaver)
-                        QuickActionButton(title: "关闭显示器", symbol: "display", action: actions.sleepDisplay)
-                        QuickActionButton(title: "切换深色模式", symbol: "circle.lefthalf.filled", action: actions.toggleSystemAppearance)
-                        QuickActionButton(title: "电池设置", symbol: "battery.50percent", action: actions.openBatterySettings)
-                        QuickActionButton(title: "显示器设置", symbol: "display.2", action: actions.openDisplaySettings)
-                        QuickActionButton(title: "锁定屏幕", symbol: "lock.display", action: actions.lockScreen)
-                        QuickActionButton(title: "清倒废纸篓", symbol: "trash", action: actions.emptyTrash)
-                        QuickActionButton(title: "清洁屏幕", symbol: "sparkles", action: actions.cleanScreen)
-                        QuickActionButton(title: "清洁键盘", symbol: "keyboard", action: actions.cleanKeyboard)
-                        QuickActionButton(title: "隐藏/显示桌面文件", symbol: "desktopcomputer", action: actions.toggleDesktopFiles)
-                        QuickActionButton(title: "自动隐藏程序坞", symbol: "dock.rectangle", action: actions.toggleDockAutoHide)
-                        QuickActionButton(title: "自动隐藏菜单栏", symbol: "menubar.rectangle", action: actions.toggleMenuBarAutoHide)
-                        QuickActionButton(title: "活动监视器", symbol: "waveform.path.ecg", action: actions.openActivityMonitor)
-                        QuickActionButton(title: "系统信息", symbol: "info.circle", action: actions.openSystemInformation)
-                        QuickActionButton(title: "磁盘工具", symbol: "externaldrive", action: actions.openDiskUtility)
-                        QuickActionButton(title: "登录项设置", symbol: "power", action: actions.openLoginItemsSettings)
-                        QuickActionButton(title: "专注模式设置", symbol: "moon", action: actions.openFocusSettings)
-                        QuickActionButton(title: "手机查看", symbol: "iphone.and.arrow.forward", action: { showRemoteMonitor = true })
+                        QuickActionButton(title: L10n.tr("start.screen.saver"), symbol: "play.display", action: actions.startScreenSaver)
+                        QuickActionButton(title: L10n.tr("turn.display.off"), symbol: "display", action: actions.sleepDisplay)
+                        QuickActionButton(title: L10n.tr("toggle.dark.mode"), symbol: "circle.lefthalf.filled", action: actions.toggleSystemAppearance)
+                        QuickActionButton(title: L10n.tr("battery.settings"), symbol: "battery.50percent", action: actions.openBatterySettings)
+                        QuickActionButton(title: L10n.tr("displays"), symbol: "display.2", action: actions.openDisplaySettings)
+                        QuickActionButton(title: L10n.tr("lock.screen"), symbol: "lock.display", action: actions.lockScreen)
+                        QuickActionButton(title: L10n.tr("empty.trash.systemmonitordashboardview"), symbol: "trash", action: actions.emptyTrash)
+                        QuickActionButton(title: L10n.tr("clean.screen"), symbol: "sparkles", action: actions.cleanScreen)
+                        QuickActionButton(title: L10n.tr("clean.keyboard"), symbol: "keyboard", action: actions.cleanKeyboard)
+                        QuickActionButton(title: L10n.tr("toggle.desktop.files.systemmonitordashboardview"), symbol: "desktopcomputer", action: actions.toggleDesktopFiles)
+                        QuickActionButton(title: L10n.tr("auto.hide.dock.systemmonitordashboardview"), symbol: "dock.rectangle", action: actions.toggleDockAutoHide)
+                        QuickActionButton(title: L10n.tr("auto.hide.menu.bar.systemmonitordashboardview"), symbol: "menubar.rectangle", action: actions.toggleMenuBarAutoHide)
+                        QuickActionButton(title: L10n.tr("activity.monitor"), symbol: "waveform.path.ecg", action: actions.openActivityMonitor)
+                        QuickActionButton(title: L10n.tr("system.information"), symbol: "info.circle", action: actions.openSystemInformation)
+                        QuickActionButton(title: L10n.tr("disk.utility"), symbol: "externaldrive", action: actions.openDiskUtility)
+                        QuickActionButton(title: L10n.tr("login.settings"), symbol: "power", action: actions.openLoginItemsSettings)
+                        QuickActionButton(title: L10n.tr("focus.settings"), symbol: "moon", action: actions.openFocusSettings)
+                        QuickActionButton(title: L10n.tr("view.on.phone.systemmonitordashboardview"), symbol: "iphone.and.arrow.forward", action: { showRemoteMonitor = true })
                     }
                     .padding(8)
                     }
@@ -191,17 +191,17 @@ struct SystemMonitorView: View {
             .padding(20)
             }
         }
-        .navigationTitle("系统监测")
+        .navigationTitle(L10n.tr("system.monitor"))
         .toolbar {
-            Button { monitor.sample() } label: { Label("刷新", systemImage: "arrow.clockwise") }
+            Button { monitor.sample() } label: { Label(L10n.tr("refresh"), systemImage: "arrow.clockwise") }
         }
-        .alert("无法完成系统操作", isPresented: Binding(
+        .alert(L10n.tr("system.action.unavailable"), isPresented: Binding(
             get: { actions.errorMessage != nil },
             set: { if !$0 { actions.errorMessage = nil } }
         )) {
-            Button("好") { actions.errorMessage = nil }
+            Button(L10n.tr("ok")) { actions.errorMessage = nil }
         } message: {
-            Text(actions.errorMessage ?? "未知错误")
+            Text(actions.errorMessage ?? L10n.tr("unknown.error"))
         }
         .sheet(isPresented: $showRemoteMonitor) {
             RemoteMonitorAccessView(server: remoteServer, monitor: monitor)
@@ -242,9 +242,9 @@ private struct MetricChart: View {
 
     var body: some View {
         Chart(samples) { sample in
-            AreaMark(x: .value("时间", sample.date), y: .value("数值", sample[keyPath: keyPath]))
+            AreaMark(x: .value(L10n.tr("time"), sample.date), y: .value(L10n.tr("value"), sample[keyPath: keyPath]))
                 .foregroundStyle(color.opacity(0.18))
-            LineMark(x: .value("时间", sample.date), y: .value("数值", sample[keyPath: keyPath]))
+            LineMark(x: .value(L10n.tr("time"), sample.date), y: .value(L10n.tr("value"), sample[keyPath: keyPath]))
                 .foregroundStyle(color)
         }
         .chartYScale(domain: 0...1)
@@ -263,9 +263,9 @@ private struct NetworkChart: View {
 
     var body: some View {
         Chart(samples) { sample in
-            LineMark(x: .value("时间", sample.date), y: .value("下载", sample.download))
+            LineMark(x: .value(L10n.tr("time"), sample.date), y: .value(L10n.tr("download"), sample.download))
                 .foregroundStyle(.blue)
-            LineMark(x: .value("时间", sample.date), y: .value("上传", sample.upload))
+            LineMark(x: .value(L10n.tr("time"), sample.date), y: .value(L10n.tr("upload"), sample.upload))
                 .foregroundStyle(.red)
         }
         .chartYScale(domain: 0...maximum)
@@ -310,7 +310,7 @@ private struct MetricGrid: View {
         HStack {
             Text(item.0).foregroundStyle(.secondary)
             Spacer()
-            Text(TAIOFormat.bytes.string(fromByteCount: item.1)).monospacedDigit()
+            Text(TAIOFormat.bytes(item.1)).monospacedDigit()
         }
         .font(.caption)
     }

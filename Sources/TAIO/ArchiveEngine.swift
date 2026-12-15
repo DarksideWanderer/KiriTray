@@ -38,7 +38,7 @@ enum ArchiveEngine {
 
     static func run(_ tool: String, arguments: [String], directory: URL? = nil, output: URL? = nil, password: String = "") async throws {
         guard password.utf8.count <= 1024, !password.utf8.contains(0), !password.contains("\n"), !password.contains("\r") else {
-            throw Failure(message: "外部归档工具不支持此密码长度或换行符。")
+            throw Failure(message: L10n.tr("the.archive.tool.cannot.handle.this.password.length"))
         }
         // A bare -p on creation prompts twice. Extraction requests one line.
         let input = password.isEmpty ? nil : Data(String(repeating: password + "\n", count: arguments.first == "a" ? 2 : 1).utf8)
@@ -50,12 +50,12 @@ enum ArchiveEngine {
         }
         let (status, message) = try await ProcessOutputDrain.run(tool, arguments: args, directory: directory, output: output, input: input)
         guard status == 0 else {
-            if !password.isEmpty { throw Failure(message: "加密归档操作失败，请检查密码、文件完整性和分卷是否齐全。") }
+            if !password.isEmpty { throw Failure(message: L10n.tr("encrypted.archive.failed.check.the.password.file.integrity")) }
             if message.localizedCaseInsensitiveContains("encrypt") || message.localizedCaseInsensitiveContains("passphrase") ||
                 (args.first == "l" && status == 255) {
-                throw Failure(message: "归档可能已加密，请在压缩选项中填写密码后再解压。7Z 加密归档需要 7-Zip。")
+                throw Failure(message: L10n.tr("this.archive.may.be.encrypted.enter.the.password"))
             }
-            throw Failure(message: message.isEmpty ? "归档工具返回错误（\(status)）" : message)
+            throw Failure(message: message.isEmpty ? L10n.tr("archive.tool.error", "\(status)") : message)
         }
     }
 
@@ -73,16 +73,16 @@ enum ArchiveEngine {
         try await run("/usr/bin/bsdtar", arguments: ["-tvf", archive.path], output: details)
         for file in [names, details] {
             guard let size = FileSnapshot(file)?.bytes, size <= 32 * 1024 * 1024 else {
-                throw Failure(message: "归档目录过大，请分批处理。")
+                throw Failure(message: L10n.tr("archive.listing.too.large.process.in.batches"))
             }
         }
         let paths = try String(contentsOf: names, encoding: .utf8).split(separator: "\n")
         let lines = try String(contentsOf: details, encoding: .utf8).split(separator: "\n")
-        guard !paths.isEmpty, paths.count == lines.count else { throw Failure(message: "归档清单为空或无法完整读取。") }
+        guard !paths.isEmpty, paths.count == lines.count else { throw Failure(message: L10n.tr("archive.listing.empty.or.incomplete")) }
         for (path, line) in zip(paths, lines) {
             try Task.checkCancellation()
             guard validEntry(String(path)), line.first == "-" || line.first == "d" || line.first == "l" else {
-                throw Failure(message: "归档含越界路径、硬链接或特殊文件，未解压。")
+                throw Failure(message: L10n.tr("extraction.blocked.due.to.unsafe.paths.hard.links"))
             }
         }
     }
@@ -92,7 +92,7 @@ enum ArchiveEngine {
         let suffixes = [".7z.001", ".tar.gz", ".tar.xz", ".tar.zst", ".tar.bz2"]
         let base = suffixes.first(where: { name.lowercased().hasSuffix($0) }).map { String(name.dropLast($0.count)) }
             ?? source.deletingPathExtension().lastPathComponent
-        let safe = base.isEmpty || base == "." || base == ".." ? "解压结果" : base
+        let safe = base.isEmpty || base == "." || base == ".." ? L10n.tr("extracted.files") : base
         var candidate = parent.appending(path: safe)
         var number = 2
         while FileManager.default.fileExists(atPath: candidate.path) {
@@ -110,7 +110,7 @@ enum ArchiveEngine {
             let name = source.lastPathComponent.lowercased()
             if source.deletingPathExtension().pathExtension.lowercased() == "7z",
                Int(source.pathExtension) != nil, !name.hasSuffix(".7z.001") {
-                throw Failure(message: "请将所有分卷放在同一目录，只选择 .7z.001 解压。")
+                throw Failure(message: L10n.tr("keep.all.parts.together.and.select.only.7z"))
             }
             let archive = [".zip", ".tar", ".tar.gz", ".tgz", ".tar.xz", ".tar.zst", ".tar.bz2", ".tbz2", ".txz"]
                 .contains { name.hasSuffix($0) }
@@ -124,7 +124,7 @@ enum ArchiveEngine {
                     case "bz2": ["bzip2"]
                     default: ["zstd"]
                     }
-                    guard let tool = executable(tools) else { throw Failure(message: "未安装 \(tools[0])。") }
+                    guard let tool = executable(tools) else { throw Failure(message: L10n.tr("is.not.installed", "\(tools[0])")) }
                     try await run(tool, arguments: ["-dc", "--", source.path], output: result)
                 } else {
                     try FileManager.default.createDirectory(at: result, withIntermediateDirectories: false)
@@ -138,12 +138,12 @@ enum ArchiveEngine {
                         try await SevenZip.extract(source, to: result, work: work, password: password)
                     } else {
                         try await inspect(source, work: work)
-                        guard original == FileSnapshot(source) else { throw Failure(message: "归档已变化，请重新选择。") }
+                        guard original == FileSnapshot(source) else { throw Failure(message: L10n.tr("archive.changed.select.it.again")) }
                         try await run("/usr/bin/bsdtar", arguments: ["-xkf", source.path, "--no-same-owner", "--no-same-permissions", "-C", result.path])
                     }
                     try checkExtractedFiles(result)
                 }
-                guard original == FileSnapshot(source) else { throw Failure(message: "归档已变化，请重新选择。") }
+                guard original == FileSnapshot(source) else { throw Failure(message: L10n.tr("archive.changed.select.it.again")) }
             }
         }
     }
@@ -151,7 +151,7 @@ enum ArchiveEngine {
     // Only allow a relative link whose complete chain resolves within this
     // private extraction tree. Never follow a component before validating it.
     private static func validateLink(_ file: URL, in root: URL) throws {
-        let invalid = Failure(message: "归档含指向外部、失效或循环的链接，未写入目标目录。")
+        let invalid = Failure(message: L10n.tr("external.broken.or.circular.link.detected.destination.unchanged"))
         guard file.path.hasPrefix(root.path + "/") else { throw invalid }
         var parent = file.deletingLastPathComponent()
         var pending = [file.lastPathComponent]
@@ -198,11 +198,11 @@ enum ArchiveEngine {
         for case let file as URL in files {
             try Task.checkCancellation()
             if let item = FileSnapshot(file) {
-                guard item.directory || item.singleFile else { throw Failure(message: "归档含硬链接，未写入目标目录。") }
+                guard item.directory || item.singleFile else { throw Failure(message: L10n.tr("hard.link.detected.destination.unchanged")) }
             } else if (try? file.resourceValues(forKeys: [.isSymbolicLinkKey]).isSymbolicLink) == true {
                 try validateLink(file, in: root)
             } else {
-                throw Failure(message: "解压结果含链接或特殊文件，未写入目标目录。")
+                throw Failure(message: L10n.tr("links.or.special.files.detected.destination.unchanged"))
             }
         }
         guard !unreadable else { throw CocoaError(.fileReadNoPermission) }

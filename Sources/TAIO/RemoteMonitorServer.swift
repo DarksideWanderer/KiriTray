@@ -31,7 +31,7 @@ final class RemoteMonitorServer: ObservableObject {
     func start(host: String, provider: @escaping () -> RemoteMonitorPayload) {
         guard !isRunning else { return }
         guard host != "—", !host.isEmpty else {
-            errorMessage = "没有检测到可用的局域网 IP 地址。"
+            errorMessage = L10n.tr("no.local.ip.address.detected")
             return
         }
         do {
@@ -138,28 +138,28 @@ final class RemoteMonitorServer: ObservableObject {
 
     private static func html(token: String) -> String {
         """
-        <!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
+        <!doctype html><html lang="\(L10n.current.language)"><head><meta charset="utf-8">
         <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-        <title>TAIO 系统监测</title>
+        <title>\(L10n.tr("taio.system.monitor"))</title>
         <style>
         :root{color-scheme:light dark;font-family:-apple-system,BlinkMacSystemFont,sans-serif;background:#f2f2f7;color:#1c1c1e}
         @media(prefers-color-scheme:dark){:root{background:#000;color:#fff}.card{background:#1c1c1e!important}}
         body{margin:0;padding:24px}.title{font-size:28px;font-weight:700;margin-bottom:18px}.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
         .card{background:#fff;border-radius:18px;padding:18px;box-shadow:0 1px 6px #00000012}.label{font-size:13px;opacity:.55}.value{font-size:22px;font-weight:650;margin-top:5px}
         .wide{grid-column:1/-1}.footer{font-size:12px;opacity:.45;margin-top:18px;text-align:center}
-        </style></head><body><div class="title">TAIO 系统监测</div><div class="grid">
+        </style></head><body><div class="title">\(L10n.tr("taio.system.monitor"))</div><div class="grid">
         <div class="card"><div class="label">CPU</div><div class="value" id="cpu">—</div></div>
-        <div class="card"><div class="label">内存</div><div class="value" id="memory">—</div></div>
-        <div class="card"><div class="label">下载</div><div class="value" id="download">—</div></div>
-        <div class="card"><div class="label">上传</div><div class="value" id="upload">—</div></div>
-        <div class="card wide"><div class="label">电池</div><div class="value" id="battery">—</div></div>
-        </div><div class="footer" id="updated">等待数据…</div>
+        <div class="card"><div class="label">\(L10n.tr("memory"))</div><div class="value" id="memory">—</div></div>
+        <div class="card"><div class="label">\(L10n.tr("download"))</div><div class="value" id="download">—</div></div>
+        <div class="card"><div class="label">\(L10n.tr("upload"))</div><div class="value" id="upload">—</div></div>
+        <div class="card wide"><div class="label">\(L10n.tr("battery"))</div><div class="value" id="battery">—</div></div>
+        </div><div class="footer" id="updated">\(L10n.tr("waiting.for.data"))</div>
         <script>
         const token='\(token)';
-        function bytes(v){const u=['B/s','KB/s','MB/s','GB/s'];let i=0,n=v;while(n>=1024&&i<u.length-1){n/=1024;i++}return n.toFixed(1)+' '+u[i]}
+        function bytes(v){const u=['B/s','KB/s','MB/s','GB/s'];let i=0,n=v;while(n>=1024&&i<u.length-1){n/=1024;i++}return n.toLocaleString(document.documentElement.lang,{minimumFractionDigits:1,maximumFractionDigits:1})+' '+u[i]}
         async function refresh(){try{const r=await fetch('/api/status?token='+token,{cache:'no-store'});const d=await r.json();
         cpu.textContent=Math.round(d.cpu*100)+'%';memory.textContent=Math.round(d.memory*100)+'%';download.textContent=bytes(d.download);upload.textContent=bytes(d.upload);
-        battery.textContent=d.batteryLevel?Math.round(d.batteryLevel*100)+'% · '+(d.batteryCharging?'充电中':'使用电池'):'不可用';updated.textContent='更新于 '+new Date(d.updatedAt).toLocaleTimeString();}catch(e){updated.textContent='连接中断'}}
+        battery.textContent=d.batteryLevel?Math.round(d.batteryLevel*100)+'% · '+(d.batteryCharging?'\(L10n.tr("charging"))':'\(L10n.tr("on.battery"))'):'\(L10n.tr("unavailable.remotemonitorserver"))';updated.textContent='\(L10n.tr("updated")) '+new Date(d.updatedAt).toLocaleTimeString(document.documentElement.lang);}catch(e){updated.textContent='\(L10n.tr("disconnected"))'}}
         refresh();setInterval(refresh,2000);
         </script></body></html>
         """
@@ -173,8 +173,8 @@ struct RemoteMonitorAccessView: View {
 
     var body: some View {
         VStack(spacing: 18) {
-            Text("手机端查看").font(.title2.bold())
-            Text("在同一个局域网内用手机浏览器打开以下页面。地址包含一次性令牌，不要公开分享。")
+            Text(L10n.tr("view.on.phone")).font(.title2.bold())
+            Text(L10n.tr("open.this.url.on.a.phone.on.the"))
                 .multilineTextAlignment(.center)
                 .foregroundStyle(.secondary)
 
@@ -187,7 +187,7 @@ struct RemoteMonitorAccessView: View {
                     .padding(12)
                     .background(.white, in: RoundedRectangle(cornerRadius: 16))
             } else {
-                ToolEmptyState(title: "尚未启动", symbol: "qrcode")
+                ToolEmptyState(title: L10n.tr("not.started"), symbol: "qrcode")
                     .frame(height: 240)
             }
 
@@ -196,18 +196,18 @@ struct RemoteMonitorAccessView: View {
                     .font(.system(.caption, design: .monospaced))
                     .textSelection(.enabled)
                     .lineLimit(3)
-                Button("复制地址") {
+                Button(L10n.tr("copy.address")) {
                     NSPasteboard.general.clearContents()
                     NSPasteboard.general.setString(server.urlString, forType: .string)
                 }
             }
 
             HStack {
-                Button("关闭") { dismiss() }
+                Button(L10n.tr("close")) { dismiss() }
                 if server.isRunning {
-                    Button("停止服务", role: .destructive) { server.stop() }
+                    Button(L10n.tr("stop.service"), role: .destructive) { server.stop() }
                 } else {
-                    Button("启动服务") {
+                    Button(L10n.tr("start.service")) {
                         server.start(host: monitor.snapshot.localIPAddress) {
                             RemoteMonitorPayload(
                                 cpu: monitor.snapshot.cpuUsage,
@@ -227,8 +227,8 @@ struct RemoteMonitorAccessView: View {
         }
         .padding(24)
         .frame(width: 480)
-        .alert("远程监测", isPresented: Binding(get: { server.errorMessage != nil }, set: { if !$0 { server.errorMessage = nil } })) {
-            Button("好") { server.errorMessage = nil }
+        .alert(L10n.tr("remote.monitor"), isPresented: Binding(get: { server.errorMessage != nil }, set: { if !$0 { server.errorMessage = nil } })) {
+            Button(L10n.tr("ok")) { server.errorMessage = nil }
         } message: { Text(server.errorMessage ?? "") }
     }
 

@@ -20,7 +20,7 @@ func run(_ executable: String, _ arguments: [String]) throws -> String {
     let data = output.fileHandleForReading.readDataToEndOfFile()
     process.waitUntilExit()
     guard process.terminationStatus == 0 else {
-        throw PowerLeaseError.message("\(URL(fileURLWithPath: executable).lastPathComponent) 失败（\(process.terminationStatus)）")
+        throw PowerLeaseError.message("\(PowerIssue.command.rawValue) (\(URL(fileURLWithPath: executable).lastPathComponent), \(process.terminationStatus))")
     }
     return String(decoding: data, as: UTF8.self)
 }
@@ -37,12 +37,12 @@ struct PMSetBackend: PowerSleepBackend {
 func rootFile(_ path: String, flags: Int32) throws -> Int32 {
     let fd = open(path, flags | O_NOFOLLOW | O_CLOEXEC, 0o600)
     var info = stat()
-    guard fd >= 0 else { throw PowerLeaseError.message("无法打开恢复记录") }
+    guard fd >= 0 else { throw PowerLeaseError.message(PowerIssue.journalOpen.rawValue) }
     guard fstat(fd, &info) == 0, info.st_uid == 0,
           info.st_mode & S_IFMT == S_IFREG, info.st_nlink == 1,
           info.st_mode & 0o022 == 0 else {
         close(fd)
-        throw PowerLeaseError.message("恢复记录权限异常")
+        throw PowerLeaseError.message(PowerIssue.journalPermissions.rawValue)
     }
     return fd
 }
@@ -52,18 +52,18 @@ func recordRecovery() throws {
     defer { close(fd) }
     let bytes = Array("TAIO restore SleepDisabled=0\n".utf8)
     guard bytes.withUnsafeBytes({ write(fd, $0.baseAddress, $0.count) }) == bytes.count,
-          fsync(fd) == 0 else { throw PowerLeaseError.message("无法保存恢复记录，未开始会话") }
+          fsync(fd) == 0 else { throw PowerLeaseError.message(PowerIssue.journalSave.rawValue) }
 }
 
 func restore() throws {
     try PowerLeaseSession().restore(backend: PMSetBackend()) {
-        guard unlink(journalPath) == 0 else { throw PowerLeaseError.message("无法清理恢复记录") }
+        guard unlink(journalPath) == 0 else { throw PowerLeaseError.message(PowerIssue.journalCleanup.rawValue) }
     }
 }
 
 func recoveryExists() throws -> Bool {
     if access(journalPath, F_OK) != 0 {
-        guard errno == ENOENT else { throw PowerLeaseError.message("无法检查恢复记录") }
+        guard errno == ENOENT else { throw PowerLeaseError.message(PowerIssue.journalRead.rawValue) }
         return false
     }
     let fd = try rootFile(journalPath, flags: O_RDONLY)
@@ -72,24 +72,24 @@ func recoveryExists() throws -> Bool {
 }
 
 func main() throws {
-    guard geteuid() == 0 else { throw PowerLeaseError.message("需要系统管理员授权") }
+    guard geteuid() == 0 else { throw PowerLeaseError.message(PowerIssue.admin.rawValue) }
     let args = Array(CommandLine.arguments.dropFirst())
     guard args.count == 4, ["--install", "--run"].contains(args[0]),
           let uid = uid_t(args[1]), uid != 0, let pid = pid_t(args[2]), pid > 1,
           args[3].hasPrefix("/"), !args[3].contains("\n") else {
-        throw PowerLeaseError.message("无效的电源会话参数")
+        throw PowerLeaseError.message(PowerIssue.invalid.rawValue)
     }
     let lock = try rootFile(lockPath, flags: O_RDWR | O_CREAT)
     defer { close(lock) }
     guard flock(lock, LOCK_EX | LOCK_NB) == 0 else {
-        throw PowerLeaseError.message("已有合盖不休眠会话，不能重复开启")
+        throw PowerLeaseError.message(PowerIssue.duplicate.rawValue)
     }
 
     // A crash/reboot path always restores even when its old lease is missing.
     if try recoveryExists() {
         try restore()
         if args[0] == "--run" {
-            (try? PowerLeaseFile(path: args[3], owner: uid))?.writeStatus("error: 辅助进程中断，已恢复正常休眠")
+            (try? PowerLeaseFile(path: args[3], owner: uid))?.writeStatus("error: \(PowerIssue.interrupted.rawValue)")
             return
         }
     }
@@ -98,7 +98,7 @@ func main() throws {
     catch { if args[0] == "--run" { return }; throw error }
     guard lease.isFresh(), kill(pid, 0) == 0 else {
         if args[0] == "--run" { return }
-        throw PowerLeaseError.message("TAIO 会话已结束")
+        throw PowerLeaseError.message(PowerIssue.ended.rawValue)
     }
 
     if args[0] == "--install" {
@@ -115,7 +115,7 @@ func main() throws {
         let data = try PropertyListSerialization.data(fromPropertyList: plist, format: .xml, options: 0)
         try data.write(to: URL(fileURLWithPath: plistPath), options: .atomic)
         guard chmod(plistPath, 0o644) == 0, chown(plistPath, 0, 0) == 0 else {
-            throw PowerLeaseError.message("无法设置辅助进程权限")
+            throw PowerLeaseError.message(PowerIssue.permissions.rawValue)
         }
         _ = try? run("/bin/launchctl", ["bootout", "system/\(jobID)"])
         // Release before launchd starts the single root worker.
@@ -125,7 +125,7 @@ func main() throws {
     }
 
     guard lease.readStatus() == "pending" else {
-        lease.writeStatus("error: 旧会话已结束，请手动重新开启")
+        lease.writeStatus("error: \(PowerIssue.expired.rawValue)")
         return
     }
 
@@ -140,7 +140,7 @@ func main() throws {
         if try recoveryExists() {
             do { try restore() }
             catch {
-                lease.writeStatus("error: 恢复正常休眠失败，辅助组件将自动重试：\(error.localizedDescription)")
+                lease.writeStatus("error: \(PowerIssue.recover.rawValue) (\(error.localizedDescription))")
                 throw error
             }
         }

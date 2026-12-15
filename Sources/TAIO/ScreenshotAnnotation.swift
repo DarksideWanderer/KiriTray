@@ -18,15 +18,15 @@ enum ScreenshotAnnotationTool: String, CaseIterable, Identifiable {
 
     var title: String {
         switch self {
-        case .rectangle: "矩形"
-        case .ellipse: "椭圆"
-        case .line: "直线"
-        case .arrow: "箭头"
-        case .pen: "画笔"
-        case .highlighter: "高亮"
-        case .mosaic: "马赛克"
-        case .text: "文字"
-        case .number: "序号"
+        case .rectangle: L10n.tr("rectangle")
+        case .ellipse: L10n.tr("ellipse")
+        case .line: L10n.tr("line")
+        case .arrow: L10n.tr("arrow")
+        case .pen: L10n.tr("brush")
+        case .highlighter: L10n.tr("highlight")
+        case .mosaic: L10n.tr("pixelate")
+        case .text: L10n.tr("text.screenshotannotation")
+        case .number: L10n.tr("number")
         }
     }
 
@@ -419,14 +419,14 @@ struct ScreenshotAnnotationEditor: View {
         .frame(minWidth: 920, minHeight: 640)
         .sheet(isPresented: Binding(get: { textPoint != nil }, set: { if !$0 { textPoint = nil } })) {
             VStack(alignment: .leading, spacing: 16) {
-                Text("添加文字").font(.headline)
-                TextField("输入文字", text: $textValue)
+                Text(L10n.tr("add.text")).font(.headline)
+                TextField(L10n.tr("enter.text"), text: $textValue)
                     .textFieldStyle(.roundedBorder)
                     .onSubmit(addText)
                 HStack {
                     Spacer()
-                    Button("取消") { textPoint = nil }
-                    Button("添加", action: addText)
+                    Button(L10n.tr("cancel")) { textPoint = nil }
+                    Button(L10n.tr("add"), action: addText)
                         .buttonStyle(.borderedProminent)
                         .disabled(textValue.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 }
@@ -451,25 +451,25 @@ struct ScreenshotAnnotationEditor: View {
                 .help(tool.title)
             }
             Divider().frame(height: 22)
-            ColorPicker("颜色", selection: $model.color, supportsOpacity: false)
+            ColorPicker(L10n.tr("color"), selection: $model.color, supportsOpacity: false)
                 .labelsHidden()
-            Slider(value: $model.lineWidth, in: 1...18) { Text("线宽") }
+            Slider(value: $model.lineWidth, in: 1...18) { Text(L10n.tr("line.width")) }
                 .frame(width: 120)
             Text("\(Int(model.lineWidth)) pt")
                 .font(.caption.monospacedDigit())
                 .foregroundStyle(.secondary)
             Divider().frame(height: 22)
-            Button { model.undo() } label: { Label("撤销", systemImage: "arrow.uturn.backward") }
+            Button { model.undo() } label: { Label(L10n.tr("undo"), systemImage: "arrow.uturn.backward") }
                 .disabled(!model.canUndo)
                 .keyboardShortcut("z", modifiers: .command)
-            Button { model.redo() } label: { Label("重做", systemImage: "arrow.uturn.forward") }
+            Button { model.redo() } label: { Label(L10n.tr("redo"), systemImage: "arrow.uturn.forward") }
                 .disabled(!model.canRedo)
                 .keyboardShortcut("z", modifiers: [.command, .shift])
-            Button { model.clear() } label: { Label("清空", systemImage: "trash") }
+            Button { model.clear() } label: { Label(L10n.tr("clear"), systemImage: "trash") }
                 .disabled(model.annotations.isEmpty)
             Spacer()
-            Button("取消") { dismiss() }
-            Button("保存") { save() }
+            Button(L10n.tr("cancel")) { dismiss() }
+            Button(L10n.tr("save")) { save() }
                 .buttonStyle(.borderedProminent)
                 .keyboardShortcut(.defaultAction)
         }
@@ -478,11 +478,11 @@ struct ScreenshotAnnotationEditor: View {
 
     private var footer: some View {
         HStack {
-            Text("拖动添加标注；文字和序号为单击；Esc 可取消当前编辑。")
+            Text(L10n.tr("drag.to.annotate.click.for.text.or.numbers"))
                 .font(.caption)
                 .foregroundStyle(.secondary)
             Spacer()
-            Text("\(model.annotations.count) 个标注")
+            Text(L10n.tr("annotations", "\(model.annotations.count)"))
                 .font(.caption.monospacedDigit())
                 .foregroundStyle(.secondary)
         }

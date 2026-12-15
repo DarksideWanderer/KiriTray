@@ -38,6 +38,7 @@ struct FinderMenuConfiguration: Codable, Equatable {
     var token: String
     var roots: [String]
     var directories: [Directory]
+    var language: String? = nil
     struct Directory: Codable, Equatable { let id: String; let name: String; let path: String }
 
     // A watch on /Volumes does not necessarily cross a filesystem boundary.

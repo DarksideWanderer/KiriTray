@@ -23,15 +23,15 @@ struct AppOffRule: Codable, Equatable {
 
     func triggerReason(for application: ManagedApplication, now: Date) -> String? {
         guard isEnabled else { return nil }
-        if closeWithoutWindows, application.visibleWindowCount == 0 { return "没有可见窗口" }
+        if closeWithoutWindows, application.visibleWindowCount == 0 { return L10n.tr("no.visible.windows") }
         if backgroundMinutes > 0,
            let since = application.backgroundSince,
            now.timeIntervalSince(since) >= Double(backgroundMinutes * 60) {
-            return "后台超过 \(backgroundMinutes) 分钟"
+            return L10n.tr("background.over.min", "\(backgroundMinutes)")
         }
         if memoryLimitMB > 0,
            application.memoryBytes >= UInt64(memoryLimitMB) * 1_000_000 {
-            return "内存超过 \(memoryLimitMB) MB"
+            return L10n.tr("memory.over.mb", "\(memoryLimitMB)")
         }
         return nil
     }
@@ -159,7 +159,7 @@ final class AppOffStore: ObservableObject {
         }
     }
 
-    func terminate(_ application: ManagedApplication, reason: String = "手动退出") {
+    func terminate(_ application: ManagedApplication, reason: String = L10n.tr("quit.manually")) {
         guard let running = NSRunningApplication(processIdentifier: application.processIdentifier), running.terminate() else { return }
         record(application.name, reason: reason)
     }
@@ -216,14 +216,14 @@ final class AppOffStore: ObservableObject {
         if totalMemoryLimitMB > 0,
            candidates.reduce(UInt64(0), { $0 + $1.memoryBytes }) >= UInt64(totalMemoryLimitMB) * 1_000_000,
            let application = candidates.first {
-            terminate(application, reason: "应用总内存超过 \(totalMemoryLimitMB) MB")
+            terminate(application, reason: L10n.tr("total.app.memory.over.mb", "\(totalMemoryLimitMB)"))
             return
         }
 
         for application in candidates {
             let rule = rule(for: application.bundleIdentifier)
             if let reason = rule.triggerReason(for: application, now: now) {
-                if reason.hasPrefix("没有可见窗口") && !canReadWindowList { continue }
+                if rule.closeWithoutWindows && application.visibleWindowCount == 0 && !canReadWindowList { continue }
                 terminate(application, reason: reason)
             }
         }

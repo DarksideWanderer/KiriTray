@@ -10,10 +10,10 @@ struct DiskSpaceView: View {
             if scanner.isScanning {
                 VStack(spacing: 18) {
                     ProgressView().controlSize(.large)
-                    Text("正在扫描文件和文件夹…").font(.headline)
-                    Text("大型目录可能需要几分钟；可以随时停止。")
+                    Text(L10n.tr("scanning.files.and.folders")).font(.headline)
+                    Text(L10n.tr("large.folders.can.take.minutes.stop.anytime"))
                         .foregroundStyle(.secondary)
-                    Button("停止", role: .cancel) { scanner.cancel() }
+                    Button(L10n.tr("stop"), role: .cancel) { scanner.cancel() }
                 }
             } else if let root = scanner.root {
                 VStack(spacing: 0) {
@@ -21,10 +21,10 @@ struct DiskSpaceView: View {
                         Image(systemName: "folder.fill").foregroundStyle(.blue)
                         Text(root.url.path).lineLimit(1).truncationMode(.middle)
                         Spacer()
-                        Text("占用 \(TAIOFormat.bytes.string(fromByteCount: root.size))").monospacedDigit()
-                            .help("硬链接仅计一次。分配空间与移走文件后可释放的空间可能不同。")
+                        Text(L10n.tr("used", TAIOFormat.bytes(root.size))).monospacedDigit()
+                            .help(L10n.tr("hard.links.count.once.allocated.space.may.differ"))
                         if scanner.inaccessibleCount > 0 {
-                            Label("\(scanner.inaccessibleCount) 项不可访问", systemImage: "lock")
+                            Label(L10n.tr("inaccessible", "\(scanner.inaccessibleCount)"), systemImage: "lock")
                                 .foregroundStyle(.secondary).font(.caption)
                         }
                     }
@@ -42,14 +42,14 @@ struct DiskSpaceView: View {
                     }
                 }
             } else {
-                ToolLauncher(heading: "选择分析范围", hint: "按实际占用排序。硬链接只计算一次，受限目录可能无法读取。") {
-                    ToolActionTile(title: "选择文件夹", symbol: "folder", detail: "分析指定目录或磁盘") { scanner.chooseAndScan() }
-                    ToolActionTile(title: "扫描用户目录", symbol: "house", detail: "查看个人文件占用的空间") {
+                ToolLauncher(heading: L10n.tr("select.scope"), hint: L10n.tr("sorted.by.disk.usage.counting.hard.links.once")) {
+                    ToolActionTile(title: L10n.tr("choose.folder.diskspaceview"), symbol: "folder", detail: L10n.tr("analyze.a.folder.or.drive")) { scanner.chooseAndScan() }
+                    ToolActionTile(title: L10n.tr("scan.home.folder"), symbol: "house", detail: L10n.tr("check.personal.file.usage")) {
                         scanner.scan(FileManager.default.homeDirectoryForCurrentUser)
                     }
                 } options: {
-                    ToolOptionRow(title: "结果视图", symbol: "rectangle.3.group") {
-                        Picker("结果视图", selection: $scanner.visualization) {
+                    ToolOptionRow(title: L10n.tr("results.view"), symbol: "rectangle.3.group") {
+                        Picker(L10n.tr("results.view"), selection: $scanner.visualization) {
                             ForEach(DiskVisualization.allCases) { Text($0.title).tag($0) }
                         }.labelsHidden().pickerStyle(.segmented).frame(maxWidth: 278)
                     }
@@ -57,29 +57,29 @@ struct DiskSpaceView: View {
             }
         }
         .disabled(scanner.isMoving)
-        .overlay { if scanner.isMoving { ProgressView("正在核对文件…").padding().background(.regularMaterial, in: RoundedRectangle(cornerRadius: 10)) } }
-        .navigationTitle("磁盘空间")
+        .overlay { if scanner.isMoving { ProgressView(L10n.tr("verifying.files")).padding().background(.regularMaterial, in: RoundedRectangle(cornerRadius: 10)) } }
+        .navigationTitle(L10n.tr("disk.space"))
         .toolbar {
-            Button("垃圾筛选", systemImage: "trash") { TAIOWindowLifecycle.shared.showMainWindow(section: .junk) }
+            Button(L10n.tr("junk.files"), systemImage: "trash") { TAIOWindowLifecycle.shared.showMainWindow(section: .junk) }
             if scanner.root != nil, !scanner.isScanning {
-                Picker("视图", selection: $scanner.visualization) {
+                Picker(L10n.tr("view"), selection: $scanner.visualization) {
                     ForEach(DiskVisualization.allCases) { Label($0.title, systemImage: $0.symbol).tag($0) }
                 }.pickerStyle(.segmented)
-                Button { scanner.chooseAndScan() } label: { Label("扫描", systemImage: "folder.badge.plus") }
-                Button { scanner.clearResult() } label: { Label("清除扫描结果", systemImage: "xmark.circle") }
-                    .help("释放扫描结果占用的内存，保留磁盘上的文件")
+                Button { scanner.chooseAndScan() } label: { Label(L10n.tr("scan"), systemImage: "folder.badge.plus") }
+                Button { scanner.clearResult() } label: { Label(L10n.tr("clear.results"), systemImage: "xmark.circle") }
+                    .help(L10n.tr("release.memory.and.keep.files.on.disk"))
             }
         }
-        .alert("磁盘操作失败", isPresented: Binding(
+        .alert(L10n.tr("disk.operation.failed"), isPresented: Binding(
             get: { scanner.errorMessage != nil },
             set: { if !$0 { scanner.dismissError() } }
         )) {
-            Button("好") { scanner.dismissError() }
-        } message: { Text(scanner.errorMessage ?? "未知错误") }
-        .confirmationDialog("将“\(pendingTrash?.name ?? "")”移到废纸篓？", isPresented: Binding(
+            Button(L10n.tr("ok")) { scanner.dismissError() }
+        } message: { Text(scanner.errorMessage ?? L10n.tr("unknown.error")) }
+        .confirmationDialog(L10n.tr("move.to.the.trash", "\(pendingTrash?.name ?? "")"), isPresented: Binding(
             get: { pendingTrash != nil }, set: { if !$0 { pendingTrash = nil } }
         ), presenting: pendingTrash) { node in
-            Button("移到废纸篓", role: .destructive) {
+            Button(L10n.tr("move.to.trash.diskspaceview"), role: .destructive) {
                 scanner.moveToTrash(node) { _ in pendingTrash = nil }
             }
         }
@@ -100,12 +100,12 @@ private struct SelectionBar: View {
             }
             Spacer()
             VStack(alignment: .trailing) {
-                Text("占用 \(TAIOFormat.bytes.string(fromByteCount: node.size))")
-                Text("大小 \(TAIOFormat.bytes.string(fromByteCount: node.logicalSize))").font(.caption).foregroundStyle(.secondary)
-            }.monospacedDigit().help(node.sharedLink ? "硬链接共享数据，整个扫描范围内只计算一次占用。" : "大小为逻辑字节数，占用为已分配空间。")
-            Button("在 Finder 中显示", action: reveal)
-            Button("移到废纸篓", role: .destructive, action: trash)
-                .disabled(!node.canTrash).help(node.canTrash ? "移到废纸篓" : "无法完整检查，或属于受保护目录")
+                Text(L10n.tr("used", TAIOFormat.bytes(node.size)))
+                Text(L10n.tr("size", TAIOFormat.bytes(node.logicalSize))).font(.caption).foregroundStyle(.secondary)
+            }.monospacedDigit().help(node.sharedLink ? L10n.tr("hard.links.share.data.and.count.once.per") : L10n.tr("size.is.logical.bytes.usage.is.allocated.space"))
+            Button(L10n.tr("show.in.finder"), action: reveal)
+            Button(L10n.tr("move.to.trash.diskspaceview"), role: .destructive, action: trash)
+                .disabled(!node.canTrash).help(node.canTrash ? L10n.tr("move.to.trash.diskspaceview") : L10n.tr("protected.or.could.not.be.verified"))
         }
         .padding(10)
     }
@@ -122,7 +122,7 @@ private struct DiskOutlineView: View {
                     Image(nsImage: NSWorkspace.shared.icon(forFile: node.url.path)).resizable().frame(width: 20, height: 20)
                     Text(node.name)
                     Spacer()
-                    Text(TAIOFormat.bytes.string(fromByteCount: node.size)).foregroundStyle(.secondary).monospacedDigit()
+                    Text(TAIOFormat.bytes(node.size)).foregroundStyle(.secondary).monospacedDigit()
                 }
                 .tag(node.id)
             }

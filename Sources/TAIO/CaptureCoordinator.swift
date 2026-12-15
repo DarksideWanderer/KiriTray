@@ -17,7 +17,7 @@ enum RecordingFileFormat: String, CaseIterable, Identifiable {
         case .mp4: "MP4 / H.264"
         case .mov: "MOV / H.264"
         case .hevc: "MOV / HEVC"
-        case .gif: "GIF（需要 ffmpeg）"
+        case .gif: L10n.tr("gif.requires.ffmpeg")
         }
     }
 }
@@ -25,7 +25,7 @@ enum RecordingFileFormat: String, CaseIterable, Identifiable {
 enum RecordingResolution: String, CaseIterable, Identifiable {
     case original, fullHD, hd
     var id: String { rawValue }
-    var title: String { switch self { case .original: "原始分辨率"; case .fullHD: "最高 1080p"; case .hd: "最高 720p" } }
+    var title: String { switch self { case .original: L10n.tr("original"); case .fullHD: L10n.tr("up.to.1080p"); case .hd: L10n.tr("up.to.720p") } }
     func pixels(_ size: CGSize) -> CGSize {
         var ratio: CGFloat = 1
         if self != .original {
@@ -119,7 +119,7 @@ final class CaptureCoordinator: NSObject, ObservableObject, SCRecordingOutputDel
         registerShortcuts()
     }
 
-    var shortcutDescription: String { shortcutPreset == 0 ? "⌃⌥A 截图 · ⌃⌥R 录屏 / 停止" : "⌘⇧2 截图 · ⌘⇧5 录屏 / 停止" }
+    var shortcutDescription: String { shortcutPreset == 0 ? L10n.tr("a.capture.r.record.stop") : L10n.tr("2.capture.5.record.stop") }
 
     func registerShortcuts() {
         hotkeys.forEach { UnregisterEventHotKey($0) }; hotkeys.removeAll()
@@ -131,12 +131,12 @@ final class CaptureCoordinator: NSObject, ObservableObject, SCRecordingOutputDel
             let result = RegisterEventHotKey(UInt32(key), modifiers, EventHotKeyID(signature: 0x5441494F, id: UInt32(index+1)), GetApplicationEventTarget(), 0, &reference)
             guard result == noErr, let reference else {
                 hotkeys.forEach { UnregisterEventHotKey($0) }; hotkeys.removeAll()
-                shortcutStatus = "快捷键被其他应用占用（\(result)），请更换组合。"
+                shortcutStatus = L10n.tr("shortcut.in.use.choose.another.combination", "\(result)")
                 return
             }
             hotkeys.append(reference)
         }
-        shortcutStatus = "全局快捷键已启用"
+        shortcutStatus = L10n.tr("global.shortcuts.enabled")
     }
 
     func toggleRecording() { if recording { stop() } else { begin(record: true) } }
@@ -159,7 +159,7 @@ final class CaptureCoordinator: NSObject, ObservableObject, SCRecordingOutputDel
         guard !busy, !recording else { return }
         guard CGPreflightScreenCaptureAccess() else {
             CGRequestScreenCaptureAccess()
-            errorMessage = "请在系统设置 → 隐私与安全性 → 屏幕与系统音频录制中允许 TAIO，然后重新尝试。"
+            errorMessage = L10n.tr("allow.taio.under.system.settings.privacy.security.screen")
             return
         }
         receipt.dismiss()
@@ -312,11 +312,11 @@ final class CaptureCoordinator: NSObject, ObservableObject, SCRecordingOutputDel
         let config = SCStreamConfiguration()
         let filter: SCContentFilter
         if let id = target.windowID {
-            guard let window = content.windows.first(where: { $0.windowID == id }) else { throw CaptureError.message("选中的窗口已关闭，请重新选择。") }
+            guard let window = content.windows.first(where: { $0.windowID == id }) else { throw CaptureError.message(L10n.tr("window.closed.select.again")) }
             filter = SCContentFilter(desktopIndependentWindow: window)
         } else {
             guard let display = content.displays.max(by: { $0.frame.intersection(target.rect).area < $1.frame.intersection(target.rect).area }), display.frame.intersects(target.rect) else {
-                throw CaptureError.message("未找到选区所在的显示器。")
+                throw CaptureError.message(L10n.tr("display.for.selection.unavailable"))
             }
             let ownWindows = content.windows.filter { $0.owningApplication?.processID == ProcessInfo.processInfo.processIdentifier }
             filter = SCContentFilter(display: display, excludingWindows: ownWindows)
@@ -377,17 +377,17 @@ final class CaptureCoordinator: NSObject, ObservableObject, SCRecordingOutputDel
                 let destination = try await Self.convertToGIF(source, original: initial)
                 if self.lastRecording == source { self.lastRecording = destination }
             } catch {
-                self.errorMessage = "GIF 导出失败，未删除原始 MOV。\(error.localizedDescription)"
+                self.errorMessage = L10n.tr("gif.export.failed.original.mov.kept", "\(error.localizedDescription)")
             }
         }
     }
 
     nonisolated static func convertToGIF(_ source: URL, original: FileSnapshot?) async throws -> URL {
         guard let original, original.singleFile, original == FileSnapshot(source) else {
-            throw CaptureError.message("录屏文件已移动或更改。")
+            throw CaptureError.message(L10n.tr("recording.moved.or.changed"))
         }
         guard let ffmpeg = RecordingFileFormat.ffmpeg else {
-            throw CaptureError.message("请先安装 ffmpeg。")
+            throw CaptureError.message(L10n.tr("install.ffmpeg.first"))
         }
         let destination = source.deletingPathExtension().appendingPathExtension("gif")
         let partial = source.deletingLastPathComponent().appending(path: ".TAIO-\(UUID()).gif")
@@ -403,7 +403,7 @@ final class CaptureCoordinator: NSObject, ObservableObject, SCRecordingOutputDel
 
     private func start(filter: SCContentFilter, configuration: SCStreamConfiguration) async throws {
         if microphone {
-            guard await AVCaptureDevice.requestAccess(for: .audio) else { throw CaptureError.message("麦克风权限未获允许，请关闭麦克风选项或在系统设置中授权。") }
+            guard await AVCaptureDevice.requestAccess(for: .audio) else { throw CaptureError.message(L10n.tr("disable.the.microphone.or.grant.access.in.system")) }
         }
         try Task.checkCancellation()
         configuration.capturesAudio = systemAudio
@@ -464,7 +464,7 @@ final class CaptureCoordinator: NSObject, ObservableObject, SCRecordingOutputDel
                 guard self.stream === stream else { return }
                 busy = false
                 errorMessage = error.localizedDescription
-                receipt.show(error: "停止失败，请重试。 " + error.localizedDescription)
+                receipt.show(error: L10n.tr("could.not.stop.retry") + error.localizedDescription)
             }
         }
     }
@@ -518,10 +518,10 @@ private struct RecordingControls: View {
         HStack(spacing: 12) {
             Circle().fill(.red).frame(width: 8, height: 8)
             if let end = capture.recordingDeadline {
-                Text("剩余 \(end, style: .timer)").monospacedDigit()
+                (Text(L10n.tr("remaining")) + Text(" ") + Text(end, style: .timer)).monospacedDigit()
             } else if let start = capture.startedAt { Text(start, style: .timer).monospacedDigit() }
             Spacer()
-            Button(capture.busy ? "正在保存…" : "停止录屏") { capture.stop() }
+            Button(capture.busy ? L10n.tr("saving") : L10n.tr("stop.recording")) { capture.stop() }
                 .disabled(capture.busy)
                 .accessibilityIdentifier("capture.stopRecording")
         }

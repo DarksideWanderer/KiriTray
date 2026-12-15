@@ -13,32 +13,32 @@ struct PermissionCenterView: View {
                 HStack(spacing: 12) {
                     Image(systemName: "hand.raised").font(.title2).foregroundStyle(.tint)
                     VStack(alignment: .leading, spacing: 4) {
-                        Text(permissions.guided.isEmpty ? "已启用的功能没有待授权项" : "已启用的功能有 \(permissions.missingCount) 项待授权")
+                        Text(permissions.guided.isEmpty ? L10n.tr("all.enabled.features.have.access") : L10n.tr("pending.permissions", "\(permissions.missingCount)"))
                             .font(.headline)
-                        Text("按需授权即可。录屏麦克风、蓝牙和登录启动均为可选项。")
+                        Text(L10n.tr("grant.only.what.you.need.microphone.bluetooth.and"))
                             .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                     }
                     Spacer()
                     if !permissions.guided.isEmpty {
-                        Button("逐项检查") { showWizard = true }.buttonStyle(.borderedProminent)
+                        Button(L10n.tr("check.one.by.one")) { showWizard = true }.buttonStyle(.borderedProminent)
                     }
                 }.padding(.vertical, 4)
             }
-            rows("已启用的功能", items: known.filter { enabled.contains($0.id) })
-            rows("按需启用", items: known.filter { !enabled.contains($0.id) })
+            rows(L10n.tr("enabled.features"), items: known.filter { enabled.contains($0.id) })
+            rows(L10n.tr("optional.features"), items: known.filter { !enabled.contains($0.id) })
             if !manual.isEmpty {
                 Section {
                     ForEach(manual) { PermissionLine(descriptor: $0) }
                 } header: {
-                    Text("手动核对")
+                    Text(L10n.tr("check.manually"))
                 } footer: {
-                    Text("TAIO 无法自动确认这些项目的状态。遇到相关操作失败时，可打开系统设置检查。")
+                    Text(L10n.tr("taio.cannot.check.these.automatically.check.system.settings"))
                 }
             }
         }
         .toolForm()
-        .navigationTitle("权限管理")
-        .toolbar { Button("重新检查", systemImage: "arrow.clockwise") { permissions.refresh() } }
+        .navigationTitle(L10n.tr("permissions"))
+        .toolbar { Button(L10n.tr("check.again"), systemImage: "arrow.clockwise") { permissions.refresh() } }
         .sheet(isPresented: $showWizard) { PermissionWizardView().environmentObject(permissions) }
         .onAppear { permissions.refresh() }
     }
@@ -70,7 +70,7 @@ struct PermissionInlineBanner: View {
                     Text(detail).font(.caption).foregroundStyle(.secondary)
                 }
                 Spacer()
-                Button(status == .notDetermined ? "请求授权" : "打开设置") {
+                Button(status == .notDetermined ? L10n.tr("request.access") : L10n.tr("open.settings")) {
                     if status == .notDetermined {
                         Task { _ = await permissions.request(permission) }
                     } else {
@@ -106,12 +106,12 @@ private struct PermissionLine: View {
             Spacer(minLength: 4)
             if status != .unknown { PermissionStatusBadge(status: status) }
             if status == .notDetermined, descriptor.canRequestInApp, descriptor.id != .loginItems {
-                Button("请求授权") {
+                Button(L10n.tr("request.access")) {
                     requesting = true
                     Task { _ = await permissions.request(descriptor.id); requesting = false }
                 }.disabled(requesting)
             } else {
-                Button("打开设置") { permissions.openSettings(for: descriptor.id) }
+                Button(L10n.tr("open.settings")) { permissions.openSettings(for: descriptor.id) }
             }
         }
         .padding(.vertical, 3)
@@ -152,12 +152,12 @@ struct PermissionWizardView: View {
         VStack(spacing: 0) {
             HStack {
                 VStack(alignment: .leading, spacing: 3) {
-                    Text("权限检查").font(.headline)
-                    Text("仅检查已启用的功能，任何一项都可以跳过。")
+                    Text(L10n.tr("permission.check")).font(.headline)
+                    Text(L10n.tr("only.enabled.features.are.checked.skip.any.step"))
                         .foregroundStyle(.secondary)
                 }
                 Spacer()
-                Button("关闭") { dismiss() }
+                Button(L10n.tr("close")) { dismiss() }
             }
             .padding(16)
 
@@ -169,7 +169,7 @@ struct PermissionWizardView: View {
                 } else if let current {
                     stepView(current)
                 } else {
-                    ProgressView("正在检查权限…")
+                    ProgressView(L10n.tr("checking.permissions"))
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                 }
             }
@@ -180,14 +180,14 @@ struct PermissionWizardView: View {
                 if !steps.isEmpty && !completed {
                     ProgressView(value: Double(min(index, steps.count)), total: Double(steps.count))
                         .frame(width: 180)
-                    Text("第 \(min(index + 1, steps.count)) / \(steps.count) 项")
+                    Text(L10n.tr("permissions.progress", "\(min(index + 1, steps.count))", "\(steps.count)"))
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
                 Spacer()
                 if !completed {
-                    Button("跳过这一项") { advance() }.disabled(isWorking)
-                    Button("我已完成，继续") { checkAndAdvance() }.disabled(isWorking)
+                    Button(L10n.tr("skip")) { advance() }.disabled(isWorking)
+                    Button(L10n.tr("done.continue")) { checkAndAdvance() }.disabled(isWorking)
                         .buttonStyle(.borderedProminent)
                 }
             }
@@ -228,16 +228,16 @@ struct PermissionWizardView: View {
                     Button {
                         requestCurrent()
                     } label: {
-                        Label(descriptor.canRequestInApp ? "立即请求授权" : "打开对应系统设置", systemImage: descriptor.canRequestInApp ? "checkmark.shield" : "gear")
+                        Label(descriptor.canRequestInApp ? L10n.tr("request.now") : L10n.tr("open.relevant.settings"), systemImage: descriptor.canRequestInApp ? "checkmark.shield" : "gear")
                             .frame(width: 220)
                     }
                     .buttonStyle(.borderedProminent)
                     .controlSize(.large)
                     .disabled(isWorking)
 
-                    Button("直接打开系统设置") {
+                    Button(L10n.tr("go.to.system.settings")) {
                         permissions.openSettings(for: descriptor.id)
-                        message = "完成设置后，点击“我已完成，继续”。"
+                        message = L10n.tr("after.setup.click.done.continue")
                     }
                 }
 
@@ -261,11 +261,11 @@ struct PermissionWizardView: View {
             Image(systemName: permissions.missingCount == 0 ? "checkmark.seal.fill" : "exclamationmark.shield.fill")
                 .font(.system(size: 70))
                 .foregroundStyle(permissions.missingCount == 0 ? .green : .orange)
-            Text(permissions.missingCount == 0 ? "权限配置完成" : "完成本轮检查")
+            Text(permissions.missingCount == 0 ? L10n.tr("permissions.configured") : L10n.tr("finish.check"))
                 .font(.title2.bold())
-            Text(permissions.missingCount == 0 ? "已启用的功能没有待授权项。" : "还有 \(permissions.missingCount) 项未授权，可以随时重新运行向导。")
+            Text(permissions.missingCount == 0 ? L10n.tr("no.pending.permissions.for.active.features") : L10n.tr("pending.run.this.check.again.anytime", "\(permissions.missingCount)"))
                 .foregroundStyle(.secondary)
-            Button("重新检查") {
+            Button(L10n.tr("check.again")) {
                 permissions.refresh()
                 prepare()
             }
@@ -292,7 +292,7 @@ struct PermissionWizardView: View {
             if permissions.status(for: current.id).isGranted {
                 if self.current?.id == current.id { advance() }
             } else {
-                message = "尚未检测到授权。完成系统设置后，点击“我已完成，继续”。"
+                message = L10n.tr("access.not.detected.finish.setup.and.click.done")
             }
         }
     }
@@ -304,7 +304,7 @@ struct PermissionWizardView: View {
             advance()
         } else {
             permissions.openSettings(for: current.id)
-            message = "TAIO 已打开对应设置页面。完成后返回这里继续检查。"
+            message = L10n.tr("settings.opened.return.here.when.done")
         }
     }
 

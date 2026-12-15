@@ -8,9 +8,9 @@ enum MenuBarVisibilityMode: String, CaseIterable, Identifiable, Codable {
     var id: String { rawValue }
     var title: String {
         switch self {
-        case .visible: "显示"
-        case .hidden: "隐藏"
-        case .alwaysHidden: "始终隐藏"
+        case .visible: L10n.tr("show")
+        case .hidden: L10n.tr("hide")
+        case .alwaysHidden: L10n.tr("always.hide")
         }
     }
     var symbol: String {

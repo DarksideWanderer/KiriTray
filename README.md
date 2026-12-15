@@ -1,44 +1,50 @@
 # ToolsAllInOne for macOS
 
-一套从 Finder、Dock、菜单栏和全局快捷键进入的 macOS 工具。窗口切换、截图和文件处理可以直接调用，主窗口用于设置、查看结果和管理任务。应用与构建目标沿用简称 TAIO。
+English · [简体中文](README.zh-CN.md)
 
-## 从源码运行
+ToolsAllInOne (TAIO) brings screen capture, window switching, file tools and audio controls to Finder, the Dock, the menu bar and global shortcuts. Use the main window to configure tools, inspect results and manage tasks.
 
-需要 Apple Silicon、macOS 15 或更新版本，以及包含 Swift 6.1 和 macOS 15 SDK 的 Xcode 或 Command Line Tools。仓库提供源码，应用图标在构建时生成。
+## Build from source
+
+Use an Apple Silicon Mac running macOS 15 or later with Swift 6.1 and the macOS 15 SDK from Xcode or Command Line Tools. The build generates the app icon and signs the bundle locally.
 
 ```sh
 Scripts/build-app.sh --preview
 open .build/preview/TAIO.app
 ```
 
-预览构建使用本地临时签名，不注册 Finder 扩展。需要原生右键菜单时，先退出预览版，再运行 `Scripts/build-app.sh` 和 `open dist/TAIO.app`。脚本会替换该输出目录中的旧应用，向系统注册 Finder 扩展。请在系统设置中确认扩展已启用。两份应用共用同一标识符。
+Preview builds skip Finder extension registration. To use the native Finder menu, quit the preview, run `Scripts/build-app.sh`, then `open dist/TAIO.app`. The script replaces the previous app in the output directory and registers the extension. Enable the extension in System Settings. Both builds use the same bundle identifier.
 
-## 常用操作
+## Language
 
-| 入口 | 用法 |
+TAIO follows the preferred languages in macOS. Choose **TAIO → Settings → General → Interface language** to override it for TAIO. English, 简体中文, 繁體中文, 日本語 and 한국어 are available. Quit and reopen TAIO to apply the change to windows, panels and Finder menus. macOS chooses the language for permission prompts. Titles and commands from other apps keep their original wording.
+
+## Quick reference
+
+| Tool | How to use it |
 | --- | --- |
-| 截图 | 默认按 ⌃⌥A 定格，点窗口或拖选区域。Enter 复制，Space 保存，F 选全屏。默认目录为 `~/Pictures/TAIO`。 |
-| 长截图 | 选区内点「长截图」解冻。手动向下滚动，或点「自动滚动」。 |
-| 录屏 | 默认按 ⌃⌥R，选区后设置分辨率、帧率、倒计时和停止时间。再次按快捷键停止。 |
-| 窗口 | 悬停 Dock 图标选窗口。按住 ⌥，用 Tab 或 ⇧Tab 前后选择，松开 ⌥ 确认，Esc 取消。 |
-| 快捷键与剪贴板 | 启用后双击 ⌘ 查看系统与前台应用的快捷键。⌥⌘V 打开剪贴板面板。 |
-| 菜单栏 | 设置图标顺序和隐藏分组。自动维护开启时，菜单栏手动拖动会按保存的顺序恢复。 |
-| 音量 | 点击菜单栏扬声器。可识别的应用播放时默认接入混音，停止后保留设置。可单独关闭或关闭总开关。 |
-| Finder | 右键新建文件、复制路径或压缩。iCloud 和部分网络位置可用 ⇧ 加右键打开备用菜单。 |
-| 文件与应用 | 分析目录占用、筛选旧缓存、查看应用关联文件。先核对选中项目，再确认移到废纸篓。 |
-| 系统 | 查看资源用量、配置应用退出规则、管理权限和电源操作。 |
+| Screenshot | Press ⌃⌥A to freeze the screen, then click a window or drag a region. Enter copies, Space saves and F selects the full screen. The default folder is `~/Pictures/TAIO`. |
+| Scrolling capture | Choose **Scroll** to unfreeze the selection. Scroll down manually or choose **Auto-scroll**. |
+| Recording | Press ⌃⌥R, select a region and set resolution, frame rate, countdown and stop time. Press the shortcut again to stop. |
+| iDock and iTab | Hover over a Dock icon to pick a window. Hold ⌥ and press Tab or ⇧Tab to cycle. Release ⌥ to switch or press Esc to cancel. |
+| FlyKey and iCopy | Once enabled, double-tap ⌘ to see system and app shortcuts. Press ⌥⌘V for clipboard history. |
+| iBar | Arrange icons and assign visibility groups. Auto-arrange restores saved positions after manual changes. |
+| Audio | Click the menu bar speaker. Compatible apps join the mixer during playback and keep their settings afterward. Disable individual apps or the entire mixer. |
+| Finder | Right-click to create a file, copy a path or compress a selection. Try ⇧ + right-click in iCloud Drive or network folders if the native menu is missing. |
+| Files and apps | Explore disk usage, filter old caches and inspect files associated with an app. Review the selection before moving anything to the Trash. |
+| System | Check resource usage, configure quit rules and manage permissions and power settings. |
 
-## 压缩与解压
+## Archives
 
-普通 ZIP、加密 ZIP 和普通 7Z 可用系统组件处理。ZIP 使用 AES-256 加密文件内容，文件名仍可见。密码可在首页或「压缩选项」填写，提交后清空。
+Standard ZIP, encrypted ZIP and standard 7Z use system components. ZIP encryption protects file contents with AES-256. File names stay visible. Enter the password in Archives or Archive options. TAIO clears the field when you submit the task.
 
-7Z 加密、隐藏文件名及分卷需要独立的 7-Zip。安装 Homebrew 后可运行 `brew install sevenzip`。分卷大小填 0 表示不分卷。分卷存入 `示例.7z.parts` 目录，解压时保留全部分卷，只选 `示例.7z.001`。创建 RAR 需要另装 `rar`，GIF 转换需要 `ffmpeg`。
+Encrypted 7Z, hidden file names and split volumes require 7-Zip. With Homebrew, run `brew install sevenzip`. Set part size to 0 for a single archive. For a split archive, keep all volumes together in `example.7z.parts` and open only `example.7z.001`. Creating RAR archives requires `rar`. GIF conversion requires `ffmpeg`.
 
-## 权限与数据
+## Permissions and data
 
-- 窗口操作、菜单读取、全局快捷键与 Finder 备用菜单可能需要辅助功能、输入监控或自动化权限。可在「权限管理」中查看用途。
-- 截图、预览和录屏需要屏幕录制权限。应用混音使用系统音频录制权限，在本机实时处理，不保存混音录音。录制麦克风需要另行授权。
-- 剪贴板历史会保存在本机，可暂停记录或排除应用。远程监测使用含访问令牌的局域网 HTTP 地址，只应在可信网络中启用，不要分享该地址。
-- 合盖不休眠涉及管理员辅助程序。请先阅读设置中的说明，再决定是否启用。
+- Window controls, menu reading, shortcuts and the fallback Finder menu may require Accessibility, Input Monitoring or Automation. Check **Permissions** for details.
+- Capture and previews require Screen Recording. The mixer processes app audio locally using system audio recording access and does not save recordings. Microphone recording requires separate permission.
+- Clipboard history stays on your Mac. Pause it or exclude apps as needed. Remote monitoring uses an HTTP URL with a token. Enable it only on a trusted network and keep the URL private.
+- Keeping a Mac awake with the lid closed requires an administrator-authorized helper. Review the power settings before enabling it.
 
-[模块与已知限制](docs/TAIO-outline.md) · [构建验证与测试](docs/TESTING.md) · [Apache-2.0](LICENSE) · [声明](NOTICE)
+[Architecture and limitations (中文)](docs/TAIO-outline.md) · [Testing (中文)](docs/TESTING.md) · [Apache-2.0](LICENSE) · [Notice](NOTICE)

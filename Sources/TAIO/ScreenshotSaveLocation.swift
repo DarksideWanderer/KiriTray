@@ -15,7 +15,7 @@ final class ScreenshotSaveLocation: ObservableObject {
                 let url = try URL(resolvingBookmarkData: data, options: [.withSecurityScope], bookmarkDataIsStale: &stale)
                 directory = url
                 if stale { try setDirectory(url) }
-            } catch { errorMessage = "截图保存目录已失效，请重新选择。" }
+            } catch { errorMessage = L10n.tr("screenshot.folder.expired.choose.again") }
         }
     }
     // Keep the previous long-capture bookmark. A broken user choice must
@@ -23,31 +23,31 @@ final class ScreenshotSaveLocation: ObservableObject {
     var usesDefault: Bool { defaults.object(forKey: key) == nil }
     var destination: URL? { usesDefault ? ScreenshotExport.defaultDirectory : directory }
     var displayPath: String {
-        destination.map { ($0.path as NSString).abbreviatingWithTildeInPath } ?? "目录失效，请重新选择"
+        destination.map { ($0.path as NSString).abbreviatingWithTildeInPath } ?? L10n.tr("invalid.folder.choose.again")
     }
 
     func showInFinder() {
-        guard let destination else { errorMessage = "请选择可用的截图目录。"; return }
+        guard let destination else { errorMessage = L10n.tr("choose.a.valid.screenshot.folder"); return }
         do {
             try ScreenshotExport.prepare(destination)
-            if !NSWorkspace.shared.open(destination) { errorMessage = "无法打开截图目录，请重新选择。" }
+            if !NSWorkspace.shared.open(destination) { errorMessage = L10n.tr("cannot.open.screenshot.folder.choose.again") }
         } catch { errorMessage = error.localizedDescription }
     }
 
     func chooseDirectory() {
         let panel = NSOpenPanel()
-        panel.title = "选择截图保存目录"; panel.prompt = "使用此目录"
+        panel.title = L10n.tr("choose.screenshot.folder"); panel.prompt = L10n.tr("use.this.folder")
         panel.canChooseFiles = false; panel.canChooseDirectories = true
         panel.allowsMultipleSelection = false; panel.canCreateDirectories = true
         panel.directoryURL = directory
         guard panel.runModal() == .OK, let url = panel.url else { return }
-        do { try setDirectory(url) } catch { errorMessage = "无法记住保存目录：\(error.localizedDescription)" }
+        do { try setDirectory(url) } catch { errorMessage = L10n.tr("cannot.remember.folder", "\(error.localizedDescription)") }
     }
     func setDirectory(_ url: URL?) throws {
         guard let url else { defaults.removeObject(forKey: key); directory = nil; errorMessage = nil; return }
         var isDirectory: ObjCBool = false
         guard FileManager.default.fileExists(atPath: url.path, isDirectory: &isDirectory), isDirectory.boolValue else {
-            throw CaptureError.message("保存位置不是可用目录。")
+            throw CaptureError.message(L10n.tr("invalid.destination.folder"))
         }
         let accessing = url.startAccessingSecurityScopedResource()
         defer { if accessing { url.stopAccessingSecurityScopedResource() } }
@@ -61,14 +61,14 @@ enum ScreenshotExport {
         .appending(path: "TAIO", directoryHint: .isDirectory)
     static let legacyDirectory = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
         .appending(path: "TAIO/Captures", directoryHint: .isDirectory)
-    static let missingDirectoryMessage = "保存目录不可用，请重新选择目录或按 Enter 复制。"
+    static let missingDirectoryMessage = L10n.tr("folder.unavailable.choose.another.or.press.enter.to")
 
     @MainActor static func deliver(_ data: Data, saving: Bool, directory: URL?, prefix: String,
                                    pasteboard: NSPasteboard = .general) async throws -> URL? {
         try Task.checkCancellation()
         if !saving {
             pasteboard.clearContents()
-            guard pasteboard.setData(data, forType: .png) else { throw CaptureError.message("复制失败，请在截图预览中重试。") }
+            guard pasteboard.setData(data, forType: .png) else { throw CaptureError.message(L10n.tr("copy.failed.retry.from.preview")) }
             return nil
         }
         return try await BackgroundWork.run {
@@ -85,7 +85,7 @@ enum ScreenshotExport {
         }
         var isDirectory: ObjCBool = false
         guard FileManager.default.fileExists(atPath: directory.path, isDirectory: &isDirectory), isDirectory.boolValue else {
-            throw CaptureError.message("保存目录不可用，请重新选择。")
+            throw CaptureError.message(L10n.tr("save.folder.unavailable.choose.again"))
         }
     }
     static func save(_ data: Data, directory: URL?, filename: String = "LongScreenshot-\(UUID().uuidString).png") throws -> URL {
@@ -93,7 +93,7 @@ enum ScreenshotExport {
         let accessing = directory.startAccessingSecurityScopedResource()
         defer { if accessing { directory.stopAccessingSecurityScopedResource() } }
         try prepare(directory)
-        guard filename == URL(fileURLWithPath: filename).lastPathComponent, !filename.isEmpty else { throw CaptureError.message("文件名无效。") }
+        guard filename == URL(fileURLWithPath: filename).lastPathComponent, !filename.isEmpty else { throw CaptureError.message(L10n.tr("invalid.filename")) }
         let url = directory.appendingPathComponent(filename)
         try data.write(to: url, options: .withoutOverwriting)
         return url

@@ -13,15 +13,15 @@ struct NewFileTemplate: Identifiable, Hashable {
     let customURL: URL?
 
     static let builtIns: [NewFileTemplate] = [
-        NewFileTemplate(id: "txt", title: "纯文本", fileName: "未命名.txt", symbol: "doc.text", contents: Data(), customURL: nil),
-        NewFileTemplate(id: "md", title: "Markdown", fileName: "未命名.md", symbol: "doc.richtext", contents: Data("# 标题\n\n".utf8), customURL: nil),
-        NewFileTemplate(id: "json", title: "JSON", fileName: "未命名.json", symbol: "curlybraces", contents: Data("{\n  \n}\n".utf8), customURL: nil),
-        NewFileTemplate(id: "csv", title: "CSV 表格", fileName: "未命名.csv", symbol: "tablecells", contents: Data("列 1,列 2\n".utf8), customURL: nil),
-        NewFileTemplate(id: "html", title: "HTML", fileName: "未命名.html", symbol: "chevron.left.forwardslash.chevron.right", contents: Data("<!doctype html>\n<html lang=\"zh-CN\">\n<head><meta charset=\"utf-8\"><title>TAIO</title></head>\n<body>\n\n</body>\n</html>\n".utf8), customURL: nil),
-        NewFileTemplate(id: "rtf", title: "RTF 文稿", fileName: "未命名.rtf", symbol: "doc.richtext", contents: Data("{\\rtf1\\ansi\\deff0 {\\fonttbl {\\f0 Helvetica;}}\\f0\\fs24 }".utf8), customURL: nil),
-        NewFileTemplate(id: "swift", title: "Swift 源文件", fileName: "未命名.swift", symbol: "swift", contents: Data("import Foundation\n\n".utf8), customURL: nil),
-        NewFileTemplate(id: "py", title: "Python 源文件", fileName: "未命名.py", symbol: "chevron.left.forwardslash.chevron.right", contents: Data("#!/usr/bin/env python3\n\n".utf8), customURL: nil),
-        NewFileTemplate(id: "sh", title: "Shell 脚本", fileName: "未命名.sh", symbol: "terminal", contents: Data("#!/bin/zsh\nset -euo pipefail\n\n".utf8), customURL: nil)
+        NewFileTemplate(id: "txt", title: L10n.tr("plain.text"), fileName: L10n.tr("untitled") + ".txt", symbol: "doc.text", contents: Data(), customURL: nil),
+        NewFileTemplate(id: "md", title: "Markdown", fileName: L10n.tr("untitled") + ".md", symbol: "doc.richtext", contents: Data(L10n.tr("template.markdown").utf8), customURL: nil),
+        NewFileTemplate(id: "json", title: "JSON", fileName: L10n.tr("untitled") + ".json", symbol: "curlybraces", contents: Data("{\n  \n}\n".utf8), customURL: nil),
+        NewFileTemplate(id: "csv", title: L10n.tr("csv.table"), fileName: L10n.tr("untitled") + ".csv", symbol: "tablecells", contents: Data(L10n.tr("template.csv").utf8), customURL: nil),
+        NewFileTemplate(id: "html", title: "HTML", fileName: L10n.tr("untitled") + ".html", symbol: "chevron.left.forwardslash.chevron.right", contents: Data("<!doctype html>\n<html lang=\"\(L10n.current.language)\">\n<head><meta charset=\"utf-8\"><title>TAIO</title></head>\n<body>\n\n</body>\n</html>\n".utf8), customURL: nil),
+        NewFileTemplate(id: "rtf", title: L10n.tr("rtf.document"), fileName: L10n.tr("untitled") + ".rtf", symbol: "doc.richtext", contents: Data("{\\rtf1\\ansi\\deff0 {\\fonttbl {\\f0 Helvetica;}}\\f0\\fs24 }".utf8), customURL: nil),
+        NewFileTemplate(id: "swift", title: L10n.tr("swift.source"), fileName: L10n.tr("untitled") + ".swift", symbol: "swift", contents: Data("import Foundation\n\n".utf8), customURL: nil),
+        NewFileTemplate(id: "py", title: L10n.tr("python.source"), fileName: L10n.tr("untitled") + ".py", symbol: "chevron.left.forwardslash.chevron.right", contents: Data("#!/usr/bin/env python3\n\n".utf8), customURL: nil),
+        NewFileTemplate(id: "sh", title: L10n.tr("shell.script"), fileName: L10n.tr("untitled") + ".sh", symbol: "terminal", contents: Data("#!/bin/zsh\nset -euo pipefail\n\n".utf8), customURL: nil)
     ]
 }
 
@@ -62,7 +62,7 @@ final class FinderToolsStore: ObservableObject {
         panel.canChooseFiles = true
         panel.canChooseDirectories = true
         panel.allowsMultipleSelection = true
-        panel.prompt = "选择"
+        panel.prompt = L10n.tr("choose")
         guard panel.runModal() == .OK else { return }
         items = panel.urls
         hashes = []
@@ -75,7 +75,7 @@ final class FinderToolsStore: ObservableObject {
     func createFile(from template: NewFileTemplate) {
         let panel = NSSavePanel()
         panel.nameFieldStringValue = template.fileName
-        panel.prompt = "新建"
+        panel.prompt = L10n.tr("new")
         guard panel.runModal() == .OK, let url = panel.url else { return }
         do {
             if let customURL = template.customURL {
@@ -92,7 +92,7 @@ final class FinderToolsStore: ObservableObject {
         panel.canChooseFiles = true
         panel.canChooseDirectories = false
         panel.allowsMultipleSelection = true
-        panel.prompt = "导入模板"
+        panel.prompt = L10n.tr("import.template")
         guard panel.runModal() == .OK else { return }
         do {
             let folder = try templatesFolder()
@@ -117,7 +117,7 @@ final class FinderToolsStore: ObservableObject {
         panel.canChooseDirectories = true
         panel.canCreateDirectories = true
         panel.allowsMultipleSelection = false
-        panel.prompt = "添加常用目录"
+        panel.prompt = L10n.tr("add.favorite.folder")
         guard panel.runModal() == .OK, let url = panel.url else { return }
         onSelectedDirectory?(url)
         guard !commonDirectories.contains(where: { $0.path == url.path }) else { return }
@@ -127,7 +127,7 @@ final class FinderToolsStore: ObservableObject {
 
     func addCommonDirectory(_ url: URL) {
         guard (try? url.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) == true else {
-            errorMessage = "请选择实际文件夹。"; return
+            errorMessage = L10n.tr("select.an.actual.folder"); return
         }
         guard !commonDirectories.contains(where: { $0.path == url.path }) else { return }
         commonDirectories.append(FinderCommonDirectory(id: UUID(), name: url.lastPathComponent, path: url.path))
@@ -187,7 +187,7 @@ final class FinderToolsStore: ObservableObject {
         panel.allowsMultipleSelection = false
         panel.allowedContentTypes = [UTType("com.apple.application-bundle")!]
         panel.directoryURL = URL(fileURLWithPath: "/Applications", isDirectory: true)
-        panel.prompt = "打开方式"
+        panel.prompt = L10n.tr("open.with")
         guard panel.runModal() == .OK, let application = panel.url else { return }
         NSWorkspace.shared.open(items, withApplicationAt: application, configuration: .init()) { [weak self] _, error in
             Task { @MainActor in self?.errorMessage = error?.localizedDescription }
@@ -210,7 +210,7 @@ final class FinderToolsStore: ObservableObject {
         panel.canChooseFiles = false
         panel.canChooseDirectories = true
         panel.canCreateDirectories = true
-        panel.prompt = move ? "移动到这里" : "复制到这里"
+        panel.prompt = move ? L10n.tr("move.here") : L10n.tr("copy.here")
         guard panel.runModal() == .OK, let destination = panel.url else { return }
         copyOrMove(to: destination, move: move)
     }
@@ -229,16 +229,16 @@ final class FinderToolsStore: ObservableObject {
     func chooseArchiveDestination() -> URL? {
         guard !items.isEmpty else { return nil }
         let save = NSSavePanel()
-        save.nameFieldStringValue = (items.count == 1 ? items[0].deletingPathExtension().lastPathComponent : "TAIO 归档") + ".zip"
+        save.nameFieldStringValue = (items.count == 1 ? items[0].deletingPathExtension().lastPathComponent : L10n.tr("taio.archive")) + ".zip"
         save.allowedContentTypes = [.zip]
-        save.prompt = "压缩"
+        save.prompt = L10n.tr("compress")
         return save.runModal() == .OK ? save.url : nil
     }
 
     func calculateHashes() {
         guard let file = items.first,
               (try? file.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile) == true else {
-            errorMessage = "请选择一个普通文件"
+            errorMessage = L10n.tr("select.a.regular.file")
             return
         }
         isWorking = true
@@ -257,38 +257,38 @@ final class FinderToolsStore: ObservableObject {
         guard let source = items.first,
               let imageSource = CGImageSourceCreateWithURL(source as CFURL, nil),
               CGImageSourceGetCount(imageSource) > 0 else {
-            errorMessage = "请选择可读取的图片"
+            errorMessage = L10n.tr("select.a.readable.image")
             return
         }
         let panel = NSSavePanel()
         panel.allowedContentTypes = [type]
         panel.nameFieldStringValue = source.deletingPathExtension().lastPathComponent + "." + (type.preferredFilenameExtension ?? "png")
-        panel.prompt = "转换"
+        panel.prompt = L10n.tr("convert")
         guard panel.runModal() == .OK, let destinationURL = panel.url,
               let destination = CGImageDestinationCreateWithURL(destinationURL as CFURL, type.identifier as CFString, 1, nil) else { return }
         let properties: [CFString: Any] = type == .jpeg ? [kCGImageDestinationLossyCompressionQuality: 0.9] : [:]
         CGImageDestinationAddImageFromSource(destination, imageSource, 0, properties as CFDictionary)
-        if !CGImageDestinationFinalize(destination) { errorMessage = "图片转换失败" }
+        if !CGImageDestinationFinalize(destination) { errorMessage = L10n.tr("image.conversion.failed") }
     }
 
     func setFolderIcon() {
         guard let folder = items.first,
               (try? folder.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) == true else {
-            errorMessage = "请先选择一个文件夹"
+            errorMessage = L10n.tr("select.a.folder.first")
             return
         }
         let panel = NSOpenPanel()
         panel.canChooseFiles = true
         panel.canChooseDirectories = false
         panel.allowedContentTypes = [.image]
-        panel.prompt = "设为图标"
+        panel.prompt = L10n.tr("set.as.icon")
         guard panel.runModal() == .OK, let url = panel.url, let image = NSImage(contentsOf: url) else { return }
-        if !NSWorkspace.shared.setIcon(image, forFile: folder.path, options: []) { errorMessage = "无法设置文件夹图标" }
+        if !NSWorkspace.shared.setIcon(image, forFile: folder.path, options: []) { errorMessage = L10n.tr("cannot.set.folder.icon") }
     }
 
     func resetFolderIcon() {
         guard let folder = items.first else { return }
-        if !NSWorkspace.shared.setIcon(nil, forFile: folder.path, options: []) { errorMessage = "无法恢复文件夹图标" }
+        if !NSWorkspace.shared.setIcon(nil, forFile: folder.path, options: []) { errorMessage = L10n.tr("cannot.restore.folder.icon") }
     }
 
     private func templatesFolder() throws -> URL {
@@ -310,7 +310,7 @@ final class FinderToolsStore: ObservableObject {
                 NewFileTemplate(
                     id: "custom:\(url.path)",
                     title: url.deletingPathExtension().lastPathComponent,
-                    fileName: "未命名.\(url.pathExtension)",
+                    fileName: L10n.tr("untitled.findertoolsview", "\(url.pathExtension)"),
                     symbol: "doc.badge.plus",
                     contents: nil,
                     customURL: url
@@ -383,17 +383,17 @@ struct FinderToolsView: View {
     var body: some View {
         VStack(spacing: 0) {
             if store.items.isEmpty {
-                ToolLauncher(heading: "文件操作", hint: "可复制路径、计算哈希、转换图片，或在终端中打开。云盘和外接磁盘的右键入口可在「超级右键」中设置。") {
-                    ToolActionTile(title: "选择项目", symbol: "folder.badge.plus", detail: "打开文件或文件夹") { store.chooseItems() }
-                    ToolActionTile(title: "新建文件", symbol: "doc.badge.plus", detail: "从模板创建文件") { showNewFilePicker = true }
+                ToolLauncher(heading: L10n.tr("file.actions"), hint: L10n.tr("copy.paths.calculate.hashes.convert.images.or.open")) {
+                    ToolActionTile(title: L10n.tr("select.items"), symbol: "folder.badge.plus", detail: L10n.tr("open.file.or.folder")) { store.chooseItems() }
+                    ToolActionTile(title: L10n.tr("new.file"), symbol: "doc.badge.plus", detail: L10n.tr("create.from.template")) { showNewFilePicker = true }
                 } options: {
-                    ToolOptionRow(title: "超级右键", symbol: "cursorarrow.click.2") {
-                        Text(context.enabled ? "已启用" : "已关闭").foregroundStyle(.secondary)
-                        Button("设置…") { showContextSettings = true }.accessibilityIdentifier("finder.contextSettings")
+                    ToolOptionRow(title: L10n.tr("context.menu"), symbol: "cursorarrow.click.2") {
+                        Text(context.enabled ? L10n.tr("enabled") : L10n.tr("off")).foregroundStyle(.secondary)
+                        Button(L10n.tr("settings.dashboardpanel")) { showContextSettings = true }.accessibilityIdentifier("finder.contextSettings")
                     }
                     Divider().padding(.leading, 44)
-                    ToolOptionRow(title: "目录与权限", symbol: "hand.raised") {
-                        Button("权限管理") {
+                    ToolOptionRow(title: L10n.tr("folders.access"), symbol: "hand.raised") {
+                        Button(L10n.tr("permissions")) {
                             NotificationCenter.default.post(name: .taioNavigate, object: AppSection.permissions)
                         }
                     }
@@ -413,26 +413,26 @@ struct FinderToolsView: View {
 
                     ScrollView {
                         VStack(alignment: .leading, spacing: 18) {
-                            GroupBox("文件操作") {
+                            GroupBox(L10n.tr("file.actions")) {
                                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: 10)], spacing: 10) {
-                                    FinderAction("复制路径", "doc.on.doc", store.copyPaths)
-                                    FinderAction("复制名称", "textformat", store.copyFileNames)
-                                    FinderAction("复制文件 URL", "link", store.copyFileURLs)
-                                    FinderAction("复制 Markdown 链接", "doc.badge.arrow.up", store.copyMarkdownLinks)
-                                    FinderAction("在 Finder 中显示", "finder", store.reveal)
-                                    FinderAction("在终端打开", "terminal", store.openInTerminal)
-                                    FinderAction("用其他 App 打开…", "arrow.up.forward.app", store.openWithApplication)
-                                    FinderAction("隐藏 / 显示", "eye.slash", store.toggleHidden)
-                                    FinderAction("复制到…", "plus.square.on.square", { store.copyOrMove(move: false) })
-                                    FinderAction("移动到…", "folder", { store.copyOrMove(move: true) })
+                                    FinderAction(L10n.tr("copy.path"), "doc.on.doc", store.copyPaths)
+                                    FinderAction(L10n.tr("copy.name"), "textformat", store.copyFileNames)
+                                    FinderAction(L10n.tr("copy.file.url"), "link", store.copyFileURLs)
+                                    FinderAction(L10n.tr("copy.markdown.link"), "doc.badge.arrow.up", store.copyMarkdownLinks)
+                                    FinderAction(L10n.tr("show.in.finder"), "finder", store.reveal)
+                                    FinderAction(L10n.tr("open.in.terminal"), "terminal", store.openInTerminal)
+                                    FinderAction(L10n.tr("open.with.another.app"), "arrow.up.forward.app", store.openWithApplication)
+                                    FinderAction(L10n.tr("hide.show"), "eye.slash", store.toggleHidden)
+                                    FinderAction(L10n.tr("copy.to.findertoolsview"), "plus.square.on.square", { store.copyOrMove(move: false) })
+                                    FinderAction(L10n.tr("move.to.findertoolsview"), "folder", { store.copyOrMove(move: true) })
                                 }
                                 .padding(8)
                             }
 
-                            GroupBox("常用目录") {
+                            GroupBox(L10n.tr("favorite.folders")) {
                                 VStack(alignment: .leading, spacing: 10) {
                                     if store.commonDirectories.isEmpty {
-                                        Text("添加常用目录后，可以直接复制、移动或打开。")
+                                        Text(L10n.tr("add.favorite.folders.to.copy.move.or.open"))
                                             .foregroundStyle(.secondary)
                                     } else {
                                         ForEach(store.commonDirectories) { directory in
@@ -440,24 +440,24 @@ struct FinderToolsView: View {
                                                 Label(directory.name, systemImage: "folder")
                                                 Spacer()
                                                 Menu {
-                                                    Button("在 Finder 中打开") { store.openCommonDirectory(directory) }
-                                                    Button("复制到这里") { store.copyOrMoveToCommonDirectory(directory, move: false) }
-                                                    Button("移动到这里") { store.copyOrMoveToCommonDirectory(directory, move: true) }
+                                                    Button(L10n.tr("open.in.finder")) { store.openCommonDirectory(directory) }
+                                                    Button(L10n.tr("copy.here")) { store.copyOrMoveToCommonDirectory(directory, move: false) }
+                                                    Button(L10n.tr("move.here")) { store.copyOrMoveToCommonDirectory(directory, move: true) }
                                                     Divider()
-                                                    Button("移除", role: .destructive) { store.removeCommonDirectory(directory) }
+                                                    Button(L10n.tr("remove"), role: .destructive) { store.removeCommonDirectory(directory) }
                                                 } label: { Image(systemName: "ellipsis.circle") }
                                             }
                                         }
                                     }
-                                    Button("添加常用目录…", systemImage: "plus") { store.addCommonDirectory() }
+                                    Button(L10n.tr("add.favorite.folder.findertoolsview"), systemImage: "plus") { store.addCommonDirectory() }
                                 }
                                 .padding(8)
                             }
 
-                            GroupBox("文件哈希") {
+                            GroupBox(L10n.tr("file.hash")) {
                                 VStack(alignment: .leading, spacing: 10) {
                                     HStack {
-                                        Button("计算首个文件") { store.calculateHashes() }
+                                        Button(L10n.tr("hash.first.file")) { store.calculateHashes() }
                                         if store.isWorking { ProgressView().controlSize(.small) }
                                     }
                                     ForEach(store.hashes, id: \.0) { name, value in
@@ -470,22 +470,22 @@ struct FinderToolsView: View {
                                 .padding(8)
                             }
 
-                            GroupBox("图像与文件夹") {
+                            GroupBox(L10n.tr("images.folders")) {
                                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 145), spacing: 10)], spacing: 10) {
-                                    FinderAction("转换为 PNG", "photo", { store.convertFirstImage(to: .png) })
-                                    FinderAction("转换为 JPEG", "photo", { store.convertFirstImage(to: .jpeg) })
-                                    FinderAction("转换为 HEIC", "photo", { store.convertFirstImage(to: .heic) })
-                                    FinderAction("设置文件夹图标", "folder.badge.gearshape", store.setFolderIcon)
-                                    FinderAction("恢复文件夹图标", "arrow.uturn.backward", store.resetFolderIcon)
+                                    FinderAction(L10n.tr("convert.to.png"), "photo", { store.convertFirstImage(to: .png) })
+                                    FinderAction(L10n.tr("convert.to.jpeg"), "photo", { store.convertFirstImage(to: .jpeg) })
+                                    FinderAction(L10n.tr("convert.to.heic"), "photo", { store.convertFirstImage(to: .heic) })
+                                    FinderAction(L10n.tr("set.folder.icon"), "folder.badge.gearshape", store.setFolderIcon)
+                                    FinderAction(L10n.tr("restore.folder.icon"), "arrow.uturn.backward", store.resetFolderIcon)
                                 }
                                 .padding(8)
                             }
 
-                            GroupBox("归档与磁盘") {
+                            GroupBox(L10n.tr("archives.disks")) {
                                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 145), spacing: 10)], spacing: 10) {
-                                    FinderAction("压缩为 ZIP", "archivebox", { archives.compress(items: store.items) })
-                                    FinderAction("解压归档…", "arrow.down.doc", extractSelection)
-                                    FinderAction("扫描磁盘空间", "chart.pie", {
+                                    FinderAction(L10n.tr("compress.as.zip"), "archivebox", { archives.compress(items: store.items) })
+                                    FinderAction(L10n.tr("extract.archive"), "arrow.down.doc", extractSelection)
+                                    FinderAction(L10n.tr("scan.disk.space"), "chart.pie", {
                                         guard let item = store.items.first else { return }
                                         diskScanner.scan(item)
                                         showDiskScan = true
@@ -504,11 +504,11 @@ struct FinderToolsView: View {
         .navigationTitle(AppSection.finder.title)
         .sheet(isPresented: $showContextSettings) { FinderContextSettings(controller: context, access: context.access) }
         .toolbar {
-            Button("垃圾筛选", systemImage: "trash") { TAIOWindowLifecycle.shared.showMainWindow(section: .junk) }
+            Button(L10n.tr("junk.files"), systemImage: "trash") { TAIOWindowLifecycle.shared.showMainWindow(section: .junk) }
             if !store.items.isEmpty {
-                Button { store.chooseItems() } label: { Label("选择", systemImage: "folder.badge.plus") }
-                Button { showNewFilePicker = true } label: { Label("新建文件", systemImage: "doc.badge.plus") }
-                Button("超级右键设置", systemImage: "gearshape") { showContextSettings = true }
+                Button { store.chooseItems() } label: { Label(L10n.tr("choose"), systemImage: "folder.badge.plus") }
+                Button { showNewFilePicker = true } label: { Label(L10n.tr("new.file"), systemImage: "doc.badge.plus") }
+                Button(L10n.tr("context.menu.settings"), systemImage: "gearshape") { showContextSettings = true }
                     .accessibilityIdentifier("finder.contextSettings")
             }
         }
@@ -523,9 +523,9 @@ struct FinderToolsView: View {
             }
             .frame(width: 980, height: 680)
         }
-        .alert("操作失败", isPresented: Binding(get: { store.errorMessage != nil }, set: { if !$0 { store.errorMessage = nil } })) {
-            Button("好") { store.errorMessage = nil }
-        } message: { Text(store.errorMessage ?? "未知错误") }
+        .alert(L10n.tr("action.failed"), isPresented: Binding(get: { store.errorMessage != nil }, set: { if !$0 { store.errorMessage = nil } })) {
+            Button(L10n.tr("ok")) { store.errorMessage = nil }
+        } message: { Text(store.errorMessage ?? L10n.tr("unknown.error")) }
     }
 }
 
@@ -553,7 +553,7 @@ private struct NewFileTemplatePicker: View {
                             Image(systemName: "trash")
                         }
                         .buttonStyle(.plain)
-                        .help("删除自定义模板")
+                        .help(L10n.tr("delete.custom.template"))
                     }
                 }
                 .contentShape(Rectangle())
@@ -563,12 +563,12 @@ private struct NewFileTemplatePicker: View {
                     if store.errorMessage == nil { dismiss() }
                 }
             }
-            .navigationTitle("选择新文件模板")
+            .navigationTitle(L10n.tr("choose.template"))
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("取消") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { Button(L10n.tr("cancel")) { dismiss() } }
                 ToolbarItemGroup(placement: .primaryAction) {
-                    Button("导入模板…", systemImage: "square.and.arrow.down") { store.importCustomTemplate() }
-                    Button("创建") {
+                    Button(L10n.tr("import.template.findertoolsview"), systemImage: "square.and.arrow.down") { store.importCustomTemplate() }
+                    Button(L10n.tr("create")) {
                         guard let selection, let template = store.allTemplates.first(where: { $0.id == selection }) else { return }
                         store.createFile(from: template)
                         if store.errorMessage == nil { dismiss() }

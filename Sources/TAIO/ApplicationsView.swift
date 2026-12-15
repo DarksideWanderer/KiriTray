@@ -19,27 +19,27 @@ struct ApplicationsView: View {
                 HStack {
                     Label(folder.path, systemImage: "folder").lineLimit(1).truncationMode(.middle)
                     Spacer()
-                    Button("仅扫描默认目录") { store.includeDirectory(nil) }.disabled(store.isLoading)
+                    Button(L10n.tr("scan.default.folders.only")) { store.includeDirectory(nil) }.disabled(store.isLoading)
                 }.padding(12)
                 Divider()
             }
             if let error = store.discoveryError {
-                ToolEmptyState(title: "未能读取应用目录", symbol: "exclamationmark.triangle", message: error) {
-                    Button("重试") { store.refresh() }
-                    Button("选择目录…") { store.chooseDirectory() }
+                ToolEmptyState(title: L10n.tr("cannot.read.applications.folder"), symbol: "exclamationmark.triangle", message: error) {
+                    Button(L10n.tr("retry")) { store.refresh() }
+                    Button(L10n.tr("choose.folder")) { store.chooseDirectory() }
                 }
             } else if store.applications.isEmpty && store.isRefreshing {
-                ProgressView("正在查找应用…").frame(maxWidth: .infinity, maxHeight: .infinity)
+                ProgressView(L10n.tr("finding.apps")).frame(maxWidth: .infinity, maxHeight: .infinity)
             } else if store.applications.isEmpty {
-                ToolEmptyState(title: "未找到应用", symbol: "app.badge",
-                               message: "可选择外置磁盘或其他安装目录，和默认应用目录一起扫描。") {
-                    Button("刷新") { store.refresh() }
-                    Button("选择目录…") { store.chooseDirectory() }.buttonStyle(.borderedProminent)
+                ToolEmptyState(title: L10n.tr("no.apps.found"), symbol: "app.badge",
+                               message: L10n.tr("include.an.external.drive.or.another.installation.folder")) {
+                    Button(L10n.tr("refresh")) { store.refresh() }
+                    Button(L10n.tr("choose.folder")) { store.chooseDirectory() }.buttonStyle(.borderedProminent)
                 }
             } else if filtered.isEmpty {
-                ToolEmptyState(title: "没有匹配的应用", symbol: "magnifyingglass",
-                               message: "可以按应用名称或标识符查找。") {
-                    Button("清除搜索") { search = "" }
+                ToolEmptyState(title: L10n.tr("no.matching.apps"), symbol: "magnifyingglass",
+                               message: L10n.tr("search.by.app.name.or.identifier")) {
+                    Button(L10n.tr("clear.search")) { search = "" }
                 }
             } else {
                 applicationList
@@ -53,19 +53,19 @@ struct ApplicationsView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .scrollContentBackground(.hidden)
         .background(Color(nsColor: .windowBackgroundColor))
-        .navigationTitle("应用管理")
-        .searchable(text: $search, prompt: "搜索应用")
+        .navigationTitle(L10n.tr("app.manager"))
+        .searchable(text: $search, prompt: L10n.tr("search.apps"))
         .toolbar {
-            Button("添加扫描目录", systemImage: "folder.badge.plus") { store.chooseDirectory() }
+            Button(L10n.tr("add.scan.folder"), systemImage: "folder.badge.plus") { store.chooseDirectory() }
                 .disabled(store.isLoading)
-            Button { store.refresh() } label: { Label("刷新", systemImage: "arrow.clockwise") }
+            Button { store.refresh() } label: { Label(L10n.tr("refresh"), systemImage: "arrow.clockwise") }
                 .disabled(store.isRefreshing || store.isMoving)
         }
         .onChange(of: selectedApplication) { _, app in
             if let app { store.analyze(app) } else { store.clearAnalysis() }
         }
-        .confirmationDialog("卸载“\(selectedApplication?.name ?? "")”？", isPresented: $confirmUninstall) {
-            Button("将所选项目移到废纸篓", role: .destructive) {
+        .confirmationDialog(L10n.tr("uninstall", "\(selectedApplication?.name ?? "")"), isPresented: $confirmUninstall) {
+            Button(L10n.tr("move.selection.to.trash"), role: .destructive) {
                 guard let app = selectedApplication else { return }
                 store.uninstall(app) { error in
                     operationError = error?.localizedDescription
@@ -73,10 +73,10 @@ struct ApplicationsView: View {
                 }
             }
         } message: {
-            Text("将移动 \(store.selectedIDs.count) 项，清倒前可从废纸篓恢复。请检查共享文件是否仍被其他应用或版本使用。")
+            Text(L10n.tr("move.to.the.trash.you.can.restore.them", "\(store.selectedIDs.count)"))
         }
-        .alert("卸载失败", isPresented: Binding(get: { operationError != nil }, set: { if !$0 { operationError = nil } })) {
-            Button("好") { operationError = nil }
+        .alert(L10n.tr("uninstall.failed"), isPresented: Binding(get: { operationError != nil }, set: { if !$0 { operationError = nil } })) {
+            Button(L10n.tr("ok")) { operationError = nil }
         } message: { Text(operationError ?? "") }
     }
 
@@ -102,7 +102,7 @@ struct ApplicationsView: View {
                 if let app = selectedApplication {
                     ApplicationDetail(application: app, confirmUninstall: $confirmUninstall)
                 } else {
-                    ToolEmptyState(title: "选择一个应用", symbol: "app.badge")
+                    ToolEmptyState(title: L10n.tr("select.an.app"), symbol: "app.badge")
                 }
             }
             .frame(minWidth: 400, maxWidth: .infinity, maxHeight: .infinity)
@@ -135,19 +135,19 @@ private struct ApplicationDetail: View {
             .padding(18)
             Divider()
             if !store.skippedLocations.isEmpty {
-                Label("未能检查的目录：" + store.skippedLocations.joined(separator: "、"), systemImage: "exclamationmark.triangle")
+                Label(L10n.tr("unchecked.folders") + " · " + store.skippedLocations.formatted(.list(type: .and).locale(L10n.current.locale)), systemImage: "exclamationmark.triangle")
                     .font(.callout).textSelection(.enabled).padding(10)
             }
             if let error = store.errorMessage {
-                ToolEmptyState(title: "分析失败", symbol: "exclamationmark.triangle", message: error)
+                ToolEmptyState(title: L10n.tr("analysis.failed"), symbol: "exclamationmark.triangle", message: error)
             } else if store.relatedFiles.isEmpty, !store.isAnalyzing {
-                ToolEmptyState(title: "没有找到关联文件", symbol: "doc.text.magnifyingglass")
+                ToolEmptyState(title: L10n.tr("no.related.files.found"), symbol: "doc.text.magnifyingglass")
             } else {
                 List {
                     ForEach(RelatedFileCategory.allCases, id: \.self) { category in
                         let files = store.relatedFiles.filter { $0.category == category }
                         if !files.isEmpty {
-                            Section(category.rawValue) {
+                            Section(category.title) {
                                 ForEach(files) { file in
                                     Toggle(isOn: Binding(
                                         get: { store.selectedIDs.contains(file.id) },
@@ -163,13 +163,13 @@ private struct ApplicationDetail: View {
                                             Text(file.reason(for: application, multipleInstalls: store.hasOtherInstall(application)))
                                                 .font(.caption).foregroundStyle(file.confidence < 90 ? Color.orange : Color.secondary)
                                                 .lineLimit(1)
-                                            Text(TAIOFormat.bytes.string(fromByteCount: file.size)).foregroundStyle(.secondary).monospacedDigit()
+                                            Text(TAIOFormat.bytes(file.size)).foregroundStyle(.secondary).monospacedDigit()
                                         }
                                     }
                                     .disabled(file.snapshot == nil || store.isMoving)
                                     .help(file.url.path)
                                     .contextMenu {
-                                        Button("在 Finder 中显示") {
+                                        Button(L10n.tr("show.in.finder")) {
                                             NSWorkspace.shared.activateFileViewerSelecting([file.url])
                                         }
                                     }
@@ -181,12 +181,12 @@ private struct ApplicationDetail: View {
             }
             Divider()
             HStack {
-                Text("已选择 \(store.selectedIDs.count) 项，\(TAIOFormat.bytes.string(fromByteCount: selectedSize))")
+                Text(L10n.tr("selected", "\(store.selectedIDs.count)", TAIOFormat.bytes(selectedSize)))
                     .foregroundStyle(.secondary)
                 Spacer()
-                Button("在 Finder 中显示") { NSWorkspace.shared.activateFileViewerSelecting([application.url]) }
-                Button("重新分析") { store.analyze(application) }.disabled(store.isLoading)
-                Button("移到废纸篓…", role: .destructive) { confirmUninstall = true }
+                Button(L10n.tr("show.in.finder")) { NSWorkspace.shared.activateFileViewerSelecting([application.url]) }
+                Button(L10n.tr("analyze.again")) { store.analyze(application) }.disabled(store.isLoading)
+                Button(L10n.tr("move.to.trash"), role: .destructive) { confirmUninstall = true }
                     .disabled(store.selectedIDs.isEmpty || store.isLoading || store.analyzedApplicationID != application.id)
             }
             .padding(12)

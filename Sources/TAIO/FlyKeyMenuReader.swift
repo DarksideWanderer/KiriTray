@@ -70,7 +70,7 @@ final class FlyKeyMenuReader {
         let role = values[0] as? String
         let title = values[1] as? String ?? ""
         if depth == 1, role == kAXMenuBarItemRole as String,
-           title == "Apple" || title == "苹果" || title == "" { return [] }
+           title == "Apple" || title == "苹果" || title == "蘋果" || title == "" { return [] }
         var result: [ShortcutEntry] = []
         if role == kAXMenuItemRole as String, !title.isEmpty,
            let shortcut = FlyKeyName.shortcut(character: values[2] as? String, virtual: values[3] as? Int,

@@ -4,7 +4,7 @@ struct ClipboardView: View {
     private enum Pane: String, CaseIterable, Identifiable {
         case history, phrases, stack, settings
         var id: String { rawValue }
-        var title: String { switch self { case .history: "历史"; case .phrases: "快捷短语"; case .stack: "堆栈"; case .settings: "设置" } }
+        var title: String { switch self { case .history: L10n.tr("history"); case .phrases: L10n.tr("snippets"); case .stack: L10n.tr("stack"); case .settings: L10n.tr("settings") } }
         var symbol: String { switch self { case .history: "clock"; case .phrases: "text.quote"; case .stack: "square.stack.3d.up"; case .settings: "gearshape" } }
     }
 
@@ -25,12 +25,12 @@ struct ClipboardView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            Picker("页面", selection: $pane) {
+            Picker(L10n.tr("page"), selection: $pane) {
                 ForEach(Pane.allCases) { Text($0.title).tag($0) }
             }.toolPagePicker()
             Divider()
             switch pane {
-            case .history: historyContent.searchable(text: $search, prompt: "搜索剪贴板")
+            case .history: historyContent.searchable(text: $search, prompt: L10n.tr("search.clipboard"))
             case .phrases: PhraseLibraryView()
             case .stack: ClipboardStackView()
             case .settings: ClipboardSettingsView()
@@ -40,29 +40,29 @@ struct ClipboardView: View {
         .navigationTitle(AppSection.clipboard.title)
         .toolbar {
             ToolbarItemGroup {
-                Button { store.showQuickPanel() } label: { Label("打开快捷面板", systemImage: "rectangle.on.rectangle") }
+                Button { store.showQuickPanel() } label: { Label(L10n.tr("open.quick.panel"), systemImage: "rectangle.on.rectangle") }
                 if pane == .history {
-                    Picker("类型", selection: $kind) {
-                        Text("全部").tag(nil as ClipboardKind?)
+                    Picker(L10n.tr("type"), selection: $kind) {
+                        Text(L10n.tr("all")).tag(nil as ClipboardKind?)
                         ForEach(ClipboardKind.allCases, id: \.self) { Text($0.title).tag($0 as ClipboardKind?) }
                     }
                     .frame(width: 100)
                     Button { store.isMonitoring.toggle() } label: {
-                        Label(store.isMonitoring ? "暂停" : "继续", systemImage: store.isMonitoring ? "pause" : "play")
-                    }.help(store.isMonitoring ? "暂停记录" : "继续记录")
+                        Label(store.isMonitoring ? L10n.tr("pause") : L10n.tr("resume"), systemImage: store.isMonitoring ? "pause" : "play")
+                    }.help(store.isMonitoring ? L10n.tr("pause.history") : L10n.tr("resume.history"))
                     Menu {
-                        Toggle("记录到堆栈", isOn: $store.stackMode)
+                        Toggle(L10n.tr("record.to.stack"), isOn: $store.stackMode)
                         Divider()
-                        Button("清除未收藏的记录…", role: .destructive) { confirmClear = true }
-                    } label: { Label("更多", systemImage: "ellipsis.circle") }
+                        Button(L10n.tr("clear.non.favorites"), role: .destructive) { confirmClear = true }
+                    } label: { Label(L10n.tr("more"), systemImage: "ellipsis.circle") }
                 }
             }
         }
-        .alert("剪贴板", isPresented: Binding(get: { store.errorMessage != nil }, set: { if !$0 { store.errorMessage = nil } })) {
-            Button("好") { store.errorMessage = nil }
+        .alert(L10n.tr("clipboard"), isPresented: Binding(get: { store.errorMessage != nil }, set: { if !$0 { store.errorMessage = nil } })) {
+            Button(L10n.tr("ok")) { store.errorMessage = nil }
         } message: { Text(store.errorMessage ?? "") }
-        .confirmationDialog("清除所有未收藏的剪贴板历史？", isPresented: $confirmClear) {
-            Button("清除", role: .destructive) { store.clearNonFavorites() }
+        .confirmationDialog(L10n.tr("clear.all.non.favorite.clipboard.entries"), isPresented: $confirmClear) {
+            Button(L10n.tr("clear.clipboardview"), role: .destructive) { store.clearNonFavorites() }
         }
     }
 
@@ -71,25 +71,25 @@ struct ClipboardView: View {
         if !rows.isEmpty {
             historyView(rows)
         } else if !search.isEmpty || kind != nil {
-            ToolEmptyState(title: "没有匹配的记录", symbol: "magnifyingglass",
-                           message: "试试其他关键词，或清除类型和搜索条件。") {
-                Button("清除筛选") { search = ""; kind = nil }
+            ToolEmptyState(title: L10n.tr("no.matching.entries"), symbol: "magnifyingglass",
+                           message: L10n.tr("try.another.keyword.or.clear.the.search.and")) {
+                Button(L10n.tr("clear.filters")) { search = ""; kind = nil }
             }
         } else if !store.isMonitoring {
-            ToolEmptyState(title: "历史记录已暂停", symbol: "pause",
-                           message: "恢复后只记录新复制的内容。") {
-                Button("恢复记录") { store.isMonitoring = true }.buttonStyle(.borderedProminent)
+            ToolEmptyState(title: L10n.tr("history.paused.clipboardview"), symbol: "pause",
+                           message: L10n.tr("only.new.copies.are.recorded.after.resuming")) {
+                Button(L10n.tr("resume.recording")) { store.isMonitoring = true }.buttonStyle(.borderedProminent)
             }
         } else if store.stackMode {
-            ToolEmptyState(title: "正在记录到堆栈", symbol: "square.stack.3d.up",
-                           message: "新复制的内容会进入堆栈。关闭堆栈模式后继续记录到历史。") {
-                Button("查看堆栈") { pane = .stack }
-                Button("关闭堆栈模式") { store.stackMode = false }
+            ToolEmptyState(title: L10n.tr("recording.to.stack"), symbol: "square.stack.3d.up",
+                           message: L10n.tr("new.copies.go.to.the.stack.turn.it")) {
+                Button(L10n.tr("view.stack")) { pane = .stack }
+                Button(L10n.tr("disable.stack.mode")) { store.stackMode = false }
             }
         } else {
-            ToolEmptyState(title: "还没有剪贴板历史", symbol: "clipboard",
-                           message: "复制文字、链接、图片或文件后，按 ⌥⌘V 可以快速查找。排除列表中的应用不会被记录。") {
-                Button("查看记录设置") { pane = .settings }
+            ToolEmptyState(title: L10n.tr("no.clipboard.history"), symbol: "clipboard",
+                           message: L10n.tr("copy.text.links.images.or.files.and.press")) {
+                Button(L10n.tr("history.settings")) { pane = .settings }
             }
         }
     }
@@ -100,11 +100,11 @@ struct ClipboardView: View {
                 ClipboardRow(item: item)
                     .tag(item.id)
                     .contextMenu {
-                        Button("复制") { store.restore(item) }
-                        if item.kind == .text { Button("复制为纯文本") { store.restore(item, plainText: true) } }
-                        Button(item.isFavorite ? "取消收藏" : "收藏") { store.toggleFavorite(item) }
+                        Button(L10n.tr("copy")) { store.restore(item) }
+                        if item.kind == .text { Button(L10n.tr("copy.as.plain.text")) { store.restore(item, plainText: true) } }
+                        Button(item.isFavorite ? L10n.tr("unfavorite") : L10n.tr("favorite")) { store.toggleFavorite(item) }
                         Divider()
-                        Button("删除", role: .destructive) { store.delete(item) }
+                        Button(L10n.tr("delete"), role: .destructive) { store.delete(item) }
                     }
             }
             .frame(minWidth: 280, idealWidth: 360, maxHeight: .infinity)
@@ -113,7 +113,7 @@ struct ClipboardView: View {
                 if let item = rows.first(where: { $0.id == selection }) {
                     ClipboardDetail(item: item)
                 } else {
-                    ToolEmptyState(title: "选择剪贴板条目", symbol: "clipboard")
+                    ToolEmptyState(title: L10n.tr("select.a.clipboard.entry"), symbol: "clipboard")
                 }
             }
             .frame(minWidth: 360, maxWidth: .infinity, maxHeight: .infinity)
@@ -137,28 +137,28 @@ private struct PhraseLibraryView: View {
     var body: some View {
         Group {
             if store.phrases.isEmpty {
-                ToolEmptyState(title: "还没有快捷短语", symbol: "text.quote", message: "保存常用文字，之后可以直接复制。") {
-                    Button("新建短语…") { newPhrase() }.buttonStyle(.borderedProminent)
+                ToolEmptyState(title: L10n.tr("no.snippets.yet"), symbol: "text.quote", message: L10n.tr("save.frequently.used.text.for.quick.copying")) {
+                    Button(L10n.tr("new.snippet")) { newPhrase() }.buttonStyle(.borderedProminent)
                 }
             } else {
                 library
             }
         }
         .toolbar {
-            Button { newPhrase() } label: { Label("新建短语", systemImage: "plus") }
+            Button { newPhrase() } label: { Label(L10n.tr("new.snippet.clipboardview"), systemImage: "plus") }
         }
         .sheet(isPresented: $showEditor) {
             VStack(alignment: .leading, spacing: 14) {
-                Text(editingID == nil ? "新建短语" : "编辑短语").font(.headline)
-                TextField("标题", text: $title)
+                Text(editingID == nil ? L10n.tr("new.snippet.clipboardview") : L10n.tr("edit.snippet")).font(.headline)
+                TextField(L10n.tr("title"), text: $title)
                 TextEditor(text: $content)
                     .font(.body)
                     .frame(minHeight: 180)
                     .overlay { RoundedRectangle(cornerRadius: 8).stroke(.separator.opacity(0.4)) }
                 HStack {
                     Spacer()
-                    Button("取消") { showEditor = false }.keyboardShortcut(.cancelAction)
-                    Button("保存") {
+                    Button(L10n.tr("cancel")) { showEditor = false }.keyboardShortcut(.cancelAction)
+                    Button(L10n.tr("save")) {
                         selection = store.addPhrase(title: title, content: content, replacing: editingID)
                         showEditor = false
                     }
@@ -181,10 +181,10 @@ private struct PhraseLibraryView: View {
                 .padding(.vertical, 3)
                 .tag(phrase.id)
                 .contextMenu {
-                    Button("复制") { store.copyPhrase(phrase) }
-                    Button("编辑") { edit(phrase) }
+                    Button(L10n.tr("copy")) { store.copyPhrase(phrase) }
+                    Button(L10n.tr("edit")) { edit(phrase) }
                     Divider()
-                    Button("删除", role: .destructive) { store.deletePhrase(phrase) }
+                    Button(L10n.tr("delete"), role: .destructive) { store.deletePhrase(phrase) }
                 }
             }
             .frame(minWidth: 280, idealWidth: 330)
@@ -195,7 +195,7 @@ private struct PhraseLibraryView: View {
                         HStack {
                             Text(phrase.title).font(.title2.bold())
                             Spacer()
-                            Button("复制并粘贴") { store.copyPhrase(phrase) }
+                            Button(L10n.tr("copy.and.paste")) { store.copyPhrase(phrase) }
                                 .buttonStyle(.borderedProminent)
                         }
                         ScrollView {
@@ -206,7 +206,7 @@ private struct PhraseLibraryView: View {
                     }
                     .padding(20)
                 } else {
-                    ToolEmptyState(title: "选择或新建快捷短语", symbol: "text.quote")
+                    ToolEmptyState(title: L10n.tr("select.or.create.a.snippet"), symbol: "text.quote")
                 }
             }
             .frame(minWidth: 360, maxWidth: .infinity, maxHeight: .infinity)
@@ -235,12 +235,12 @@ private struct ClipboardStackView: View {
     var body: some View {
         VStack(spacing: 0) {
             HStack {
-                Toggle("记录到堆栈", isOn: $store.stackMode).toggleStyle(.switch)
+                Toggle(L10n.tr("record.to.stack"), isOn: $store.stackMode).toggleStyle(.switch)
                 Spacer()
-                Button("粘贴下一条") { store.pasteNextStackItem() }
+                Button(L10n.tr("paste.next")) { store.pasteNextStackItem() }
                     .buttonStyle(.borderedProminent)
                     .disabled(store.stackItems.isEmpty)
-                Button("清空") { store.clearStack() }
+                Button(L10n.tr("clear")) { store.clearStack() }
                     .disabled(store.stackItems.isEmpty)
             }
             .padding(12)
@@ -250,7 +250,7 @@ private struct ClipboardStackView: View {
                     Image(systemName: item.kind.symbol)
                     Text(item.summary).lineLimit(2)
                     Spacer()
-                    Button("粘贴") {
+                    Button(L10n.tr("paste")) {
                         if store.restore(item) { store.removeFromStack(item) }
                     }
                     Button { store.removeFromStack(item) } label: { Image(systemName: "trash") }
@@ -258,8 +258,8 @@ private struct ClipboardStackView: View {
             }
             .overlay {
                 if store.stackItems.isEmpty {
-                    ToolEmptyState(title: "复制堆栈为空", symbol: "square.stack.3d.up",
-                                   message: store.stackMode ? "连续复制多个项目后，可以按顺序逐条粘贴。" : "打开「记录到堆栈」后，连续复制的内容会显示在这里。")
+                    ToolEmptyState(title: L10n.tr("stack.empty"), symbol: "square.stack.3d.up",
+                                   message: store.stackMode ? L10n.tr("copy.several.items.and.paste.them.in.sequence") : L10n.tr("enable.record.to.stack.to.collect.copies.here"))
                 }
             }
         }
@@ -275,37 +275,37 @@ private struct ClipboardSettingsView: View {
         Form {
             PermissionInlineBanner(
                 permission: .accessibility,
-                title: "自动粘贴需要辅助功能权限",
-                detail: "TAIO 只会在你选择“复制并粘贴”时发送一次 Command-V。", inset: false
+                title: L10n.tr("automatic.paste.requires.accessibility.access"),
+                detail: L10n.tr("taio.sends.command.v.once.when.you.choose"), inset: false
             )
 
-            Section("行为") {
+            Section(L10n.tr("behavior")) {
                 Text(store.quickPanelShortcutStatus)
                     .font(.callout)
-                Toggle("恢复条目后自动粘贴", isOn: $store.autoPaste)
-                Picker("快捷面板布局", selection: $store.panelLayout) {
+                Toggle(L10n.tr("paste.automatically.after.restoring"), isOn: $store.autoPaste)
+                Picker(L10n.tr("quick.panel.layout"), selection: $store.panelLayout) {
                     ForEach(ClipboardPanelLayout.allCases) { Text($0.title).tag($0) }
                 }
-                Stepper("历史保留：\(store.retentionDays == 0 ? "永久" : "\(store.retentionDays) 天")", value: $store.retentionDays, in: 0...365, step: 1)
-                Stepper("未收藏历史最多 \(store.historyLimit) 条", value: $store.historyLimit, in: 50...2_000, step: 50)
-                Toggle("忽略连续重复内容", isOn: $store.ignoresDuplicates)
+                Stepper(L10n.tr("keep.history.for", "\(store.retentionDays == 0 ? L10n.tr("forever") : L10n.tr("duration.days", "\(store.retentionDays)"))"), value: $store.retentionDays, in: 0...365, step: 1)
+                Stepper(L10n.tr("non.favorite.limit", "\(store.historyLimit)"), value: $store.historyLimit, in: 50...2_000, step: 50)
+                Toggle(L10n.tr("ignore.consecutive.duplicates"), isOn: $store.ignoresDuplicates)
             }
 
-            Section("隐私排除") {
-                Text("以下 Bundle ID 的前台复制内容不会被记录。")
+            Section(L10n.tr("privacy.exclusions")) {
+                Text(L10n.tr("copies.from.foreground.apps.with.these.bundle.ids"))
                     .font(.caption)
                     .foregroundStyle(.secondary)
                 ForEach(Array(store.excludedBundleIdentifiers).sorted(), id: \.self) { identifier in
                     HStack {
                         Text(identifier).font(.system(.caption, design: .monospaced))
                         Spacer()
-                        Button("移除", role: .destructive) { store.excludedBundleIdentifiers.remove(identifier) }
+                        Button(L10n.tr("remove"), role: .destructive) { store.excludedBundleIdentifiers.remove(identifier) }
                     }
                 }
                 HStack {
-                    TextField("输入 Bundle ID", text: $excludedApp)
+                    TextField(L10n.tr("enter.bundle.id"), text: $excludedApp)
                         .textFieldStyle(.roundedBorder)
-                    Button("添加") {
+                    Button(L10n.tr("add")) {
                         let value = excludedApp.trimmingCharacters(in: .whitespacesAndNewlines)
                         guard !value.isEmpty else { return }
                         store.excludedBundleIdentifiers.insert(value)
@@ -352,8 +352,8 @@ private struct ClipboardDetail: View {
             HStack {
                 Label(item.kind.title, systemImage: item.kind.symbol).font(.headline)
                 Spacer()
-                Button(item.isFavorite ? "取消收藏" : "收藏") { store.toggleFavorite(item) }
-                Button("复制") { store.restore(item) }.buttonStyle(.borderedProminent)
+                Button(item.isFavorite ? L10n.tr("unfavorite") : L10n.tr("favorite")) { store.toggleFavorite(item) }
+                Button(L10n.tr("copy")) { store.restore(item) }.buttonStyle(.borderedProminent)
             }
             Divider()
             Group {

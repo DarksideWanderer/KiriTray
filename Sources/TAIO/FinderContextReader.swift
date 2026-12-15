@@ -20,15 +20,15 @@ enum FinderContextReader {
         let message: String
         switch code {
         case -1743, -1744:
-            message = "请在系统设置的“隐私与安全性 → 自动化”中允许 TAIO 控制 Finder，然后重新使用备用菜单。"
+            message = L10n.tr("finder.automation.denied")
         case -1712:
-            message = "Finder 响应超时。请等待当前目录载入，检查网络盘连接后重试。"
+            message = L10n.tr("finder.timeout")
         case -1700, -1728:
-            message = "无法取得当前目录或选中项目的文件路径。请打开实际文件夹后重试。"
+            message = L10n.tr("finder.invalid.location")
         case -600:
-            message = "Finder 尚未运行，请打开 Finder 后重试。"
+            message = L10n.tr("open.finder.and.retry")
         default:
-            message = "无法读取 Finder 当前目录和选区（错误码 \(code)）。"
+            message = L10n.tr("cannot.read.finder.folder.or.selection", "\(code)")
         }
         return NSError(domain: "TAIO.Finder", code: Int(code), userInfo: [NSLocalizedDescriptionKey: message])
     }
@@ -90,7 +90,7 @@ enum FinderContextReader {
         let paths = text.components(separatedBy: "\0")
         guard paths.count <= FinderMenuRequest.maximumSelection + 1 else {
             throw NSError(domain: "TAIO.Finder", code: 3, userInfo: [NSLocalizedDescriptionKey:
-                "一次最多处理 \(FinderMenuRequest.maximumSelection) 项，请分批选择。"])
+                L10n.tr("select.no.more.than.at.once", "\(FinderMenuRequest.maximumSelection)")])
         }
         guard let directory = paths.first,
               paths.allSatisfy({ $0.hasPrefix("/") }) else { throw CocoaError(.fileReadCorruptFile) }

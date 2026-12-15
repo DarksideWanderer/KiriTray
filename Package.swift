@@ -3,6 +3,7 @@ import PackageDescription
 
 let package = Package(
     name: "TAIO",
+    defaultLocalization: "en",
     platforms: [.macOS(.v15)],
     products: [
         .executable(name: "TAIO", targets: ["TAIO"])
@@ -15,6 +16,7 @@ let package = Package(
             name: "TAIO",
             dependencies: ["TAIOPowerSupport", "CArchive"],
             path: "Sources/TAIO",
+            resources: [.process("Localization")],
             swiftSettings: [.swiftLanguageMode(.v5)]
         ),
         .testTarget(

@@ -4,7 +4,7 @@ import SwiftUI
 final class RecordingStopSchedule {
     static let choices = [0, 15, 30, 60, 300, 600, 1800, 3600]
     static func name(_ seconds: Int) -> String {
-        seconds == 0 ? "手动" : seconds < 60 ? "\(seconds) 秒" : "\(seconds / 60) 分"
+        seconds == 0 ? L10n.tr("manual") : seconds < 60 ? L10n.tr("duration.seconds", "\(seconds)") : L10n.tr("recording.minutes", "\(seconds / 60)")
     }
     private var pending: Task<Void, Never>?
     func arm(seconds: Int, stop: @escaping @MainActor () -> Void) {
@@ -40,32 +40,32 @@ struct RecordingSelectionBar: View {
         let size = capture.recordingResolution.pixels(pixels)
         VStack(spacing: 11) {
             HStack {
-                Label("录屏", systemImage: "record.circle").font(.headline)
+                Label(L10n.tr("record"), systemImage: "record.circle").font(.headline)
                 Text(verbatim: "\(Int(size.width)) × \(Int(size.height))").monospacedDigit().foregroundStyle(.secondary)
                 Spacer()
-                Toggle("系统声音", isOn: $capture.systemAudio)
-                Toggle("麦克风", isOn: $capture.microphone)
-                Toggle("光标", isOn: $capture.recordingShowsCursor)
+                Toggle(L10n.tr("system.audio"), isOn: $capture.systemAudio)
+                Toggle(L10n.tr("microphone"), isOn: $capture.microphone)
+                Toggle(L10n.tr("pointer"), isOn: $capture.recordingShowsCursor)
             }.toggleStyle(.checkbox)
             Divider()
             HStack {
-                Text("清晰度").frame(width: 60, alignment: .leading)
-                Picker("清晰度", selection: $capture.recordingResolution) {
-                    Text("原始").tag(RecordingResolution.original)
+                Text(L10n.tr("quality")).frame(width: 86, alignment: .leading)
+                Picker(L10n.tr("quality"), selection: $capture.recordingResolution) {
+                    Text(L10n.tr("recording.original")).tag(RecordingResolution.original)
                     Text("1080p").tag(RecordingResolution.fullHD)
                     Text("720p").tag(RecordingResolution.hd)
                 }.labelsHidden()
-                Picker("帧率", selection: $capture.frameRate) {
+                Picker(L10n.tr("frame.rate"), selection: $capture.frameRate) {
                     Text("30 fps").tag(30)
                     Text("60 fps").tag(60)
                 }.labelsHidden().frame(width: 176)
             }
             HStack {
-                Text("倒计时").frame(width: 60, alignment: .leading)
-                Picker("倒计时", selection: $capture.recordingDelay) {
-                    ForEach([0,3,5,10], id: \.self) { Text($0 == 0 ? "立即" : "\($0) 秒").tag($0) }
+                Text(L10n.tr("recording.countdown")).frame(width: 86, alignment: .leading)
+                Picker(L10n.tr("recording.countdown"), selection: $capture.recordingDelay) {
+                    ForEach([0,3,5,10], id: \.self) { Text($0 == 0 ? L10n.tr("immediately") : L10n.tr("duration.seconds", "\($0)")).tag($0) }
                 }.labelsHidden()
-                Picker("录屏格式", selection: $capture.recordingFormat) {
+                Picker(L10n.tr("recording.format"), selection: $capture.recordingFormat) {
                     Text("MP4").tag(RecordingFileFormat.mp4)
                     Text("MOV").tag(RecordingFileFormat.mov)
                     Text("HEVC").tag(RecordingFileFormat.hevc)
@@ -75,23 +75,23 @@ struct RecordingSelectionBar: View {
                 }.labelsHidden().frame(width: 176)
             }
             HStack {
-                Text("定时停止").frame(width: 60, alignment: .leading)
-                Picker("定时停止", selection: $capture.recordingDuration) {
+                Text(L10n.tr("stop.after")).frame(width: 86, alignment: .leading)
+                Picker(L10n.tr("stop.after"), selection: $capture.recordingDuration) {
                     ForEach(RecordingStopSchedule.choices, id: \.self) { Text(RecordingStopSchedule.name($0)).tag($0) }
                 }.labelsHidden()
             }
             Divider()
             HStack {
-                Button("重新选择", systemImage: "arrow.counterclockwise", action: reselect)
+                Button(L10n.tr("reselect"), systemImage: "arrow.counterclockwise", action: reselect)
                 Spacer()
-                Button("取消", action: cancel).keyboardShortcut(.cancelAction)
-                Button("开始录屏", systemImage: "record.circle", action: start)
+                Button(L10n.tr("cancel"), action: cancel).keyboardShortcut(.cancelAction)
+                Button(L10n.tr("start.recording"), systemImage: "record.circle", action: start)
                     .keyboardShortcut(.defaultAction).buttonStyle(.borderedProminent)
-                    .accessibilityIdentifier("capture.开始录屏")
+                    .accessibilityIdentifier("capture.takeRecording")
             }
         }
         .pickerStyle(.segmented)
-        .padding(14).frame(width: 552)
+        .padding(14).frame(width: 608)
         .background(.regularMaterial, in: RoundedRectangle(cornerRadius: ToolStyle.radius))
         .overlay(RoundedRectangle(cornerRadius: ToolStyle.radius).strokeBorder(.separator))
     }

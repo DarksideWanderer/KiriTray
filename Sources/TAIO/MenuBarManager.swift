@@ -21,27 +21,27 @@ struct ManagedMenuBarItem: Identifiable, Hashable {
 
     var canHide: Bool {
         let systemName = applicationName.lowercased()
-        if systemName.contains("control center") || systemName.contains("控制中心") { return false }
+        if ["control center", "控制中心", "コントロールセンター", "제어 센터"].contains(where: systemName.contains) { return false }
         let systemTitle = title.lowercased()
-        return !systemTitle.contains("clock") && !systemTitle.contains("时钟") && !systemTitle.contains("siri")
+        return !["clock", "时钟", "時鐘", "時計", "시계"].contains(where: systemTitle.contains) && !systemTitle.contains("siri")
     }
 }
 
 enum MenuBarDisplayBarPosition: String, CaseIterable, Identifiable, Codable {
     case top, bottom
     var id: String { rawValue }
-    var title: String { self == .top ? "屏幕顶部" : "屏幕底部" }
+    var title: String { self == .top ? L10n.tr("top") : L10n.tr("bottom") }
 }
 
 enum MenuBarMode: String, CaseIterable, Identifiable, Codable {
     case normal
     case aggregate
     var id: String { rawValue }
-    var title: String { self == .normal ? "普通模式" : "聚合模式" }
+    var title: String { self == .normal ? L10n.tr("standard") : L10n.tr("grouped") }
     var detail: String {
         self == .normal
-            ? "直接在系统菜单栏隐藏和显示可移动图标。"
-            : "点击菜单栏按钮，在紧凑浮窗中操作隐藏的图标。"
+            ? L10n.tr("show.or.hide.movable.icons.in.the.menu")
+            : L10n.tr("click.the.menu.bar.button.to.access.hidden")
     }
 }
 
@@ -142,7 +142,7 @@ final class MenuBarManagerStore: NSObject, ObservableObject {
     @Published var controlSymbol = UserDefaults.standard.string(forKey: "TAIO.iBar.controlSymbol") ?? "menubar.rectangle" {
         didSet {
             UserDefaults.standard.set(controlSymbol, forKey: "TAIO.iBar.controlSymbol")
-            controlItem?.button?.image = NSImage(systemSymbolName: controlSymbol, accessibilityDescription: "展开隐藏图标")
+            controlItem?.button?.image = NSImage(systemSymbolName: controlSymbol, accessibilityDescription: L10n.tr("show.hidden.icons"))
         }
     }
     @Published var monitorEnabled = UserDefaults.standard.object(forKey: "TAIO.iBar.monitorEnabled") as? Bool ?? true {
@@ -154,7 +154,7 @@ final class MenuBarManagerStore: NSObject, ObservableObject {
                 layoutTask?.cancel()
                 urgentReconcile = false
                 requestedLayoutTask?.cancel()
-                supervisionStatus = "自动维护已暂停"
+                supervisionStatus = L10n.tr("auto.arrange.paused")
             } else {
                 consecutiveFailures = 0
                 nextAttempt = Date().addingTimeInterval(2)
@@ -164,8 +164,8 @@ final class MenuBarManagerStore: NSObject, ObservableObject {
             scheduleRefresh()
         }
     }
-    @Published private(set) var supervisionStatus = "等待读取菜单栏" {
-        didSet { controlItem?.button?.toolTip = "TAIO 菜单栏管理 · " + supervisionStatus }
+    @Published private(set) var supervisionStatus = L10n.tr("waiting.for.menu.bar") {
+        didSet { controlItem?.button?.toolTip = L10n.tr("taio.menu.bar") + supervisionStatus }
     }
     @Published private(set) var loginEnabled = SMAppService.mainApp.status == .enabled
     private var boundaryItem: NSStatusItem?
@@ -215,16 +215,16 @@ final class MenuBarManagerStore: NSObject, ObservableObject {
         controlTarget = target
         let control = NSStatusBar.system.statusItem(withLength: 26)
         control.autosaveName = "TAIO.iBar.control"
-        control.button?.image = NSImage(systemSymbolName: controlSymbol, accessibilityDescription: "展开隐藏图标")
+        control.button?.image = NSImage(systemSymbolName: controlSymbol, accessibilityDescription: L10n.tr("show.hidden.icons"))
         control.button?.target = target
         control.button?.action = #selector(MenuBarControlTarget.click(_:))
         control.button?.sendAction(on: [.leftMouseUp, .rightMouseUp])
-        control.button?.toolTip = "TAIO 菜单栏管理"
+        control.button?.toolTip = L10n.tr("taio.menu.bar.menubarmanager")
         controlItem = control
         let boundary = NSStatusBar.system.statusItem(withLength: 20)
         boundary.autosaveName = "TAIO.iBar.boundary"
         boundary.button?.title = ""
-        boundary.button?.toolTip = "隐藏区分隔线"
+        boundary.button?.toolTip = L10n.tr("hidden.section.divider")
         boundaryItem = boundary
         observers.append(NotificationCenter.default.addObserver(forName: NSApplication.willTerminateNotification, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.shutdown() }
@@ -274,7 +274,7 @@ final class MenuBarManagerStore: NSObject, ObservableObject {
         do {
             if enabled { try SMAppService.mainApp.register() } else { try SMAppService.mainApp.unregister() }
             loginEnabled = SMAppService.mainApp.status == .enabled
-            if enabled && !loginEnabled { errorMessage = "请在系统设置的登录项中允许 TAIO。" }
+            if enabled && !loginEnabled { errorMessage = L10n.tr("allow.taio.in.login.items.in.system.settings") }
         } catch { errorMessage = error.localizedDescription }
     }
 
@@ -457,7 +457,7 @@ final class MenuBarManagerStore: NSObject, ObservableObject {
             retriedMissingBoundary = true
             urgentReconcile = false
             restoringItem = false
-            supervisionStatus = "等待菜单栏布局可用"
+            supervisionStatus = L10n.tr("waiting.for.menu.bar.layout")
             return
         }
         retriedMissingBoundary = false
@@ -472,7 +472,7 @@ final class MenuBarManagerStore: NSObject, ObservableObject {
             restoringItem = false
             editedItemID = nil
             consecutiveFailures = 0
-            if supervisionStatus != "布局已同步" { supervisionStatus = "布局已同步" }
+            if supervisionStatus != L10n.tr("layout.synced") { supervisionStatus = L10n.tr("layout.synced") }
             return
         }
         guard Date() >= nextAttempt, !deferForBrowser() else { return }
@@ -540,12 +540,12 @@ final class MenuBarManagerStore: NSObject, ObservableObject {
             dividerFailures += 1
             nextDividerAttempt = Date().addingTimeInterval(MenuBarRetryPolicy.delay(failures: dividerFailures))
             nextAttempt = nextDividerAttempt
-            supervisionStatus = "分隔区位置尚未生效，稍后重试"
+            supervisionStatus = L10n.tr("divider.pending.retrying.later")
             divider.length = divider.length == target ? target + 1 : target
         } else {
             divider.length = target
             pendingDelay = 0.12
-            supervisionStatus = change == .collapse ? "正在收起隐藏区" : "正在恢复显示区"
+            supervisionStatus = change == .collapse ? L10n.tr("collapsing.hidden.section") : L10n.tr("restoring.visible.section")
             nextAttempt = .distantPast
         }
         drift.reset()
@@ -604,7 +604,8 @@ final class MenuBarManagerStore: NSObject, ObservableObject {
                       bounds.width <= 600,
                       MenuBarRetryPolicy.isLayoutCandidate(bounds, onScreen: (entry[kCGWindowIsOnscreen as String] as? Bool) == true, hasName: !(entry[kCGWindowName as String] as? String ?? "").isEmpty),
                       abs(bounds.minY) <= 8 else { continue }
-                let ownerName = entry[kCGWindowOwnerName as String] as? String ?? "未知应用"
+                let rawName = entry[kCGWindowOwnerName as String] as? String
+                let ownerName = rawName ?? L10n.tr("unknown.app")
                 guard owner.int32Value != ProcessInfo.processInfo.processIdentifier,
                       ownerName != "Window Server" else { continue }
                 let windowName = entry[kCGWindowName as String] as? String
@@ -615,7 +616,8 @@ final class MenuBarManagerStore: NSObject, ObservableObject {
                 if let known, known.pid == owner.int32Value {
                     identifier = known.base
                 } else {
-                    identifier = stableMenuBarIdentifier(ownerPID: owner.int32Value, ownerName: ownerName, title: title)
+                    identifier = stableMenuBarIdentifier(ownerPID: owner.int32Value, ownerName: rawName ?? "未知应用",
+                                                         title: windowName?.isEmpty == false ? title : rawName ?? "未知应用")
                 }
                 found.append(
                     ManagedMenuBarItem(
@@ -686,7 +688,7 @@ final class MenuBarManagerStore: NSObject, ObservableObject {
         if !unchanged, isAggregationPanelVisible { displayBarController?.reposition(position: displayBarPosition, keepAnchor: true) }
 
         let safeTop = NSScreen.screens.map(\.safeAreaInsets.top).max() ?? 0
-        let warning = safeTop > 0 ? "检测到刘海或系统安全区域，顶部安全距离为 \(Int(safeTop)) pt。" : "当前没有检测到刘海安全区域。"
+        let warning = safeTop > 0 ? L10n.tr("notch.or.safe.area.detected.top.inset.pt", "\(Int(safeTop))") : L10n.tr("no.notch.safe.area.detected")
         if notchWarning != warning { notchWarning = warning }
     }
 
@@ -753,11 +755,11 @@ final class MenuBarManagerStore: NSObject, ObservableObject {
 
     func setVisibilityMode(_ mode: MenuBarVisibilityMode, for item: ManagedMenuBarItem) {
         guard AXIsProcessTrusted() else {
-            errorMessage = "TAIO 尚未获得辅助功能权限。请在“权限管理”中授权后再隐藏菜单栏项目。"
+            errorMessage = L10n.tr("grant.taio.accessibility.access.before.hiding.icons")
             return
         }
         guard item.canHide || mode == .visible else {
-            errorMessage = "“\(item.title)”由 macOS 控制，系统禁止第三方 App 隐藏或移动。"
+            errorMessage = L10n.tr("macos.prevents.moving.or.hiding", "\(item.title)")
             return
         }
         editedItemID = item.id
@@ -796,8 +798,8 @@ final class MenuBarManagerStore: NSObject, ObservableObject {
         waitingForInput = false
         pendingDelay = nil
         drift.reset()
-        if supervisionStatus != "切离浏览器后按保存顺序整理" {
-            supervisionStatus = "切离浏览器后按保存顺序整理"
+        if supervisionStatus != L10n.tr("restoring.saved.order.after.leaving.browser") {
+            supervisionStatus = L10n.tr("restoring.saved.order.after.leaving.browser")
         }
         return true
     }
@@ -809,14 +811,14 @@ final class MenuBarManagerStore: NSObject, ObservableObject {
             urgentReconcile = false
             restoringItem = false
             needsReconcile = false
-            supervisionStatus = "等待辅助功能权限"
+            supervisionStatus = L10n.tr("waiting.for.accessibility")
             return
         }
         guard !deferForBrowser() else { return }
         if !urgentReconcile && inputMonitor == nil {
             needsReconcile = false
             restoringItem = false
-            supervisionStatus = "无法观察鼠标活动，已跳过自动移动"
+            supervisionStatus = L10n.tr("mouse.activity.unavailable.skipped.move")
             return
         }
         guard (monitorEnabled || urgentReconcile || restoringItem), !sessionSuspended, (urgentReconcile || MenuBarInteraction.shared.isIdle),
@@ -827,7 +829,7 @@ final class MenuBarManagerStore: NSObject, ObservableObject {
             waitingForInput = !urgentReconcile && remaining > 0
             pendingDelay = waitingForInput ? max(0.15, remaining) : 1
             nextAttempt = .distantPast
-            if supervisionStatus != "等待空闲后维护菜单栏" { supervisionStatus = "等待空闲后维护菜单栏" }
+            if supervisionStatus != L10n.tr("waiting.for.idle.time.to.arrange") { supervisionStatus = L10n.tr("waiting.for.idle.time.to.arrange") }
             return
         }
         drift.reset()
@@ -875,11 +877,11 @@ final class MenuBarManagerStore: NSObject, ObservableObject {
                     self.editedItemID = nil
                     self.needsReconcile = true
                     self.nextAttempt = Date().addingTimeInterval(2)
-                    self.supervisionStatus = "等待菜单栏稳定后重新检测"
+                    self.supervisionStatus = L10n.tr("rechecking.when.menu.bar.settles")
                     return
                 }
             }
-            self.supervisionStatus = "正在维护菜单栏顺序"
+            self.supervisionStatus = L10n.tr("arranging.menu.bar")
             // The next iteration already refreshes after each move. Only
             // re-read at exit if the last gesture has not been checked yet.
             var needsReadback = false
@@ -900,7 +902,7 @@ final class MenuBarManagerStore: NSObject, ObservableObject {
                 if Task.isCancelled || self.layoutDragActive || self.isTerminating || self.sessionSuspended || (!self.monitorEnabled && !isUserRequest) || revision != self.layoutRevision || MenuBarInteraction.shared.revision != inputRevision || !MenuBarInteraction.shared.modifierFlags.intersection([.maskCommand, .maskAlternate, .maskControl, .maskShift]).isEmpty || NSEvent.pressedMouseButtons != 0 {
                     self.needsReconcile = true
                     self.nextAttempt = Date().addingTimeInterval(2)
-                    self.supervisionStatus = "已暂停，等待空闲后继续"
+                    self.supervisionStatus = L10n.tr("paused.until.idle")
                     return
                 }
                 self.refresh(captureImages: false)
@@ -944,7 +946,7 @@ final class MenuBarManagerStore: NSObject, ObservableObject {
             if Task.isCancelled || revision != self.layoutRevision || (!isUserRequest && !MenuBarInteraction.shared.isIdle) {
                 self.needsReconcile = true
                 self.nextAttempt = Date().addingTimeInterval(2)
-                self.supervisionStatus = "已暂停，等待空闲后继续"
+                self.supervisionStatus = L10n.tr("paused.until.idle")
                 return
             }
             if madeProgress {
@@ -953,14 +955,14 @@ final class MenuBarManagerStore: NSObject, ObservableObject {
                 self.consecutiveFailures = 0
                 self.nextAttempt = .distantPast
                 self.pendingDelay = 0.2
-                self.supervisionStatus = "已调整部分项目，空闲后继续核对"
+                self.supervisionStatus = L10n.tr("partial.update.rechecking.when.idle")
                 return
             }
             // Do not spin or continuously steal the pointer when macOS refuses a move.
             self.urgentReconcile = false
             self.consecutiveFailures += 1
             let delay = MenuBarRetryPolicy.delay(failures: self.consecutiveFailures)
-            self.supervisionStatus = "部分项目未能移动；空闲时重试，至少等待 \(Int(delay)) 秒"
+            self.supervisionStatus = L10n.tr("some.moves.failed.retrying.when.idle.after.at", "\(Int(delay))")
             self.nextAttempt = Date().addingTimeInterval(delay)
             self.needsReconcile = true
         }
@@ -973,7 +975,7 @@ final class MenuBarManagerStore: NSObject, ObservableObject {
         consecutiveFailures = 0
         nextAttempt = .distantPast
         pendingDelay = nil
-        supervisionStatus = "布局已同步"
+        supervisionStatus = L10n.tr("layout.synced")
         #if DEBUG
         let milliseconds = Int((ProcessInfo.processInfo.systemUptime - start) * 1_000)
         try? "\(path): \(milliseconds) ms".write(toFile: "/private/tmp/taio-ibar-duration.txt", atomically: true, encoding: .utf8)
@@ -1020,7 +1022,7 @@ final class MenuBarManagerStore: NSObject, ObservableObject {
     }
 
     func resetLayout() {
-        guard !isApplyingLayout, !isMovingItems else { errorMessage = "请等待本次排序完成后重置。"; return }
+        guard !isApplyingLayout, !isMovingItems else { errorMessage = L10n.tr("wait.for.sorting.to.finish.before.resetting"); return }
         layoutRevision += 1
         consecutiveFailures = 0
         visibilityModes.removeAll()
@@ -1044,7 +1046,7 @@ final class MenuBarManagerStore: NSObject, ObservableObject {
             let deadline = ContinuousClock.now + .seconds(2)
             while self.isMovingItems || self.isApplyingLayout {
                 guard ContinuousClock.now < deadline else {
-                    self.errorMessage = "菜单栏正在结束整理，请稍后再次点击。"
+                    self.errorMessage = L10n.tr("finishing.layout.click.again.shortly")
                     return
                 }
                 do { try await Task.sleep(for: .milliseconds(30)) } catch { return }
@@ -1066,7 +1068,7 @@ final class MenuBarManagerStore: NSObject, ObservableObject {
 
     private func activateWhenIdle(_ item: ManagedMenuBarItem) async {
         guard AXIsProcessTrusted(), let id = item.windowID, let frame = MenuBarWindowQuery.frame(for: id, owner: item.ownerPID) else {
-            errorMessage = "项目已退出或辅助功能权限不可用，请刷新后重试。"; return
+            errorMessage = L10n.tr("item.quit.or.access.unavailable.refresh.and.retry"); return
         }
         guard !Task.isCancelled, !sessionSuspended, !longCaptureInteraction else { return }
         returnTask?.cancel()
@@ -1092,7 +1094,7 @@ final class MenuBarManagerStore: NSObject, ObservableObject {
                MenuBarRetryPolicy.matchesSource(latest, expectedCenter: live.center) {
                 await Self.performClick(at: latest.center, pid: item.ownerPID, windowID: id)
             }
-        } else { self.errorMessage = "未能展开该图标，请重试。" }
+        } else { self.errorMessage = L10n.tr("could.not.expand.icon.retry") }
         guard !isTerminating else { return }
         self.returnTask = Task { @MainActor [weak self] in
             // Wait until the user's menu interaction has ended before returning the icon.
@@ -1223,7 +1225,7 @@ final class MenuBarManagerStore: NSObject, ObservableObject {
             lastAccessibilityRead = Date()
             let applications = NSWorkspace.shared.runningApplications
                 .filter { $0.activationPolicy != .prohibited }
-                .map { MenuBarAccessibilityReader.Application(pid: $0.processIdentifier, name: $0.localizedName ?? $0.bundleIdentifier ?? "未知应用") }
+                .map { MenuBarAccessibilityReader.Application(pid: $0.processIdentifier, name: $0.localizedName ?? $0.bundleIdentifier ?? "PID \($0.processIdentifier)") }
             accessibilityTask = Task { [weak self] in
                 let result = try? await BackgroundWork.run { try MenuBarAccessibilityReader.items(in: applications) }
                 guard let self, !Task.isCancelled else { return }
@@ -1235,7 +1237,7 @@ final class MenuBarManagerStore: NSObject, ObservableObject {
         guard Date().timeIntervalSince(lastAccessibilityRead) <= 10 else { return [] }
         return accessibilityItems.map { item in
             ManagedMenuBarItem(
-                id: stableMenuBarIdentifier(ownerPID: item.pid, ownerName: item.applicationName, title: item.title),
+                id: stableMenuBarIdentifier(ownerPID: item.pid, ownerName: item.applicationName, title: item.identityTitle),
                 title: item.title, applicationName: item.applicationName, help: item.help,
                 originalPosition: item.position, size: item.size, positionSettable: true, ownerPID: item.pid,
                 windowID: windowID(pid: item.pid, frame: item.position.flatMap { point in item.size.map { CGRect(origin: point, size: $0) } }),
@@ -1383,7 +1385,7 @@ private final class MenuBarDisplayBarController: NSObject, NSWindowDelegate {
                 defer: false
             )
             panel.level = .screenSaver
-            panel.title = "TAIO 隐藏图标"
+            panel.title = L10n.tr("taio.hidden.icons")
             panel.isOpaque = false
             panel.backgroundColor = .clear
             panel.hasShadow = true
@@ -1433,14 +1435,14 @@ private struct MenuBarDisplayBarView: View {
         let rowHeight = store.aggregateRowHeight
         let entries = store.aggregateItems
         HStack(spacing: 4) {
-            Button("打开主窗口") {
+            Button(L10n.tr("open.main.window")) {
                 store.hideAggregationPanel()
                 TAIOWindowLifecycle.shared.showMainWindow()
             }
             .font(.caption)
             .buttonStyle(.borderless)
             Divider().frame(height: 18)
-            if entries.isEmpty { Text("暂无隐藏图标").font(.caption).foregroundStyle(.secondary) }
+            if entries.isEmpty { Text(L10n.tr("no.hidden.icons")).font(.caption).foregroundStyle(.secondary) }
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 3) {
                     ForEach(entries) { item in
@@ -1479,7 +1481,7 @@ private struct MenuBarDisplayBarView: View {
                 Image(systemName: "xmark.circle.fill")
             }
             .buttonStyle(.plain)
-            .accessibilityLabel("关闭隐藏图标面板")
+            .accessibilityLabel(L10n.tr("close.hidden.icons.panel"))
             .foregroundStyle(.secondary)
             .padding(.horizontal, 6)
         }

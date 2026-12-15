@@ -99,14 +99,14 @@ final class AppMixerSession {
               SoundHardware.number(process.id, kAudioProcessPropertyPID) == UInt32(process.pid),
               SoundHardware.number(process.id, kAudioProcessPropertyIsRunningOutput) == 1,
               SoundHardware.string(output.id, kAudioDevicePropertyDeviceUID) == output.uid else {
-            throw SoundFailure("应用已停止播放或设备已断开，请刷新。")
+            throw SoundFailure(L10n.tr("playback.stopped.or.the.device.disconnected.refresh.to"))
         }
         let desc = CATapDescription(stereoMixdownOfProcesses: [process.id])
         desc.name = "TAIO · " + process.name
         desc.isPrivate = true
         desc.muteBehavior = .mutedWhenTapped
         do {
-            try SoundFailure.check(AudioHardwareCreateProcessTap(desc, &tap), "连接应用声音，请检查系统音频录制权限")
+            try SoundFailure.check(AudioHardwareCreateProcessTap(desc, &tap), L10n.tr("connect.app.audio.check.system.audio.recording.permission"))
             let spec: [String: Any] = [
                 kAudioAggregateDeviceUIDKey: "com.darkside.TAIO.mix." + UUID().uuidString,
                 kAudioAggregateDeviceNameKey: "TAIO · " + process.name,
@@ -116,24 +116,24 @@ final class AppMixerSession {
                 kAudioAggregateDeviceSubDeviceListKey: [[kAudioSubDeviceUIDKey: output.uid, kAudioSubDeviceInputChannelsKey: 0]],
                 kAudioAggregateDeviceTapListKey: [[kAudioSubTapUIDKey: desc.uuid.uuidString, kAudioSubTapDriftCompensationKey: true]]
             ]
-            try SoundFailure.check(AudioHardwareCreateAggregateDevice(spec as CFDictionary, &aggregate), "建立混音设备")
+            try SoundFailure.check(AudioHardwareCreateAggregateDevice(spec as CFDictionary, &aggregate), L10n.tr("create.mixer.device"))
             guard SoundHardware.ids(aggregate, kAudioAggregateDevicePropertySubTapList).count == 1,
                   Self.stereo(aggregate, scope: kAudioObjectPropertyScopeInput),
                   Self.stereo(aggregate, scope: kAudioObjectPropertyScopeOutput) else {
-                throw SoundFailure("此设备未提供兼容的双声道格式。请改用内置扬声器或其他立体声输出。")
+                throw SoundFailure(L10n.tr("no.compatible.stereo.format.try.built.in.speakers"))
             }
             let control = gain
             try SoundFailure.check(AudioDeviceCreateIOProcIDWithBlock(&proc, aggregate, nil) { _, data, _, result, _ in
                 control.render(data, result)
-            }, "创建音频回调")
-            guard let proc else { throw SoundFailure("没有可用的音频回调。") }
+            }, L10n.tr("create.audio.callback"))
+            guard let proc else { throw SoundFailure(L10n.tr("no.audio.callback.available")) }
             // Permission prompts can outlive the originating app or request.
             try Task.checkCancellation()
             guard SoundHardware.number(process.id, kAudioProcessPropertyPID) == UInt32(process.pid),
                   SoundHardware.number(process.id, kAudioProcessPropertyIsRunningOutput) == 1 else {
-                throw SoundFailure("连接期间应用停止了播放，请重新播放后再试。")
+                throw SoundFailure(L10n.tr("playback.stopped.while.connecting.resume.playback.and.retry"))
             }
-            try SoundFailure.check(AudioDeviceStart(aggregate, proc), "启动应用混音")
+            try SoundFailure.check(AudioDeviceStart(aggregate, proc), L10n.tr("start.app.mixer"))
         } catch { stop(); throw error }
     }
 

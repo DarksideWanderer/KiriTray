@@ -55,7 +55,7 @@ final class LongCaptureSession: ObservableObject {
     @Published private(set) var exporting = false
     @Published private(set) var ready = false
     @Published private(set) var canSample = true
-    @Published private(set) var status = "正在准备长截图…"
+    @Published private(set) var status = L10n.tr("preparing.scrolling.capture")
     @Published private(set) var dimensions = ""
     @Published private(set) var sourceApplication = ""
     @Published private(set) var warning: String?
@@ -99,13 +99,13 @@ final class LongCaptureSession: ObservableObject {
             try await Task.sleep(for: .milliseconds(180))
             let cocoaRegion = CaptureGeometry.quartzRect(target.rect, primaryHeight: NSScreen.screens.first?.frame.height ?? 0)
             guard NSScreen.screens.contains(where: { $0.frame.contains(cocoaRegion) }) else {
-                throw CaptureError.message("长截图区域须完整位于一块显示器内，请重新选择区域。")
+                throw CaptureError.message(L10n.tr("select.an.area.on.a.single.display"))
             }
             guard let source = LongCaptureSource.at(center),
                   target.windowID == nil || source.windowID == target.windowID else {
-                throw CaptureError.message("请将目标窗口置于前台，并让选区中心落在滚动内容上。")
+                throw CaptureError.message(L10n.tr("bring.the.window.forward.and.center.the.selection"))
             }
-            sourceApplication = NSRunningApplication(processIdentifier: source.pid)?.localizedName ?? "选区应用"
+            sourceApplication = NSRunningApplication(processIdentifier: source.pid)?.localizedName ?? L10n.tr("target.app")
             self.source = source
             let first = try await captureFrame()
             try Task.checkCancellation()
@@ -113,18 +113,18 @@ final class LongCaptureSession: ObservableObject {
             self.buffer = buffer
             let width = first.width
             ready = true
-            dimensions = "\(width) × \(first.height) · 1 帧"
+            dimensions = L10n.tr("1.frame", "\(width)", "\(first.height)")
             status = Self.manualHint
 
             wheelMonitor = NSEvent.addGlobalMonitorForEvents(matching: [.scrollWheel, .leftMouseDragged, .leftMouseDown, .rightMouseDown, .otherMouseDown]) { [weak self] event in
                 guard let self, let cg = event.cgEvent,
                       cg.getIntegerValueField(.eventSourceUserData) != LongCaptureWheel.marker else { return }
-                if self.automatic { self.stopAutomatic("已切换到手动滚动") }
+                if self.automatic { self.stopAutomatic(L10n.tr("manual.scrolling.enabled")) }
                 if (event.type == .scrollWheel || event.type == .leftMouseDragged), self.target.rect.contains(cg.location) {
                     self.requestSample()
                 }
             }
-            if wheelMonitor == nil { status = "未能监听手动滚动，可点自动滚动或导出单张。" }
+            if wheelMonitor == nil { status = L10n.tr("manual.scrolling.unavailable.auto.scroll.or.export.a") }
             var lastAppend = 0.0
             for await _ in requests.stream {
                 let revision = samplingRevision
@@ -136,35 +136,35 @@ final class LongCaptureSession: ObservableObject {
                     try await Task.sleep(for: .milliseconds(80))
                     guard isSampling(revision) else { break }
                     guard sourceIsCurrent() else {
-                        pause("目标窗口被遮挡或已移动，请恢复原位置后继续。")
+                        pause(L10n.tr("window.covered.or.moved.restore.its.position.to"))
                         break
                     }
                     let sample = try await captureFrame()
                     guard isSampling(revision) else { break }
                     guard sourceIsCurrent() else {
-                        pause("目标窗口被遮挡或已移动，请恢复原位置后继续。")
+                        pause(L10n.tr("window.covered.or.moved.restore.its.position.to"))
                         break
                     }
                     let (result, height, frames) = await buffer.append(sample)
-                    if result == .appended { dimensions = "\(width) × \(height) · \(frames) 帧" }
+                    if result == .appended { dimensions = L10n.tr("frames", "\(width)", "\(height)", "\(frames)") }
                     guard isSampling(revision) else { break }
                     switch result {
                     case .appended:
                         lastAppend = ProcessInfo.processInfo.systemUptime
                         warning = nil
-                        status = "已拼接，继续向下滚动或直接导出"
+                        status = L10n.tr("stitched.scroll.down.or.export")
                     case .unchanged:
                         if warning != nil {
                             warning = nil
                             status = Self.manualHint
                         } else if lastWheel > lastAppend + 0.45, ProcessInfo.processInfo.systemUptime - lastWheel > 0.22 {
-                            let message = frames == 1 ? "未检测到滚动，可调整鼠标位置或导出单张。" : "内容没有继续移动，可能已到页尾。"
+                            let message = frames == 1 ? L10n.tr("no.scroll.detected.move.the.pointer.or.export") : L10n.tr("no.movement.page.may.have.ended")
                             if status != message { status = message }
                         }
                     case .mismatch:
-                        if warning == nil { warning = "未找到重叠内容。请向上滚回上一屏附近，再缓慢向下滚动。" }
+                        if warning == nil { warning = L10n.tr("no.overlap.scroll.back.to.the.previous.screen") }
                     case .limit:
-                        pause("已达到尺寸上限，请复制或保存当前结果。")
+                        pause(L10n.tr("size.limit.reached.copy.or.save.now"))
                         canSample = false
                     }
                 } while isSampling(revision) && ProcessInfo.processInfo.systemUptime - lastWheel < 0.42
@@ -172,7 +172,7 @@ final class LongCaptureSession: ObservableObject {
         } catch is CancellationError { }
         catch {
             guard !closed else { return }
-            pause(buffer == nil ? "准备失败，可取消后重试" : "采集已停止，已有结果仍可复制或保存")
+            pause(buffer == nil ? L10n.tr("setup.failed.cancel.and.retry") : L10n.tr("stopped.copy.or.save.the.existing.capture"))
             warning = error.localizedDescription
             canSample = false
         }
@@ -181,20 +181,20 @@ final class LongCaptureSession: ObservableObject {
     func toggleAutomatic() {
         guard ready, canSample, !closed, !exporting else { return }
         if automatic {
-            stopAutomatic("已停止自动滚动，可手动滚动或导出")
+            stopAutomatic(L10n.tr("auto.scroll.stopped.scroll.manually.or.export"))
             requestSample()
             return
         }
         guard CGPreflightPostEventAccess() else {
-            warning = "自动滚动需要辅助功能权限。请在系统设置中允许 TAIO，或直接手动滚动。"
+            warning = L10n.tr("allow.accessibility.for.auto.scroll.or.scroll.manually")
             return
         }
-        guard sourceIsCurrent() else { pause("目标窗口被遮挡或已移动，请恢复原位置后继续。"); return }
+        guard sourceIsCurrent() else { pause(L10n.tr("window.covered.or.moved.restore.its.position.to")); return }
         samplingRevision += 1
         paused = false
         automatic = true
         warning = nil
-        status = "正在自动滚动，手动滚动可接管"
+        status = L10n.tr("auto.scrolling.scroll.manually.to.take.over")
         requests.continuation.yield(())
     }
 
@@ -213,12 +213,12 @@ final class LongCaptureSession: ObservableObject {
             guard automatic, isSampling(revision) else { return }
             guard NSEvent.pressedMouseButtons == 0,
                   CGEventSource.flagsState(.hidSystemState).intersection([.maskCommand, .maskControl, .maskAlternate, .maskShift]).isEmpty else {
-                stopAutomatic("请松开鼠标和修饰键后再点自动滚动，或直接手动滚动")
+                stopAutomatic(L10n.tr("release.mouse.buttons.and.modifiers.before.auto.scroll"))
                 return
             }
             guard CGPreflightPostEventAccess(),
                   let wheel = LongCaptureWheel.event(for: source, point: center, step: feedback.step) else {
-                stopAutomatic("无法发送滚轮事件，请检查辅助功能权限或手动滚动。")
+                stopAutomatic(L10n.tr("cannot.scroll.check.accessibility.or.scroll.manually"))
                 return
             }
             // AppKit routes scrollWheel by the window under the event location.
@@ -226,7 +226,7 @@ final class LongCaptureSession: ObservableObject {
             // Do a final hit check immediately before posting, with no await.
             let cocoaPoint = CGPoint(x: center.x, y: (NSScreen.screens.first?.frame.maxY ?? 0) - center.y)
             guard panel?.frame.contains(cocoaPoint) != true, sourceIsCurrent() else {
-                pause("选区中心被遮挡，请移开控制条或其他窗口后继续。")
+                pause(L10n.tr("move.controls.or.windows.away.from.the.selection"))
                 return
             }
             lastWheel = ProcessInfo.processInfo.systemUptime
@@ -240,19 +240,19 @@ final class LongCaptureSession: ObservableObject {
                 let wait = attempt == 0 ? 92 : (acceptedHeight == startHeight ? 155 : 90)
                 try await Task.sleep(for: .milliseconds(wait))
                 guard automatic, isSampling(revision) else { return }
-                guard sourceIsCurrent() else { pause("窗口被遮挡或移动，已停止自动滚动。"); return }
+                guard sourceIsCurrent() else { pause(L10n.tr("window.covered.or.moved.auto.scroll.stopped")); return }
                 let frame = try await captureFrame()
                 guard automatic, isSampling(revision) else { return }
-                guard sourceIsCurrent() else { pause("窗口被遮挡或移动，已停止自动滚动。"); return }
+                guard sourceIsCurrent() else { pause(L10n.tr("window.covered.or.moved.auto.scroll.stopped")); return }
                 let (result, height, frames) = await buffer.append(frame)
-                if result == .appended { dimensions = "\(width) × \(height) · \(frames) 帧" }
+                if result == .appended { dimensions = L10n.tr("frames", "\(width)", "\(height)", "\(frames)") }
                 guard automatic, isSampling(revision) else { return }
                 switch result {
                 case .appended:
                     acceptedHeight = height
                     misses = 0
                     if attempt == 9 {
-                        stopAutomatic("页面仍在移动，已停止自动滚动。可稍后继续。")
+                        stopAutomatic(L10n.tr("page.still.moving.auto.scroll.paused.resume.later"))
                         requestSample()
                         return
                     }
@@ -264,19 +264,19 @@ final class LongCaptureSession: ObservableObject {
                         if attempt < 2 { continue }
                         if feedback.stationary() {
                             stopAutomatic(frames == 1
-                                ? "选区中心没有滚动，请尝试手动滚动或导出单张。"
-                                : "内容已停止移动，可能已到页尾。可以复制或保存。")
+                                ? L10n.tr("no.scroll.at.center.scroll.manually.or.export")
+                                : L10n.tr("possible.end.of.page.copy.or.save"))
                             return
                         }
                     }
                 case .mismatch:
                     misses += 1
                     if misses < 3 && attempt < 9 { continue }
-                    stopAutomatic("已停止自动滚动")
-                    warning = "未能确认页面位移。已保留清晰部分，请手动回到上一段再继续。"
+                    stopAutomatic(L10n.tr("auto.scroll.stopped"))
+                    warning = L10n.tr("movement.uncertain.clear.portion.kept.scroll.back.one")
                     return
                 case .limit:
-                    pause("已达到尺寸上限，请复制或保存当前结果。")
+                    pause(L10n.tr("size.limit.reached.copy.or.save.now"))
                     canSample = false
                     return
                 }
@@ -300,7 +300,7 @@ final class LongCaptureSession: ObservableObject {
         !Task.isCancelled && !closed && !paused && !exporting && revision == samplingRevision
     }
 
-    private static let manualHint = "画面已解冻，可手动向下滚动或点“自动滚动”"
+    private static let manualHint = L10n.tr("unfrozen.scroll.down.or.choose.auto.scroll")
 
     private func pause(_ message: String) {
         automatic = false
@@ -317,15 +317,15 @@ final class LongCaptureSession: ObservableObject {
             warning = nil
             status = Self.manualHint
             requestSample()
-        } else { pause("已暂停，可以继续或导出") }
+        } else { pause(L10n.tr("paused.resume.or.export")) }
     }
 
     func chooseDirectory() {
         guard ready, !closed, !exporting else { return }
-        pause("采集已暂停")
+        pause(L10n.tr("capture.paused"))
         saveLocation.chooseDirectory()
         warning = saveLocation.errorMessage
-        status = "采集已暂停，选择继续采集或完成输出"
+        status = L10n.tr("capture.paused.resume.or.finish.exporting")
         panel?.makeKey()
     }
 
@@ -339,11 +339,11 @@ final class LongCaptureSession: ObservableObject {
         automatic = false; paused = true; samplingRevision += 1
         guard !save || saveLocation.destination != nil else {
             warning = ScreenshotExport.missingDirectoryMessage
-            status = "未保存，长截图仍保留"
+            status = L10n.tr("not.saved.capture.retained")
             return
         }
         let directory = saveLocation.destination
-        exporting = true; warning = nil; status = save ? "正在保存…" : "正在复制…"
+        exporting = true; warning = nil; status = save ? L10n.tr("saving") : L10n.tr("copying")
         Task {
             do {
                 // A fast click on Copy can beat the last event-driven sample.
@@ -355,7 +355,7 @@ final class LongCaptureSession: ObservableObject {
                 close(); completion(image, url)
             } catch {
                 exporting = false; warning = error.localizedDescription
-                status = "输出失败，长截图仍保留，可重试"
+                status = L10n.tr("export.failed.capture.retained.retry")
             }
         }
     }
@@ -380,13 +380,13 @@ final class LongCaptureSession: ObservableObject {
             return max(0, a.width) * max(0, a.height) < max(0, b.width) * max(0, b.height)
         } ?? NSScreen.main
         let bounds = screen?.visibleFrame ?? cocoaRect
-        let width = min(532, bounds.width - 24), height: CGFloat = 124
+        let width = min(624, bounds.width - 24), height: CGFloat = 138
         let y = cocoaRect.minY - height - 10 >= bounds.minY ? cocoaRect.minY - height - 10
             : (cocoaRect.maxY + height + 10 <= bounds.maxY ? cocoaRect.maxY + 10 : bounds.minY + 12)
         let frame = CGRect(x: max(bounds.minX + 12, min(cocoaRect.midX - width / 2, bounds.maxX - width - 12)), y: y, width: width, height: height)
         let window = NSPanel(contentRect: frame, styleMask: [.titled, .fullSizeContentView, .nonactivatingPanel], backing: .buffered, defer: false)
         window.titleVisibility = .hidden; window.titlebarAppearsTransparent = true
-        window.title = "TAIO 长截图"; window.setAccessibilityIdentifier("capture.longSession")
+        window.title = L10n.tr("taio.scrolling.capture"); window.setAccessibilityIdentifier("capture.longSession")
         window.level = .floating; window.hidesOnDeactivate = false; window.isReleasedWhenClosed = false
         window.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
         window.isMovableByWindowBackground = true
@@ -410,31 +410,32 @@ struct LongCaptureControls: View {
         VStack(alignment: .leading, spacing: 9) {
             HStack(spacing: 7) {
                 Image(systemName: "arrow.up.and.down.square").foregroundStyle(Color.accentColor)
-                Text("长截图").font(.headline)
+                Text(L10n.tr("scroll")).font(.headline)
                 Text(session.sourceApplication).foregroundStyle(.secondary).lineLimit(1)
                 Spacer()
                 Text(session.dimensions).font(.callout.monospacedDigit()).foregroundStyle(.secondary)
             }
             Text(session.warning ?? session.status)
                 .font(.callout).foregroundStyle(session.warning == nil ? Color.secondary : .orange)
-                .lineLimit(2).frame(height: 30, alignment: .leading)
+                .lineLimit(2).minimumScaleFactor(0.9).frame(height: 38, alignment: .leading)
             HStack(spacing: 8) {
-                Button(session.automatic ? "停止滚动" : "自动滚动",
+                Button(session.automatic ? L10n.tr("stop.scroll") : L10n.tr("auto.scroll"),
                        systemImage: session.automatic ? "stop.circle" : "arrow.down.circle") { session.toggleAutomatic() }
                     .accessibilityIdentifier("capture.autoScroll")
                     .disabled(!session.ready || !session.canSample)
-                    .help("向选区中心发送滚轮事件，再次点击停止")
-                Button(session.paused ? "继续" : "暂停", systemImage: session.paused ? "play" : "pause") { session.togglePause() }
+                    .help(L10n.tr("send.scroll.events.to.the.center.click.again"))
+                Button(session.paused ? L10n.tr("resume") : L10n.tr("pause"), systemImage: session.paused ? "play" : "pause") { session.togglePause() }
                     .disabled(!session.ready || !session.canSample)
-                Button("目录", systemImage: "folder") { session.chooseDirectory() }
+                Button(L10n.tr("folder"), systemImage: "folder") { session.chooseDirectory() }
+                    .labelStyle(.iconOnly)
                     .disabled(!session.ready)
-                    .help(location.destination?.path ?? "选择截图保存目录")
+                    .help(location.destination?.path ?? L10n.tr("choose.screenshot.folder"))
                 Spacer()
-                Button("取消") { session.cancel() }.help("取消长截图 (Esc)")
-                Button("保存", systemImage: "square.and.arrow.down") { session.handle(.save) }
-                    .disabled(!session.ready).help("保存长截图 (空格)")
-                Button("复制", systemImage: "doc.on.doc") { session.handle(.copy) }
-                    .buttonStyle(.borderedProminent).disabled(!session.ready).help("复制长截图 (回车)")
+                Button(L10n.tr("cancel")) { session.cancel() }.help(L10n.tr("cancel.capture.esc"))
+                Button(L10n.tr("save"), systemImage: "square.and.arrow.down") { session.handle(.save) }
+                    .disabled(!session.ready).help(L10n.tr("save.capture.space"))
+                Button(L10n.tr("copy"), systemImage: "doc.on.doc") { session.handle(.copy) }
+                    .buttonStyle(.borderedProminent).disabled(!session.ready).help(L10n.tr("copy.capture.enter"))
             }.disabled(session.exporting)
         }.padding(14).frame(maxWidth: .infinity, maxHeight: .infinity)
     }

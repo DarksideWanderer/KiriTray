@@ -11,6 +11,7 @@ enum MenuBarAccessibilityReader {
         let pid: pid_t
         let applicationName: String
         let title: String
+        let identityTitle: String
         let help: String?
         let position: CGPoint?
         let size: CGSize?
@@ -33,9 +34,12 @@ enum MenuBarAccessibilityReader {
                 guard ProcessInfo.processInfo.systemUptime < deadline else { break }
                 AXUIElementSetMessagingTimeout(child, 0.1)
                 guard (attribute(child, kAXRoleAttribute) as? String) == kAXMenuBarItemRole else { continue }
-                let title = (attribute(child, kAXTitleAttribute) as? String)
-                    ?? (attribute(child, kAXDescriptionAttribute) as? String) ?? "菜单栏项目 \(index + 1)"
-                result.append(Item(pid: application.pid, applicationName: application.name, title: title,
+                let suppliedTitle = (attribute(child, kAXTitleAttribute) as? String)
+                    ?? (attribute(child, kAXDescriptionAttribute) as? String)
+                // Retain the original cache identity for items with no title from macOS.
+                result.append(Item(pid: application.pid, applicationName: application.name,
+                                   title: suppliedTitle ?? L10n.tr("menu.bar.item", "\(index + 1)"),
+                                   identityTitle: suppliedTitle ?? "菜单栏项目 \(index + 1)",
                                    help: attribute(child, kAXHelpAttribute) as? String,
                                    position: point(child), size: size(child)))
             }

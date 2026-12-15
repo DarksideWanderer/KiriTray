@@ -38,38 +38,38 @@ struct DashboardPanel<Metrics: View>: View {
                 QuickSoundButton { open(.sound) }
                 Button { open(nil) } label: {
                     HStack(spacing: 4) {
-                        Text("打开主窗口")
+                        Text(L10n.tr("open.main.window"))
                         Image(systemName: "arrow.up.right").font(.caption.weight(.semibold))
                     }
                 }
                 .buttonStyle(.plain)
                 .foregroundStyle(.secondary)
                 Menu {
-                    Picker("菜单栏显示", selection: $displayMode) {
+                    Picker(L10n.tr("menu.bar.display"), selection: $displayMode) {
                         ForEach(TAIMenuBarDisplayMode.allCases) { Text($0.title).tag($0) }
                     }.pickerStyle(.menu)
-                    Button("系统监测") { open(.system) }
-                    Button("iBar 菜单栏") { open(.menuBar) }
-                    SettingsLink { Text("设置…") }
+                    Button(L10n.tr("system.monitor")) { open(.system) }
+                    Button(L10n.tr("ibar.menu.bar")) { open(.menuBar) }
+                    SettingsLink { Text(L10n.tr("settings.dashboardpanel")) }
                     Divider()
-                    Button("退出 TAIO") { NSApp.terminate(nil) }
+                    Button(L10n.tr("quit.taio")) { NSApp.terminate(nil) }
                 } label: {
                     Image(systemName: "ellipsis.circle").font(.system(size: 17)).frame(width: 22, height: 24)
                 }
                 .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
-                .accessibilityLabel("显示选项与设置")
+                .accessibilityLabel(L10n.tr("display.and.settings"))
             }
             HStack(spacing: 8) {
-                PanelTile("截图", "camera.viewfinder", prominent: true, action: screenshot)
+                PanelTile(L10n.tr("screenshot"), "camera.viewfinder", prominent: true, action: screenshot)
                     .disabled(busy || recording)
-                PanelTile(recording ? "停止录屏" : "录屏", recording ? "stop.circle.fill" : "record.circle",
+                PanelTile(recording ? L10n.tr("stop.recording") : L10n.tr("record"), recording ? "stop.circle.fill" : "record.circle",
                           prominent: true, active: recording, action: record)
                     .disabled(busy)
-                PanelTile("隐藏图标", "menubar.rectangle", prominent: true, action: showIcons)
+                PanelTile(L10n.tr("hidden.icons"), "menubar.rectangle", prominent: true, action: showIcons)
             }
             if recording, let startedAt {
                 HStack {
-                    Label("正在录屏", systemImage: "record.circle.fill").foregroundStyle(.red)
+                    Label(L10n.tr("recording"), systemImage: "record.circle.fill").foregroundStyle(.red)
                     Text(startedAt, style: .timer).monospacedDigit()
                 }.font(.callout)
             }
@@ -91,31 +91,31 @@ private struct DashboardTools: View {
     var body: some View {
         VStack(spacing: 9) {
             HStack {
-                Text("快捷操作").font(.headline)
+                Text(L10n.tr("quick.actions")).font(.headline)
                 Spacer()
-                Menu("更多") {
-                    Button("屏幕保护", systemImage: "play.display", action: actions.startScreenSaver)
-                    Button("关闭屏幕", systemImage: "display", action: actions.sleepDisplay)
-                    Button("清洁屏幕", systemImage: "sparkles", action: actions.cleanScreen)
-                    Button("清洁键盘", systemImage: "keyboard", action: actions.cleanKeyboard)
+                Menu(L10n.tr("more")) {
+                    Button(L10n.tr("screen.saver"), systemImage: "play.display", action: actions.startScreenSaver)
+                    Button(L10n.tr("display.off"), systemImage: "display", action: actions.sleepDisplay)
+                    Button(L10n.tr("clean.screen"), systemImage: "sparkles", action: actions.cleanScreen)
+                    Button(L10n.tr("clean.keyboard"), systemImage: "keyboard", action: actions.cleanKeyboard)
                     Divider()
-                    Button("切换桌面文件显示", systemImage: "eye.slash", action: actions.toggleDesktopFiles)
-                    Button("Dock 自动隐藏", systemImage: "dock.rectangle", action: actions.toggleDockAutoHide)
-                    Button("菜单栏自动隐藏", systemImage: "menubar.arrow.up.rectangle", action: actions.toggleMenuBarAutoHide)
+                    Button(L10n.tr("toggle.desktop.files"), systemImage: "eye.slash", action: actions.toggleDesktopFiles)
+                    Button(L10n.tr("auto.hide.dock"), systemImage: "dock.rectangle", action: actions.toggleDockAutoHide)
+                    Button(L10n.tr("auto.hide.menu"), systemImage: "menubar.arrow.up.rectangle", action: actions.toggleMenuBarAutoHide)
                     Divider()
-                    Button("电池与节能", systemImage: "battery.75percent", action: actions.openBatterySettings)
-                    Button("显示器设置", systemImage: "display.2", action: actions.openDisplaySettings)
+                    Button(L10n.tr("battery.power"), systemImage: "battery.75percent", action: actions.openBatterySettings)
+                    Button(L10n.tr("displays"), systemImage: "display.2", action: actions.openDisplaySettings)
                     Divider()
-                    Button("清倒废纸篓…", systemImage: "trash") { confirmEmptyTrash = true }
+                    Button(L10n.tr("empty.trash"), systemImage: "trash") { confirmEmptyTrash = true }
                 }
                 .menuStyle(.borderlessButton).fixedSize()
             }
             HStack(spacing: 6) {
-                PanelTile("保持唤醒", "cup.and.saucer", active: actions.isKeepingAwake, action: actions.toggleKeepAwake)
-                PanelTile("合盖不休眠", "laptopcomputer", active: clamshell.isEnabled, action: clamshell.toggle)
+                PanelTile(L10n.tr("keep.awake"), "cup.and.saucer", active: actions.isKeepingAwake, action: actions.toggleKeepAwake)
+                PanelTile(L10n.tr("power.closed.lid.short"), "laptopcomputer", active: clamshell.isEnabled, action: clamshell.toggle)
                     .disabled(clamshell.isBusy).help(clamshell.status)
-                PanelTile("深色模式", "circle.lefthalf.filled", active: scheme == .dark, action: actions.toggleSystemAppearance)
-                PanelTile("锁定屏幕", "lock.display", action: actions.lockScreen)
+                PanelTile(L10n.tr("dark.mode"), "circle.lefthalf.filled", active: scheme == .dark, action: actions.toggleSystemAppearance)
+                PanelTile(L10n.tr("lock.screen"), "lock.display", action: actions.lockScreen)
             }
             if clamshell.isBusy || clamshell.isEnabled {
                 Text(clamshell.status).font(.callout).foregroundStyle(.secondary)
@@ -124,10 +124,10 @@ private struct DashboardTools: View {
                 Text(error).font(.callout).foregroundStyle(.red).textSelection(.enabled)
             }
         }
-        .alert("清倒废纸篓？", isPresented: $confirmEmptyTrash) {
-            Button("取消", role: .cancel) {}
-            Button("清倒", role: .destructive, action: actions.emptyTrash)
-        } message: { Text("废纸篓中的项目将被永久删除。") }
+        .alert(L10n.tr("empty.trash.dashboardpanel"), isPresented: $confirmEmptyTrash) {
+            Button(L10n.tr("cancel"), role: .cancel) {}
+            Button(L10n.tr("empty"), role: .destructive, action: actions.emptyTrash)
+        } message: { Text(L10n.tr("items.in.the.trash.will.be.permanently.deleted")) }
     }
 }
 
@@ -159,14 +159,15 @@ private struct PanelTile: View {
             } else {
                 VStack(spacing: 5) {
                     icon
-                    Text(title).font(.callout).lineLimit(1)
+                    Text(title).font(.callout).multilineTextAlignment(.center)
+                        .lineLimit(2).minimumScaleFactor(0.88)
                 }
                 .foregroundStyle(active ? Color(nsColor: .controlAccentColor) : .primary)
                 .frame(maxWidth: .infinity, minHeight: 60)
             }
         }
         .buttonStyle(PanelButtonStyle(selected: active && !prominent))
-        .accessibilityValue(active ? "已开启" : "")
+        .accessibilityValue(active ? L10n.tr("on") : "")
     }
 }
 
@@ -198,11 +199,11 @@ struct DashboardMetrics: View {
             VStack(spacing: 10) {
                 HStack(spacing: 12) {
                     meter("CPU", snapshot.cpuUsage)
-                    meter("内存", snapshot.memoryUsage)
+                    meter(L10n.tr("memory"), snapshot.memoryUsage)
                     Divider().frame(height: 30)
                     VStack(alignment: .leading, spacing: 3) {
-                        rate("下载", "arrow.down", snapshot.downloadRate)
-                        rate("上传", "arrow.up", snapshot.uploadRate)
+                        rate(L10n.tr("download"), "arrow.down", snapshot.downloadRate)
+                        rate(L10n.tr("upload"), "arrow.up", snapshot.uploadRate)
                     }.frame(width: 98, alignment: .leading)
                     Image(systemName: expanded ? "chevron.up" : "chevron.down")
                         .font(.caption.weight(.semibold)).foregroundStyle(.secondary)
@@ -210,9 +211,9 @@ struct DashboardMetrics: View {
                 if expanded {
                     Divider()
                     HStack {
-                        Text("读取 \(TAIOFormat.speed(snapshot.diskReadRate))")
+                        Text(L10n.tr("read", "\(TAIOFormat.speed(snapshot.diskReadRate))"))
                         Spacer()
-                        Text("写入 \(TAIOFormat.speed(snapshot.diskWriteRate))")
+                        Text(L10n.tr("write", "\(TAIOFormat.speed(snapshot.diskWriteRate))"))
                     }
                     HStack {
                         Text(snapshot.localIPAddress)
@@ -225,7 +226,7 @@ struct DashboardMetrics: View {
             .padding(12).contentShape(Rectangle())
         }
         .buttonStyle(PanelButtonStyle())
-        .help(expanded ? "收起详细信息" : "显示磁盘读写、IP 和运行时间")
+        .help(expanded ? L10n.tr("hide.details") : L10n.tr("show.disk.i.o.ip.and.uptime"))
     }
 
     private func rate(_ label: String, _ icon: String, _ rate: Int64) -> some View {
@@ -262,27 +263,27 @@ private struct RecentClipboard: View {
     var body: some View {
         VStack(spacing: 4) {
             HStack(spacing: 8) {
-                Text("最近剪贴板").font(.headline)
+                Text(L10n.tr("recent.clipboard")).font(.headline)
                 if let feedback { Text(feedback).foregroundStyle(.secondary).font(.callout) }
                 Spacer()
                 Button { monitoring.toggle() } label: {
                     Image(systemName: monitoring ? "pause.circle" : "play.circle").font(.system(size: 15))
                 }
-                .accessibilityLabel(monitoring ? "暂停记录" : "继续记录")
-                .help(monitoring ? "暂停记录" : "继续记录")
+                .accessibilityLabel(monitoring ? L10n.tr("pause.history") : L10n.tr("resume.history"))
+                .help(monitoring ? L10n.tr("pause.history") : L10n.tr("resume.history"))
                 Button(action: open) {
                     HStack(spacing: 3) {
-                        Text("全部")
+                        Text(L10n.tr("all"))
                         Image(systemName: "chevron.right").font(.caption.weight(.semibold))
                     }
                 }
             }.buttonStyle(.plain).padding(.bottom, 3)
             if items.isEmpty {
-                Text(monitoring ? "暂无记录" : "已暂停记录").foregroundStyle(.secondary).padding(.vertical, 8)
+                Text(monitoring ? L10n.tr("no.history") : L10n.tr("history.paused.dashboardpanel")).foregroundStyle(.secondary).padding(.vertical, 8)
             }
             ForEach(items) { item in
                 Button {
-                    feedback = copy(item) ? "已复制" : "复制失败"
+                    feedback = copy(item) ? L10n.tr("copied") : L10n.tr("copy.failed")
                 } label: {
                     HStack(spacing: 9) {
                         Image(systemName: item.kind.symbol).foregroundStyle(.secondary).frame(width: 16)
@@ -292,7 +293,7 @@ private struct RecentClipboard: View {
                     }
                     .frame(height: 28).padding(.horizontal, 5)
                 }
-                .buttonStyle(PanelButtonStyle(row: true)).help("复制到剪贴板")
+                .buttonStyle(PanelButtonStyle(row: true)).help(L10n.tr("copy.to.clipboard"))
             }
         }
         .task(id: feedback) {
@@ -308,12 +309,12 @@ extension ClipboardItem {
         switch kind {
         case .text:
             let preview = (text ?? "").prefix(120).split(whereSeparator: \.isWhitespace).joined(separator: " ")
-            return preview.isEmpty ? "空文本" : preview
+            return preview.isEmpty ? L10n.tr("empty.text") : preview
         case .files:
-            guard let paths = filePaths, let first = paths.first else { return "文件" }
+            guard let paths = filePaths, let first = paths.first else { return L10n.tr("files") }
             let name = URL(fileURLWithPath: first).lastPathComponent
-            return paths.count > 1 ? "\(name) 等 \(paths.count) 项" : name
-        case .image: return "图片"
+            return paths.count > 1 ? L10n.tr("and.others.total", "\(name)", "\(paths.count)") : name
+        case .image: return L10n.tr("images")
         }
     }
 }

@@ -10,6 +10,7 @@ struct TAIOApp: App {
         // Finder URL callbacks must reuse the main window rather than create a group member.
         Window("TAIO", id: "main") {
             ContentView(services: services)
+                .environment(\.locale, L10n.current.locale)
                 .background(TAIOWindowRegistration())
                 .modifier(FinderErrorAlert(controller: services.finderContext))
                 .frame(minWidth: 980, minHeight: 660)
@@ -21,13 +22,14 @@ struct TAIOApp: App {
         .commands {
             CommandGroup(replacing: .newItem) { }
             CommandMenu("TAIO") {
-                Button("刷新系统数据") { services.systemMonitor.sample() }
+                Button(L10n.tr("refresh.system.data")) { services.systemMonitor.sample() }
                     .keyboardShortcut("r")
             }
         }
 
         MenuBarExtra {
             MenuBarDashboard { services.menuBarManager.showAggregationPanel() }
+                .environment(\.locale, L10n.current.locale)
                 .environmentObject(services.capture)
                 .environmentObject(services.systemMonitor)
                 .environmentObject(services.clipboard)
@@ -40,6 +42,7 @@ struct TAIOApp: App {
 
         Settings {
             SettingsView()
+                .environment(\.locale, L10n.current.locale)
                 .background(TAIOWindowRegistration(isMain: false))
                 .environmentObject(services.capture)
                 .environmentObject(services.clipboard)
@@ -52,11 +55,11 @@ private struct FinderErrorAlert: ViewModifier {
     @ObservedObject var controller: FinderContextController
 
     func body(content: Content) -> some View {
-        content.alert("超级右键", isPresented: Binding(
+        content.alert(L10n.tr("context.menu"), isPresented: Binding(
             get: { controller.errorMessage != nil }, set: { if !$0 { controller.errorMessage = nil } }
         )) {
-            Button("关闭") { controller.errorMessage = nil }
-            Button("打开 Finder 工具") { controller.onSettings?() }
+            Button(L10n.tr("close")) { controller.errorMessage = nil }
+            Button(L10n.tr("open.finder.tools")) { controller.onSettings?() }
         } message: { Text(controller.errorMessage ?? "") }
     }
 }

@@ -23,7 +23,7 @@ enum ClipboardKind: String, Codable, CaseIterable {
     case text, image, files
 
     var title: String {
-        switch self { case .text: "文本"; case .image: "图片"; case .files: "文件" }
+        switch self { case .text: L10n.tr("text"); case .image: L10n.tr("images"); case .files: L10n.tr("files") }
     }
 
     var symbol: String {
@@ -56,10 +56,10 @@ struct ClipboardItem: Identifiable, Codable, Equatable {
     var summary: String {
         switch kind {
         case .text:
-            text?.replacingOccurrences(of: "\n", with: " ").trimmingCharacters(in: .whitespaces) ?? "空文本"
-        case .image: "图片 · \(createdAt.formatted(date: .omitted, time: .shortened))"
+            text?.replacingOccurrences(of: "\n", with: " ").trimmingCharacters(in: .whitespaces) ?? L10n.tr("empty.text")
+        case .image: L10n.tr("image", "\(createdAt.formatted(Date.FormatStyle(date: .omitted, time: .shortened).locale(L10n.current.locale)))")
         case .files:
-            filePaths?.map { URL(fileURLWithPath: $0).lastPathComponent }.joined(separator: "、") ?? "文件"
+            filePaths?.map { URL(fileURLWithPath: $0).lastPathComponent }.joined(separator: "、") ?? L10n.tr("files")
         }
     }
 }
@@ -76,7 +76,7 @@ enum ClipboardPanelLayout: String, CaseIterable, Codable, Identifiable {
     case horizontal
 
     var id: String { rawValue }
-    var title: String { self == .vertical ? "纵向" : "横向" }
+    var title: String { self == .vertical ? L10n.tr("vertical") : L10n.tr("horizontal") }
 }
 
 @MainActor
@@ -119,7 +119,7 @@ final class ClipboardStore: ObservableObject {
         didSet { defaults.set(Array(excludedBundleIdentifiers).sorted(), forKey: "clipboard.excludedBundleIdentifiers") }
     }
     @Published private(set) var isQuickPanelVisible = false
-    @Published private(set) var quickPanelShortcutStatus = "⌘⌥V 尚未注册"
+    @Published private(set) var quickPanelShortcutStatus = L10n.tr("v.unregistered")
     @Published private(set) var quickPanelShortcutPressCount = 0
     @Published var errorMessage: String?
 
@@ -210,7 +210,7 @@ final class ClipboardStore: ObservableObject {
         if item.kind == .image {
             guard let name = item.mediaFileName, Self.validMedia(name),
                   let image = NSImage(contentsOf: mediaURL.appending(path: name)) else {
-                errorMessage = "图片文件已丢失，未修改当前剪贴板。"
+                errorMessage = L10n.tr("image.missing.clipboard.unchanged")
                 return false
             }
             restoredImage = image
@@ -400,7 +400,7 @@ final class ClipboardStore: ObservableObject {
             case .success(let item):
                 if !valid || !insert(item, stack: delivery.stack) { removeMedia(for: [item]) }
             case .failure(let error):
-                if valid { errorMessage = "无法保存剪贴板图片：\(error.localizedDescription)" }
+                if valid { errorMessage = L10n.tr("cannot.save.image", "\(error.localizedDescription)") }
             }
         }
     }
@@ -463,7 +463,7 @@ final class ClipboardStore: ObservableObject {
                     try? FileManager.default.removeItem(at: mediaURL.appending(path: name))
                 }
             } catch {
-                let message = "无法保存剪贴板历史：\(error.localizedDescription)"
+                let message = L10n.tr("cannot.save.clipboard.history", "\(error.localizedDescription)")
                 DispatchQueue.main.async { [weak self] in self?.errorMessage = message }
             }
         }
@@ -477,7 +477,7 @@ final class ClipboardStore: ObservableObject {
         writes.async { [weak self, phrases, phrasesURL] in
             do { try JSONEncoder().encode(phrases).write(to: phrasesURL, options: .atomic) }
             catch {
-                let message = "无法保存快捷短语：\(error.localizedDescription)"
+                let message = L10n.tr("cannot.save.snippet", "\(error.localizedDescription)")
                 DispatchQueue.main.async { [weak self] in self?.errorMessage = message }
             }
         }
@@ -532,8 +532,8 @@ final class ClipboardStore: ObservableObject {
             return noErr
         }, 1, &type, Unmanaged.passUnretained(self).toOpaque(), &quickPanelHotkeyHandler)
         guard installed == noErr else {
-            quickPanelShortcutStatus = "无法注册剪贴板面板快捷键（\(installed)）"
-            errorMessage = quickPanelShortcutStatus + "。可从主窗口打开剪贴板。"
+            quickPanelShortcutStatus = L10n.tr("clipboard.shortcut.registration.failed", "\(installed)")
+            errorMessage = quickPanelShortcutStatus + L10n.tr("open.the.clipboard.from.the.main.window")
             return
         }
         let registered = RegisterEventHotKey(UInt32(kVK_ANSI_V), UInt32(cmdKey | optionKey),
@@ -544,10 +544,10 @@ final class ClipboardStore: ObservableObject {
             quickPanelHotkeyHandler = nil
             if let quickPanelHotkey { UnregisterEventHotKey(quickPanelHotkey) }
             quickPanelHotkey = nil
-            quickPanelShortcutStatus = "⌘⌥V 被占用或系统拒绝注册（\(registered)）"
-            errorMessage = quickPanelShortcutStatus + "。可从主窗口打开剪贴板。"
+            quickPanelShortcutStatus = L10n.tr("v.unavailable.or.denied", "\(registered)")
+            errorMessage = quickPanelShortcutStatus + L10n.tr("open.the.clipboard.from.the.main.window")
         } else {
-            quickPanelShortcutStatus = "⌘⌥V 已注册"
+            quickPanelShortcutStatus = L10n.tr("v.registered")
         }
     }
 
@@ -616,13 +616,13 @@ private struct ClipboardQuickPanelView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            QuickSearchHeader(symbol: "clipboard", prompt: "搜索剪贴板", query: $search, close: store.hideQuickPanel) {
+            QuickSearchHeader(symbol: "clipboard", prompt: L10n.tr("search.clipboard"), query: $search, close: store.hideQuickPanel) {
                 EmptyView()
             }
             Divider()
             if filtered.isEmpty {
-                ToolEmptyState(title: search.isEmpty ? "还没有剪贴板历史" : "没有匹配的记录", symbol: "clipboard",
-                               message: search.isEmpty ? (store.isMonitoring ? "复制后可在这里查找。" : "历史记录已暂停。") : "请尝试其他关键词。")
+                ToolEmptyState(title: search.isEmpty ? L10n.tr("no.clipboard.history") : L10n.tr("no.matching.entries"), symbol: "clipboard",
+                               message: search.isEmpty ? (store.isMonitoring ? L10n.tr("copy.something.to.find.it.here") : L10n.tr("history.paused")) : L10n.tr("try.another.keyword"))
             } else if store.panelLayout == .horizontal {
                 ScrollView(.horizontal) {
                     LazyHStack(spacing: 12) {

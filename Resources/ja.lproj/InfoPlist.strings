@@ -1,0 +1,11 @@
+"NSAppleEventsUsageDescription" = "選択項目やフォルダの取得、隠しファイルの表示、指定した操作に使用します。";
+"NSAudioCaptureUsageDescription" = "画面収録時のシステム音声と選択したアプリの音量調整に使用します。ミキサーは録音を保存しません。";
+"NSBluetoothAlwaysUsageDescription" = "周囲の Bluetooth 機器と電池残量を表示します。未知の機器には接続しません。";
+"NSBluetoothPeripheralUsageDescription" = "周囲の Bluetooth 機器と電池残量を表示します。未知の機器には接続しません。";
+"NSDesktopFolderUsageDescription" = "選択または整理するデスクトップのファイルに使用します。";
+"NSDocumentsFolderUsageDescription" = "選択または整理する書類フォルダ内のファイルに使用します。";
+"NSDownloadsFolderUsageDescription" = "選択または整理するダウンロードファイルに使用します。";
+"NSMicrophoneUsageDescription" = "マイクを有効にした画面収録で音声を録音します。";
+"NSNetworkVolumesUsageDescription" = "選択したネットワークやクラウドのファイル操作と容量集計に使用します。";
+"NSRemovableVolumesUsageDescription" = "選択した外部ディスクでファイルの作成、コピー、移動、容量集計を行います。";
+"NSScreenCaptureUsageDescription" = "選択した範囲、ウインドウ、画面を撮影します。";

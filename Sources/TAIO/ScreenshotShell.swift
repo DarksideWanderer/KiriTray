@@ -11,7 +11,7 @@ enum ScreenshotShellStyle: String, CaseIterable, Identifiable {
     var id: String { rawValue }
     var title: String {
         switch self {
-        case .none: "无外壳"
+        case .none: L10n.tr("no.frame")
         case .macBook: "MacBook"
         case .iMac: "iMac"
         case .iPhone: "iPhone"

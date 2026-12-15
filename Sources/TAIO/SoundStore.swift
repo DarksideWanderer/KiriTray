@@ -324,7 +324,7 @@ final class SoundStore: ObservableObject {
                 }
             } else if key == SoundHardware.mute {
                 if role != .input, bounded == 0, current.volume == 0 {
-                    throw SoundFailure("向右拖动音量滑杆即可取消静音。")
+                    throw SoundFailure(L10n.tr("drag.volume.right.to.unmute"))
                 }
                 try SoundHardware.write(id, key: key, scope: role.scope, value: UInt32(bounded > 0 ? 1 : 0))
             } else {
@@ -374,7 +374,7 @@ final class SoundStore: ObservableObject {
         startDeadline = Task { [weak self] in
             do { try await Task.sleep(for: .seconds(20)) } catch { return }
             guard let self, self.generation == token else { return }
-            self.failures[process.id] = "连接超时，请检查系统音频录制权限后重试。"
+            self.failures[process.id] = L10n.tr("timed.out.check.system.audio.recording.access.and")
             self.cancelStart()
             self.scheduleRefresh()
         }
@@ -455,7 +455,7 @@ final class SoundStore: ObservableObject {
                 for (id, session) in self.sessions {
                     let count = session.gain.renderCount
                     if session.gain.failed || self.progress[id] == count {
-                        self.failures[id] = "未收到兼容音频，请检查系统音频录制权限和输出设备。"
+                        self.failures[id] = L10n.tr("no.compatible.audio.check.recording.access.and.output")
                         self.remove(id)
                         self.scheduleRefresh()
                     } else { self.progress[id] = count }

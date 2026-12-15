@@ -8,62 +8,62 @@ struct FinderContextSettings: View {
     var body: some View {
         NavigationStack {
             Form {
-                Section("Finder 右键菜单") {
-                    Toggle("启用超级右键", isOn: $controller.enabled)
-                    Toggle("在外接磁盘和已挂载的网络盘启用菜单", isOn: $controller.includeExternal)
-                    LabeledContent("Finder 扩展", value: controller.extensionEnabled ? "已启用" : "请在系统设置中启用 TAIO 超级右键")
-                    Button("管理 Finder 扩展…") { controller.openExtensionSettings() }
-                    Text("扩展负责在 Finder 原菜单中添加功能；磁盘访问由实际执行操作的 TAIO 单独校验。")
+                Section(L10n.tr("finder.context.menu")) {
+                    Toggle(L10n.tr("enable.context.menu"), isOn: $controller.enabled)
+                    Toggle(L10n.tr("enable.on.external.and.mounted.network.drives"), isOn: $controller.includeExternal)
+                    LabeledContent(L10n.tr("finder.extension"), value: controller.extensionEnabled ? L10n.tr("enabled") : L10n.tr("enable.taio.context.menu.in.system.settings"))
+                    Button(L10n.tr("manage.finder.extensions")) { controller.openExtensionSettings() }
+                    Text(L10n.tr("the.extension.adds.finder.actions.taio.checks.disk"))
                         .font(.caption).foregroundStyle(.secondary)
                 }
-                Section("iCloud Drive 与网络盘备用入口") {
-                    Toggle("按修饰键＋右键显示 TAIO 菜单", isOn: $controller.modifierMenu)
-                    Picker("修饰键", selection: $controller.cloudModifier) {
+                Section(L10n.tr("fallback.for.icloud.drive.and.network.drives")) {
+                    Toggle(L10n.tr("modifier.right.click.opens.taio.menu"), isOn: $controller.modifierMenu)
+                    Picker(L10n.tr("modifier"), selection: $controller.cloudModifier) {
                         Text("Shift ⇧").tag("shift"); Text("Option ⌥").tag("option"); Text("Command ⌘").tag("command")
                     }
-                    Toggle("鼠标中键显示 TAIO 菜单", isOn: $controller.middleClick)
+                    Toggle(L10n.tr("middle.click.opens.taio.menu"), isOn: $controller.middleClick)
                     Text(controller.monitorStatus).font(.caption)
-                    Text("Finder 没有显示扩展菜单时，可用修饰键加右键打开 TAIO 菜单。备用入口读取前台 Finder 窗口的选区，操作空白处前请先取消选择。")
+                    Text(L10n.tr("if.the.extension.is.missing.use.modifier.right"))
                         .font(.caption).foregroundStyle(.secondary)
                     HStack {
-                        Button("检查 Finder 自动化权限") { controller.checkFinderAutomation() }
-                        Button("辅助功能") { permissions.openSettings(for: .accessibility) }
-                        Button("输入监控") { permissions.openSettings(for: .inputMonitoring) }
-                        Button("自动化") { permissions.openSettings(for: .automation) }
+                        Button(L10n.tr("check.finder.automation.access")) { controller.checkFinderAutomation() }
+                        Button(L10n.tr("accessibility")) { permissions.openSettings(for: .accessibility) }
+                        Button(L10n.tr("input.monitoring")) { permissions.openSettings(for: .inputMonitoring) }
+                        Button(L10n.tr("automation.findercontextsettings")) { permissions.openSettings(for: .automation) }
                     }
                 }
-                Section("磁盘与云盘目录授权") {
-                    Text("选择实际需要操作的目录。iCloud Drive 没有统一的“全部授权”开关；目录访问、云端下载和完整磁盘访问是不同状态。")
+                Section(L10n.tr("disk.and.cloud.folder.access")) {
+                    Text(L10n.tr("choose.the.folders.you.need.icloud.drive.has"))
                         .font(.caption).foregroundStyle(.secondary)
                     ForEach(access.grants) { grant in
                         VStack(alignment: .leading, spacing: 4) {
                             HStack {
                                 Text(grant.path).lineLimit(2).textSelection(.enabled)
                                 Spacer()
-                                Button("重新授权") { _ = access.authorize(suggested: URL(fileURLWithPath: grant.path)) }
-                                Button("移除") { access.remove(grant) }
+                                Button(L10n.tr("reauthorize")) { _ = access.authorize(suggested: URL(fileURLWithPath: grant.path)) }
+                                Button(L10n.tr("remove")) { access.remove(grant) }
                             }
                             Text(access.status(grant)).font(.caption).foregroundStyle(.secondary)
                         }
                     }
-                    Button("选择并授权目录…") { _ = access.authorize() }
+                    Button(L10n.tr("choose.and.authorize.folder")) { _ = access.authorize() }
                     HStack {
-                        Button("文件与文件夹权限…") { permissions.openSettings(for: .filesAndFolders) }
-                        Button("完整磁盘访问…") { permissions.openSettings(for: .fullDiskAccess) }
+                        Button(L10n.tr("files.and.folders.access")) { permissions.openSettings(for: .filesAndFolders) }
+                        Button(L10n.tr("full.disk.access")) { permissions.openSettings(for: .fullDiskAccess) }
                     }
-                    Text("只读磁盘、未挂载磁盘或云端文件不可用时会报告具体错误。同名目标不会被静默覆盖。完整磁盘访问需在系统设置确认，TAIO 不假定已获得。")
+                    Text(L10n.tr("read.only.offline.and.unavailable.cloud.files.report"))
                         .font(.caption).foregroundStyle(.secondary)
                     if let message = access.message { Text(message).font(.caption) }
                 }
                 if !controller.operationStatus.isEmpty {
-                    Section("最近操作") {
+                    Section(L10n.tr("recent.actions")) {
                         Text(controller.operationStatus)
-                        if controller.isWorking { HStack { ProgressView().controlSize(.small); Button("取消") { controller.cancel() } } }
+                        if controller.isWorking { HStack { ProgressView().controlSize(.small); Button(L10n.tr("cancel")) { controller.cancel() } } }
                     }
                 }
             }.toolForm()
-                .navigationTitle("超级右键设置")
-                .toolbar { Button("完成") { dismiss() } }
+                .navigationTitle(L10n.tr("context.menu.settings"))
+                .toolbar { Button(L10n.tr("done")) { dismiss() } }
         }.frame(width: 680, height: 570)
     }
 }

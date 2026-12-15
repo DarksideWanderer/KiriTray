@@ -10,14 +10,14 @@ final class MenuBarControlTarget: NSObject {
         guard let store else { return }
         if NSApp.currentEvent?.type == .rightMouseUp {
             let menu = NSMenu()
-            let main = NSMenuItem(title: "打开 TAIO 主窗口", action: #selector(openMain), keyEquivalent: "")
+            let main = NSMenuItem(title: L10n.tr("open.taio"), action: #selector(openMain), keyEquivalent: "")
             main.image = MenuIcon.main.image
             main.target = self; menu.addItem(main)
             menu.addItem(.separator())
-            let toggle = NSMenuItem(title: store.monitorEnabled ? "暂停自动维护" : "继续自动维护", action: #selector(toggleMonitor), keyEquivalent: "")
+            let toggle = NSMenuItem(title: store.monitorEnabled ? L10n.tr("pause.auto.arrange") : L10n.tr("resume.auto.arrange"), action: #selector(toggleMonitor), keyEquivalent: "")
             toggle.image = store.monitorEnabled ? MenuIcon.pause.image : MenuIcon.resume.image
             toggle.target = self; menu.addItem(toggle)
-            let expand = NSMenuItem(title: "展开隐藏图标", action: #selector(expand), keyEquivalent: "")
+            let expand = NSMenuItem(title: L10n.tr("show.hidden.icons"), action: #selector(expand), keyEquivalent: "")
             expand.image = MenuIcon.bar.image
             expand.target = self; menu.addItem(expand)
             menu.popUp(positioning: nil, at: NSPoint(x: 0, y: sender.bounds.minY), in: sender)
@@ -35,13 +35,13 @@ struct MenuBarManagerView: View {
     @State private var dropTarget: MenuBarDropTarget?
     var body: some View {
         VStack(spacing: 0) {
-            Picker("菜单栏管理", selection: $tab) {
-                Text("图标布局").tag(0)
-                Text("通用设置").tag(1)
+            Picker(L10n.tr("menu.bar.management"), selection: $tab) {
+                Text(L10n.tr("icon.layout")).tag(0)
+                Text(L10n.tr("general.settings")).tag(1)
             }.toolPagePicker()
             Divider()
-            PermissionInlineBanner(permission: .accessibility, title: "菜单栏管理需要辅助功能权限", detail: "用于维护图标顺序及打开隐藏项目。")
-            PermissionInlineBanner(permission: .screenRecording, title: "图标预览需要屏幕录制权限", detail: "用于获取并缓存菜单栏图标。")
+            PermissionInlineBanner(permission: .accessibility, title: L10n.tr("menu.bar.management.needs.accessibility"), detail: L10n.tr("used.to.maintain.order.and.open.hidden.items"))
+            PermissionInlineBanner(permission: .screenRecording, title: L10n.tr("icon.previews.need.screen.recording"), detail: L10n.tr("used.to.capture.and.cache.menu.bar.icons"))
             if tab == 0 {
                 layout
                     .onAppear { store.startInspectorRefresh() }
@@ -49,22 +49,22 @@ struct MenuBarManagerView: View {
             } else { settings }
             Divider()
             HStack {
-                Label(store.monitorEnabled ? store.supervisionStatus : "自动维护已暂停", systemImage: "arrow.triangle.2.circlepath")
+                Label(store.monitorEnabled ? store.supervisionStatus : L10n.tr("auto.arrange.paused"), systemImage: "arrow.triangle.2.circlepath")
                 Spacer()
-                Text("\(store.items.count) 个项目")
+                Text(L10n.tr("items.menubarmanagerview", "\(store.items.count)"))
             }.font(.caption).foregroundStyle(.secondary).padding(10)
         }
         .onDisappear { store.endLayoutDrag() }
         .navigationTitle(AppSection.menuBar.title)
         .toolbar {
-            Button("展开隐藏图标") { store.showAggregationPanel() }
-            Button { store.refresh() } label: { Label("刷新", systemImage: "arrow.clockwise") }
+            Button(L10n.tr("show.hidden.icons")) { store.showAggregationPanel() }
+            Button { store.refresh() } label: { Label(L10n.tr("refresh"), systemImage: "arrow.clockwise") }
         }
         .onChange(of: store.layoutDragActive) { _, active in
             if !active { draggingID = nil; dropTarget = nil }
         }
-        .alert("菜单栏管理", isPresented: Binding(get: { store.errorMessage != nil }, set: { if !$0 { store.errorMessage = nil } })) {
-            Button("好") { store.errorMessage = nil }
+        .alert(L10n.tr("menu.bar.management"), isPresented: Binding(get: { store.errorMessage != nil }, set: { if !$0 { store.errorMessage = nil } })) {
+            Button(L10n.tr("ok")) { store.errorMessage = nil }
         } message: { Text(store.errorMessage ?? "") }
     }
 
@@ -72,9 +72,9 @@ struct MenuBarManagerView: View {
         VStack(spacing: 0) {
             HStack {
                 Image(systemName: "line.3.horizontal").hidden().frame(width: 16)
-                Text("显示方式").frame(width: 116)
-                Text("图标与应用").frame(maxWidth: .infinity, alignment: .leading)
-                Text("快捷键").frame(width: 160)
+                Text(L10n.tr("visibility")).frame(width: 116)
+                Text(L10n.tr("icons.apps")).frame(maxWidth: .infinity, alignment: .leading)
+                Text(L10n.tr("shortcuts")).frame(width: 160)
             }.font(.caption).foregroundStyle(.secondary).padding(.horizontal, 22).padding(.vertical, 10)
             List(store.orderedItems) { item in
                 HStack(spacing: 8) {
@@ -83,8 +83,8 @@ struct MenuBarManagerView: View {
                             .foregroundStyle(.secondary)
                             .frame(width: 16, height: 36)
                             .contentShape(Rectangle())
-                            .help("拖动调整组内顺序")
-                            .accessibilityLabel("拖动排列 \(item.applicationName)")
+                            .help(L10n.tr("drag.to.reorder.within.group"))
+                            .accessibilityLabel(L10n.tr("drag.to.reorder", "\(item.applicationName)"))
                             .onDrag {
                                 draggingID = item.id
                                 dropTarget = nil
@@ -97,7 +97,7 @@ struct MenuBarManagerView: View {
                     } else {
                         Image(systemName: "lock.fill").font(.caption2).foregroundStyle(.tertiary).frame(width: 16)
                     }
-                    Picker("显示方式", selection: Binding(
+                    Picker(L10n.tr("visibility"), selection: Binding(
                         get: { store.visibilityMode(for: item) },
                         set: { store.setVisibilityMode($0, for: item) }
                     )) {
@@ -106,7 +106,7 @@ struct MenuBarManagerView: View {
                         }
                     }
                     .labelsHidden().frame(width: 116).disabled(!item.canHide)
-                    .accessibilityLabel("\(item.applicationName) 的显示方式")
+                    .accessibilityLabel(L10n.tr("visibility.of", "\(item.applicationName)"))
                     Group {
                         if let image = store.itemImages[item.id] {
                             Image(nsImage: image).resizable().scaledToFit()
@@ -116,7 +116,7 @@ struct MenuBarManagerView: View {
                     }.frame(width: 80, height: 25)
                     VStack(alignment: .leading, spacing: 3) {
                         Text(item.title).lineLimit(1)
-                        Text(item.canHide ? item.applicationName : "\(item.applicationName) · 系统固定项目")
+                        Text(item.canHide ? item.applicationName : L10n.tr("system.fixed", "\(item.applicationName)"))
                             .font(.caption).foregroundStyle(.secondary).lineLimit(1)
                     }
                     Spacer(minLength: 0)
@@ -137,63 +137,63 @@ struct MenuBarManagerView: View {
                     item: item, store: store, draggingID: $draggingID, target: $dropTarget
                 ))
                 .contextMenu {
-                    Button("打开菜单") { store.activate(item) }
-                    Button("向左移动") { store.move(item, direction: -1) }.disabled(!item.canHide)
-                    Button("向右移动") { store.move(item, direction: 1) }.disabled(!item.canHide)
+                    Button(L10n.tr("open.menu")) { store.activate(item) }
+                    Button(L10n.tr("move.left")) { store.move(item, direction: -1) }.disabled(!item.canHide)
+                    Button(L10n.tr("move.right")) { store.move(item, direction: 1) }.disabled(!item.canHide)
                 }
             }
             .scrollContentBackground(.hidden)
             .overlay {
                 if store.orderedItems.isEmpty {
-                    ToolEmptyState(title: "暂未读取到菜单栏图标", symbol: "menubar.rectangle",
-                                   message: "请检查辅助功能权限，图标预览还需要屏幕录制权限。") {
-                        Button("重新读取") { store.refresh() }
+                    ToolEmptyState(title: L10n.tr("no.icons.detected.yet"), symbol: "menubar.rectangle",
+                                   message: L10n.tr("check.accessibility.and.screen.recording.for.previews")) {
+                        Button(L10n.tr("reload")) { store.refresh() }
                     }
                 }
             }
             Text(dropTarget.map { target in
-                let name = store.items.first(where: { $0.id == target.id })?.applicationName ?? "目标项目"
-                return "松开放到“\(name)”\(target.after ? "之后" : "之前") · 蓝线为插入位置"
-            } ?? (draggingID == nil ? "拖动左侧手柄或右键调整组内顺序。显示组越靠下，图标越靠右。" : "拖到同组项目的上半行或下半行选择位置。系统固定项目无法移动。"))
+                let name = store.items.first(where: { $0.id == target.id })?.applicationName ?? L10n.tr("target.item")
+                return L10n.tr("drop.blue.line.marks.insertion", "\(name)", "\(target.after ? L10n.tr("after") : L10n.tr("before"))")
+            } ?? (draggingID == nil ? L10n.tr("drag.the.left.handle.or.right.click.to") : L10n.tr("drop.on.the.upper.or.lower.half.of")))
                 .font(.caption).foregroundStyle(.secondary).padding(10)
         }
     }
 
     private var settings: some View {
         Form {
-            Section("通用设置") {
-                Toggle("登录时启动 TAIO", isOn: Binding(get: { store.loginEnabled }, set: { store.setLoginEnabled($0) }))
-                Toggle("持续维护图标状态和顺序", isOn: $store.monitorEnabled)
-                Text("开启后，在系统菜单栏拖动的图标会在空闲时恢复。要保存新顺序，请在 TAIO 的图标布局中调整。")
+            Section(L10n.tr("general.settings")) {
+                Toggle(L10n.tr("launch.taio.at.login"), isOn: Binding(get: { store.loginEnabled }, set: { store.setLoginEnabled($0) }))
+                Toggle(L10n.tr("maintain.icon.visibility.and.order"), isOn: $store.monitorEnabled)
+                Text(L10n.tr("menu.bar.changes.revert.when.idle.to.save"))
                     .font(.caption).foregroundStyle(.secondary)
-                Picker("模式", selection: $store.mode) {
+                Picker(L10n.tr("mode"), selection: $store.mode) {
                     ForEach(MenuBarMode.allCases) { Text($0.title).tag($0) }
                 }.pickerStyle(.radioGroup)
-                Picker("菜单栏按钮图标", selection: $store.controlSymbol) {
-                    Label("菜单栏", systemImage: "menubar.rectangle").tag("menubar.rectangle")
-                    Label("展开箭头", systemImage: "chevron.left.chevron.right").tag("chevron.left.chevron.right")
-                    Label("省略号", systemImage: "ellipsis").tag("ellipsis")
+                Picker(L10n.tr("menu.bar.button.icon"), selection: $store.controlSymbol) {
+                    Label(L10n.tr("menu.bar"), systemImage: "menubar.rectangle").tag("menubar.rectangle")
+                    Label(L10n.tr("expand.arrow"), systemImage: "chevron.left.chevron.right").tag("chevron.left.chevron.right")
+                    Label(L10n.tr("ellipsis"), systemImage: "ellipsis").tag("ellipsis")
                 }
-                Stepper("显示区间隙：\(Int(store.gapWidth)) 点", value: $store.gapWidth, in: 0...80, step: 4)
-                Text("应用或屏幕变化时复查布局，稳定后每 30 秒检查一次。只有打开图标布局或浮窗时才更新预览。")
+                Stepper(L10n.tr("visible.gap.pt", "\(Int(store.gapWidth))"), value: $store.gapWidth, in: 0...80, step: 4)
+                Text(L10n.tr("recheck.on.app.or.display.changes.then.every"))
                     .font(.caption).foregroundStyle(.secondary)
             }
-            Section("展开浮窗") {
-                Picker("打开方式", selection: $store.trigger) {
-                    Text("点击 TAIO 菜单栏图标").tag("button")
-                    Text("点击菜单栏空白处").tag("click")
-                    Text("悬停菜单栏空白处 0.5 秒").tag("hover")
+            Section(L10n.tr("open.panel")) {
+                Picker(L10n.tr("open.with"), selection: $store.trigger) {
+                    Text(L10n.tr("click.taio.menu.bar.icon")).tag("button")
+                    Text(L10n.tr("click.empty.menu.bar.space")).tag("click")
+                    Text(L10n.tr("hover.over.empty.space.for.0.5.s")).tag("hover")
                 }
-                Picker("位置", selection: $store.displayBarPosition) {
+                Picker(L10n.tr("position"), selection: $store.displayBarPosition) {
                     ForEach(MenuBarDisplayBarPosition.allCases) { Text($0.title).tag($0) }
                 }
                 Slider(value: $store.autoHideDelay, in: 0...60, step: 1) {
-                    Text(store.autoHideDelay == 0 ? "不自动关闭" : "\(Int(store.autoHideDelay)) 秒后自动关闭")
+                    Text(store.autoHideDelay == 0 ? L10n.tr("keep.open") : L10n.tr("close.after.s", "\(Int(store.autoHideDelay))"))
                 }
-                Text("鼠标停留在浮窗内时不会自动关闭。菜单栏按钮始终可以展开隐藏图标。")
+                Text(L10n.tr("stays.open.while.hovering.the.menu.bar.button"))
                     .font(.caption).foregroundStyle(.secondary)
             }
-            Section { Button("全部恢复显示") { store.resetLayout() } }
+            Section { Button(L10n.tr("show.all.again")) { store.resetLayout() } }
         }.toolForm()
     }
 }

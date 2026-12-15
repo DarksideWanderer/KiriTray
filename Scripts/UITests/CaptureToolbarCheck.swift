@@ -8,9 +8,9 @@ let app=NSRunningApplication.runningApplications(withBundleIdentifier:"com.darks
 let fixture=NSRunningApplication.runningApplications(withBundleIdentifier:"com.darkside.TAIO.ITabFixture").first!
 fixture.activate(options:[]);Thread.sleep(forTimeInterval:1)
 let root=AXUIElementCreateApplication(app.processIdentifier)
-if let row=nodes(root).first(where:{v($0,kAXRoleAttribute) as? String == "AXRow" && nodes($0).contains{text($0)=="截图与录屏"}}) { AXUIElementSetAttributeValue(row,kAXSelectedAttribute as CFString,kCFBooleanTrue) }
+if let row=nodes(root).first(where:{v($0,kAXRoleAttribute) as? String == "AXRow" && nodes($0).contains{v($0,kAXIdentifierAttribute) as? String == "sidebar.screenshot"}}) { AXUIElementSetAttributeValue(row,kAXSelectedAttribute as CFString,kCFBooleanTrue) }
 Thread.sleep(forTimeInterval:0.5)
-if let captureButton = nodes(root).first(where: { v($0,kAXRoleAttribute) as? String == "AXButton" && text($0) == "截图" }) { print("begin", AXUIElementPerformAction(captureButton,kAXPressAction as CFString).rawValue) }
+if let captureButton = nodes(root).first(where: { v($0,kAXRoleAttribute) as? String == "AXButton" && v($0,kAXIdentifierAttribute) as? String == "capture.begin" }) { print("begin", AXUIElementPerformAction(captureButton,kAXPressAction as CFString).rawValue) }
 Thread.sleep(forTimeInterval:1)
 let overlays = (CGWindowListCopyWindowInfo(.optionOnScreenOnly,kCGNullWindowID) as? [[String:Any]] ?? []).filter { ($0[kCGWindowOwnerPID as String] as? Int32) == app.processIdentifier && ($0[kCGWindowLayer as String] as? Int ?? 0) >= Int(CGWindowLevelForKey(.screenSaverWindow)) }
 guard !overlays.isEmpty else { print("FAIL no visible selection overlay; no mouse events sent"); fixture.terminate();exit(1) }
@@ -26,17 +26,17 @@ func button(_ title: String) -> AXUIElement? {
 }
 drag()
 let captureIDs = Set(nodes(root).compactMap { v($0,kAXIdentifierAttribute) as? String }.filter { $0.hasPrefix("capture.") })
-let toolbar = captureIDs.contains("capture.保存") && captureIDs.contains("capture.复制") && captureIDs.contains("capture.长截图") && !captureIDs.contains("capture.开始录屏")
+let toolbar = captureIDs.contains("capture.saveScreenshot") && captureIDs.contains("capture.takeScreenshot") && captureIDs.contains("capture.takeLongScreenshot") && !captureIDs.contains("capture.takeRecording")
 print("toolbar stays after mouse up",toolbar)
 
 print("buttons",nodes(root).filter{v($0,kAXRoleAttribute) as? String == "AXButton"}.map{text($0)})
-if let reselect=button("重新选择"){AXUIElementPerformAction(reselect,kAXPressAction as CFString)}
-Thread.sleep(forTimeInterval:0.3);print("reselect dismisses toolbar",button("复制")==nil)
+if let reselect=button("reselect"){AXUIElementPerformAction(reselect,kAXPressAction as CFString)}
+Thread.sleep(forTimeInterval:0.3);print("reselect dismisses toolbar",button("takeScreenshot")==nil)
 drag()
 let captureFolder=FileManager.default.urls(for:.applicationSupportDirectory,in:.userDomainMask)[0].appendingPathComponent("TAIO/Captures")
 let before=Set((try? FileManager.default.contentsOfDirectory(atPath:captureFolder.path)) ?? [])
 let clipboardCount = NSPasteboard.general.changeCount
-if let capture=button("复制"){print("complete",AXUIElementPerformAction(capture,kAXPressAction as CFString).rawValue)}
+if let capture=button("takeScreenshot"){print("complete",AXUIElementPerformAction(capture,kAXPressAction as CFString).rawValue)}
 Thread.sleep(forTimeInterval:5)
 let after=Set((try? FileManager.default.contentsOfDirectory(atPath:captureFolder.path)) ?? [])
 print("unexpected legacy files",after.subtracting(before).count)

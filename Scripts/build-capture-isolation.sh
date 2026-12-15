@@ -30,6 +30,8 @@ env CLANG_MODULE_CACHE_PATH="$project_dir/.build/ModuleCache" swift build \
 
 mkdir -p "$app_dir/Contents/MacOS" "$app_dir/Contents/Resources"
 cp "$scratch_dir/release/TAIO" "$app_dir/Contents/MacOS/TAIO"
+cp -R "$project_dir/Sources/TAIO/Localization/"*.lproj "$app_dir/Contents/Resources/"
+cp -R "$project_dir/Resources/"*.lproj "$app_dir/Contents/Resources/"
 cp "$project_dir/Resources/Info.plist" "$app_dir/Contents/Info.plist"
 cp "$project_dir/Resources/PkgInfo" "$app_dir/Contents/PkgInfo"
 iconset="$scratch_dir/AppIcon.iconset"

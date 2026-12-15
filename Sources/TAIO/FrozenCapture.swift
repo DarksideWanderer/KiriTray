@@ -93,7 +93,7 @@ struct FrozenCapture {
             }
             var frames: [Frame] = []
             for try await frame in group { frames.append(frame) }
-            guard !frames.isEmpty else { throw CaptureError.message("未找到可定格的显示器。") }
+            guard !frames.isEmpty else { throw CaptureError.message(L10n.tr("no.display.to.freeze")) }
             return Self(frames: frames)
         }
     }
@@ -103,7 +103,7 @@ struct FrozenCapture {
     func crop(_ rect: CGRect, windows: [CGRect] = []) throws -> CGImage {
         let visible = frames.filter { $0.bounds.intersects(rect) }
         guard let scale = visible.map(\.scale).max(), rect.width > 0, rect.height > 0 else {
-            throw CaptureError.message("选区超出定格画面，请重新选择。")
+            throw CaptureError.message(L10n.tr("selection.outside.frozen.frame.select.again"))
         }
         let clipped = visible.reduce(CGRect.null) { $0.union($1.bounds.intersection(rect)) }
         let width = Int((clipped.width * scale).rounded()), height = Int((clipped.height * scale).rounded())
@@ -111,7 +111,7 @@ struct FrozenCapture {
               let context = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
                                       space: visible.first?.image.colorSpace ?? CGColorSpaceCreateDeviceRGB(),
                                       bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else {
-            throw CaptureError.message("选区过大，无法生成截图。")
+            throw CaptureError.message(L10n.tr("selection.too.large.to.capture"))
         }
         context.clear(CGRect(x: 0, y: 0, width: width, height: height))
         for frame in visible {
@@ -123,7 +123,7 @@ struct FrozenCapture {
                 context.draw(crop, in: destination)
             }
         }
-        guard let image = context.makeImage() else { throw CaptureError.message("无法生成定格截图。") }
+        guard let image = context.makeImage() else { throw CaptureError.message(L10n.tr("cannot.capture.frozen.frame")) }
         return image
     }
 }

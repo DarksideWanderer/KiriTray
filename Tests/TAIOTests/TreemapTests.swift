@@ -52,7 +52,7 @@ struct AppOffRuleTests {
     @Test func enabledRuleUsesSafeDeterministicPriority() {
         let app = application(windows: 0, memory: 2_000_000_000, backgroundSince: now.addingTimeInterval(-10_000))
         let rule = AppOffRule(isEnabled: true, closeWithoutWindows: true, backgroundMinutes: 5, memoryLimitMB: 100)
-        #expect(rule.triggerReason(for: app, now: now) == "没有可见窗口")
+        #expect(rule.triggerReason(for: app, now: now) == L10n.tr("no.visible.windows"))
     }
 
     private func application(windows: Int, memory: UInt64, backgroundSince: Date?) -> ManagedApplication {

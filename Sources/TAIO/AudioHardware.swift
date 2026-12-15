@@ -3,7 +3,15 @@ import AudioToolbox
 import CoreAudio
 
 enum SoundRole: String, CaseIterable, Identifiable {
-    case output = "输出", input = "输入", alerts = "提示音"
+    case output, input, alerts
+
+    var title: String {
+        switch self {
+        case .output: L10n.tr("output")
+        case .input: L10n.tr("input")
+        case .alerts: L10n.tr("alerts")
+        }
+    }
     var id: Self { self }
     var scope: AudioObjectPropertyScope {
         self == .input ? kAudioObjectPropertyScopeInput : kAudioObjectPropertyScopeOutput
@@ -61,7 +69,7 @@ enum PlaybackVolume {
                 do { try write(.mute(true)) } catch { muteRejected = true }
             }
             try write(.volume(0))
-            if muteRejected { throw SoundFailure("已调至最低音量，但设备静音失败，仍可能出声。") }
+            if muteRejected { throw SoundFailure(L10n.tr("volume.is.at.minimum.but.mute.failed.sound")) }
         } else {
             // Never release mute at the previous (possibly loud) volume.
             try write(.volume(target))
@@ -93,7 +101,7 @@ struct SoundFailure: LocalizedError {
     var errorDescription: String? { message }
     init(_ message: String) { self.message = message }
     static func check(_ status: OSStatus, _ operation: String) throws {
-        if status != noErr { throw SoundFailure("\(operation)失败（\(status)）") }
+        if status != noErr { throw SoundFailure(L10n.tr("failed", "\(operation)", "\(status)")) }
     }
 }
 
@@ -150,12 +158,12 @@ enum SoundHardware {
 
     static func write<T>(_ id: AudioObjectID, key: AudioObjectPropertySelector,
                          scope: AudioObjectPropertyScope = global, value: T) throws {
-        guard settable(id, key, scope) else { throw SoundFailure("当前设备不支持此操作。") }
+        guard settable(id, key, scope) else { throw SoundFailure(L10n.tr("unsupported.by.this.device")) }
         var property = address(key, scope)
         let status = withUnsafePointer(to: value) {
             AudioObjectSetPropertyData(id, &property, 0, nil, UInt32(MemoryLayout<T>.size), $0)
         }
-        try SoundFailure.check(status, "更改音频设置")
+        try SoundFailure.check(status, L10n.tr("change.audio.settings"))
     }
 
     static func devices() -> [SoundDevice] {
@@ -202,7 +210,7 @@ enum SoundHardware {
                 (owner?.activationPolicy == .regular ||
                  (owner?.bundleURL?.pathExtension == "app" && !key.hasPrefix("com.apple.")) ||
                  (key != bundle && bundle.hasPrefix(key + ".helper")))
-            let name = owner?.localizedName ?? (key.isEmpty ? "进程 \(pid)" : key)
+            let name = owner?.localizedName ?? (key.isEmpty ? L10n.tr("process", "\(pid)") : key)
             return SoundProcess(id: id, pid: pid, name: name, running: number(id, kAudioProcessPropertyIsRunningOutput) == 1,
                                 bundleID: key.isEmpty ? nil : key, isApplication: isApp)
         }.sorted { $0.name == $1.name ? $0.id < $1.id : $0.name < $1.name }

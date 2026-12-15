@@ -20,7 +20,7 @@ final class SystemActionsController: ObservableObject {
         } else {
             activity = ProcessInfo.processInfo.beginActivity(
                 options: [.idleSystemSleepDisabled, .idleDisplaySleepDisabled, .userInitiated],
-                reason: "TAIO 用户启用保持唤醒"
+                reason: L10n.tr("taio.user.enabled.keep.awake")
             )
             isKeepingAwake = true
         }
@@ -55,7 +55,7 @@ final class SystemActionsController: ObservableObject {
         let script = NSAppleScript(source: "tell application \"Finder\" to empty trash")
         var error: NSDictionary?
         script?.executeAndReturnError(&error)
-        if let error { self.errorMessage = error[NSAppleScript.errorMessage] as? String ?? "无法清倒废纸篓" }
+        if let error { self.errorMessage = error[NSAppleScript.errorMessage] as? String ?? L10n.tr("cannot.empty.trash") }
     }
 
     func openActivityMonitor() {
@@ -79,11 +79,11 @@ final class SystemActionsController: ObservableObject {
     }
 
     func cleanScreen() {
-        showCleaningOverlay(title: "清洁屏幕模式", detail: "屏幕内容已遮罩，点击下方按钮结束。")
+        showCleaningOverlay(title: L10n.tr("screen.cleaning"), detail: L10n.tr("screen.covered.click.below.to.finish"))
     }
 
     func cleanKeyboard() {
-        showCleaningOverlay(title: "清洁键盘模式", detail: "键盘按键会被遮罩窗口拦截，点击下方按钮结束。")
+        showCleaningOverlay(title: L10n.tr("keyboard.cleaning"), detail: L10n.tr("the.overlay.intercepts.keystrokes.click.below.to.finish"))
     }
 
     func toggleDesktopFiles() {
@@ -91,9 +91,9 @@ final class SystemActionsController: ObservableObject {
         let key = "CreateDesktop"
         let current = UserDefaults(suiteName: domain)?.object(forKey: key) as? Bool ?? true
         confirm(
-            title: current ? "隐藏桌面文件？" : "显示桌面文件？",
-            message: "Finder 会短暂刷新窗口，未保存的 Finder 临时状态可能关闭。",
-            actionTitle: current ? "隐藏" : "显示"
+            title: current ? L10n.tr("hide.desktop.files") : L10n.tr("show.desktop.files"),
+            message: L10n.tr("finder.will.refresh.unsaved.temporary.finder.state.may"),
+            actionTitle: current ? L10n.tr("hide") : L10n.tr("show")
         ) { [weak self] in
             self?.runDefaults(domain: domain, key: key, value: !current, restartApp: "Finder")
         }
@@ -104,9 +104,9 @@ final class SystemActionsController: ObservableObject {
         let key = "autohide"
         let current = UserDefaults(suiteName: domain)?.object(forKey: key) as? Bool ?? false
         confirm(
-            title: current ? "始终显示程序坞？" : "自动隐藏程序坞？",
-            message: "程序坞会重新载入。",
-            actionTitle: current ? "始终显示" : "自动隐藏"
+            title: current ? L10n.tr("always.show.dock") : L10n.tr("auto.hide.dock.systemactionscontroller"),
+            message: L10n.tr("dock.will.reload"),
+            actionTitle: current ? L10n.tr("always.show") : L10n.tr("auto.hide")
         ) { [weak self] in
             self?.runDefaults(domain: domain, key: key, value: !current, restartApp: "Dock")
         }
@@ -117,9 +117,9 @@ final class SystemActionsController: ObservableObject {
         let key = "_HIHideMenuBar"
         let current = UserDefaults.standard.object(forKey: key) as? Bool ?? false
         confirm(
-            title: current ? "始终显示菜单栏？" : "自动隐藏菜单栏？",
-            message: "系统菜单栏会重新载入，部分第三方菜单栏图标可能短暂消失。",
-            actionTitle: current ? "始终显示" : "自动隐藏"
+            title: current ? L10n.tr("always.show.menu.bar") : L10n.tr("auto.hide.menu.bar"),
+            message: L10n.tr("the.menu.bar.will.reload.some.icons.may"),
+            actionTitle: current ? L10n.tr("always.show") : L10n.tr("auto.hide")
         ) { [weak self] in
             self?.runDefaults(domain: domain, key: key, value: !current, restartApp: "SystemUIServer")
         }
@@ -158,7 +158,7 @@ final class SystemActionsController: ObservableObject {
         alert.informativeText = message
         alert.alertStyle = .warning
         alert.addButton(withTitle: actionTitle)
-        alert.addButton(withTitle: "取消")
+        alert.addButton(withTitle: L10n.tr("cancel"))
         if alert.runModal() == .alertFirstButtonReturn { action() }
     }
 
@@ -187,7 +187,7 @@ final class SystemActionsController: ObservableObject {
             let data = errorPipe.fileHandleForReading.readDataToEndOfFile()
             let message = String(data: data, encoding: .utf8)?.trimmingCharacters(in: .whitespacesAndNewlines)
             Task { @MainActor in
-                self?.errorMessage = message?.isEmpty == false ? message : "系统操作失败（\(process.terminationStatus)）"
+                self?.errorMessage = message?.isEmpty == false ? message : L10n.tr("system.action.failed", "\(process.terminationStatus)")
             }
         }
         do { try process.run() }
@@ -259,7 +259,7 @@ private struct CleaningOverlayView: View {
                 .foregroundStyle(.white.opacity(0.82))
             Text(title).font(.largeTitle.bold()).foregroundStyle(.white)
             Text(detail).foregroundStyle(.white.opacity(0.65))
-            Button("结束清洁", action: close)
+            Button(L10n.tr("finish.cleaning"), action: close)
                 .buttonStyle(.borderedProminent)
                 .controlSize(.large)
         }

@@ -218,13 +218,13 @@ final class SelectionView: NSView {
         let stack = NSStackView(); stack.orientation = .horizontal; stack.spacing = 8
         var actions: [(String, Selector)] = CaptureSelectionPolicy.actions(for: defaultAction).map {
             switch $0 {
-            case .copy: ("复制", #selector(takeScreenshot))
-            case .save: ("保存", #selector(saveScreenshot))
-            case .longScreenshot: ("长截图", #selector(takeLongScreenshot))
-            case .recording: ("开始录屏", #selector(takeRecording))
+            case .copy: (L10n.tr("copy"), #selector(takeScreenshot))
+            case .save: (L10n.tr("save"), #selector(saveScreenshot))
+            case .longScreenshot: (L10n.tr("scroll"), #selector(takeLongScreenshot))
+            case .recording: (L10n.tr("start.recording"), #selector(takeRecording))
             }
         }
-        actions += [("重新选择", #selector(reselect)), ("取消", #selector(cancel))]
+        actions += [(L10n.tr("reselect"), #selector(reselect)), (L10n.tr("cancel"), #selector(cancel))]
         for (title, action) in actions {
             let button = NSButton(title: title, target: self, action: action)
             button.bezelStyle = .rounded
@@ -242,14 +242,14 @@ final class SelectionView: NSView {
             button.imageHugsTitle = true
             button.controlSize = .regular
             button.refusesFirstResponder = true
-            if action == #selector(takeScreenshot) { button.toolTip = "复制到剪贴板 (Enter)" }
-            if action == #selector(saveScreenshot) { button.toolTip = "保存到截图目录 (Space)" }
+            if action == #selector(takeScreenshot) { button.toolTip = L10n.tr("copy.to.clipboard.enter") }
+            if action == #selector(saveScreenshot) { button.toolTip = L10n.tr("save.to.screenshot.folder.space") }
             if action == actions.first?.1 {
                 button.bezelColor = .controlAccentColor
                 if defaultAction == .recording { button.keyEquivalent = "\r" }
             }
-            button.setAccessibilityIdentifier("capture." + title)
-            if title == "长截图" { button.isEnabled = (selected?.windowIDs.count ?? 0) < 2 }
+            button.setAccessibilityIdentifier("capture." + NSStringFromSelector(action))
+            if action == #selector(takeLongScreenshot) { button.isEnabled = (selected?.windowIDs.count ?? 0) < 2 }
             stack.addArrangedSubview(button)
         }
         bar.addSubview(stack); addSubview(bar)
@@ -342,9 +342,9 @@ final class SelectionView: NSView {
         let hint: String
         if defaultAction == .recording {
             if confirmed, options != nil { return }
-            hint = confirmed ? "回车开始录屏   ·   再按录屏快捷键停止   ·   Esc 取消" : "录屏   ·   点击窗口或拖选区域   ·   空格全屏   ·   Esc 取消"
+            hint = confirmed ? L10n.tr("enter.to.record.shortcut.again.to.stop.esc") : L10n.tr("record.click.or.drag.space.full.screen.esc")
         } else {
-            hint = confirmed ? "Enter 复制   ·   Space 保存   ·   点长截图后滚动   ·   Esc 取消" : "点击或拖选   ·   Shift 多选   ·   F 全屏   ·   Enter 复制   ·   Space 保存   ·   Esc 取消"
+            hint = confirmed ? L10n.tr("enter.copy.space.save.choose.scroll.to.scroll") : L10n.tr("click.or.drag.shift.multi.select.f.full")
         }
         let attributes: [NSAttributedString.Key: Any] = [
             .font: NSFont.systemFont(ofSize: 13, weight: .medium), .foregroundColor: NSColor.white

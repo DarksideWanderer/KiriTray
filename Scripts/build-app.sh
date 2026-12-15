@@ -30,6 +30,8 @@ mkdir -p "$staging_dir/Contents/MacOS" "$staging_dir/Contents/Resources"
 cp "$build_dir/$build_configuration/TAIO" "$staging_dir/Contents/MacOS/TAIO"
 cp "$build_dir/$build_configuration/TAIOPowerHelper" "$staging_dir/Contents/MacOS/TAIOPowerHelper"
 codesign --force --sign - "$staging_dir/Contents/MacOS/TAIOPowerHelper"
+cp -R "$project_dir/Sources/TAIO/Localization/"*.lproj "$staging_dir/Contents/Resources/"
+cp -R "$project_dir/Resources/"*.lproj "$staging_dir/Contents/Resources/"
 cp "$project_dir/Resources/Info.plist" "$staging_dir/Contents/Info.plist"
 cp "$project_dir/Resources/PkgInfo" "$staging_dir/Contents/PkgInfo"
 # Generate the icon from the project's vector drawing on a clean checkout.
@@ -38,10 +40,12 @@ xcrun swift -module-cache-path "$build_dir/ModuleCache" "$project_dir/Scripts/ge
 xcrun iconutil --convert icns --output "$staging_dir/Contents/Resources/AppIcon.icns" "$iconset"
 chmod 755 "$staging_dir/Contents/MacOS/TAIO"
 extension_dir="$staging_dir/Contents/PlugIns/TAIOFinderSync.appex"
-mkdir -p "$extension_dir/Contents/MacOS"
+mkdir -p "$extension_dir/Contents/MacOS" "$extension_dir/Contents/Resources"
+cp -R "$project_dir/Extensions/TAIOFinderSync/"*.lproj "$extension_dir/Contents/Resources/"
 xcrun swiftc -O -parse-as-library -module-name TAIOFinderSync -target arm64-apple-macos15.0 \
   -module-cache-path "$build_dir/ModuleCache" \
   "$project_dir/Extensions/TAIOFinderSync/FinderSync.swift" \
+  "$project_dir/Sources/TAIO/Localization.swift" \
   "$project_dir/Sources/TAIO/FinderMenuProtocol.swift" \
   "$project_dir/Sources/TAIO/MenuIcon.swift" \
   "$project_dir/Sources/TAIO/FinderContextMenu.swift" \

@@ -112,7 +112,7 @@ final class WindowManagerStore: ObservableObject {
         errorMessage = nil
         defer { if generation == catalogGeneration { isLoading = false } }
         guard AXIsProcessTrusted() else {
-            windows = []; errorMessage = "读取窗口列表需要辅助功能权限；内容缩略图另需屏幕录制权限。"; return
+            windows = []; errorMessage = L10n.tr("window.lists.need.accessibility.previews.also.need.screen"); return
         }
         let own = NSApp.windows.filter { !($0 is NSPanel) && $0.level == .normal && $0.windowNumber > 0 }.map {
             ManagedWindow(id: CGWindowID($0.windowNumber), applicationPID: getpid(), applicationName: "TAIO",
@@ -157,7 +157,7 @@ final class WindowManagerStore: ObservableObject {
         }
     }
 
-    func showAllWindows() { present(pid: nil, name: "所有窗口", anchor: nil) }
+    func showAllWindows() { present(pid: nil, name: L10n.tr("all.windows"), anchor: nil) }
     private func present(pid: pid_t?, name: String, anchor: CGPoint?) {
         if anchor == nil { cancelHover() }
         if browserVisible && !isPanelVisible { browserSnapshot = (windows, totalWindowCount) }
@@ -191,10 +191,10 @@ final class WindowManagerStore: ObservableObject {
     }
     func activate(_ window: ManagedWindow) {
         guard WindowDesktopScope.allows(window.id, currentDesktopOnly: currentDesktopOnly, visibleIDs: WindowDesktopScope.visibleIDs()) else {
-            errorMessage = "目标窗口已不在当前桌面，请刷新窗口列表。"; hidePanel(); return
+            errorMessage = L10n.tr("window.left.this.desktop.refresh.the.list"); hidePanel(); return
         }
         hidePanel()
-        guard let onActivateWindow else { errorMessage = "窗口切换服务尚未就绪，请稍后重试。"; return }
+        guard let onActivateWindow else { errorMessage = L10n.tr("switcher.not.ready.retry.shortly"); return }
         onActivateWindow(window.id, window.applicationPID, currentDesktopOnly)
     }
 
@@ -217,7 +217,7 @@ final class WindowManagerStore: ObservableObject {
             if sent { try? await Task.sleep(for: .milliseconds(250)) }
             guard let self, self.actionRevision == revision else { return }
             if self.panelRequest == request && !sent {
-                self.errorMessage = "无法\(action.rawValue)，请检查窗口状态和辅助功能权限。"
+                self.errorMessage = L10n.tr("action.failed.check.window.state.and.accessibility.access", "\(action.title)")
                 return
             }
             guard self.browserVisible || (self.isPanelVisible && self.panelRequest == request) else { return }
@@ -251,7 +251,7 @@ final class WindowManagerStore: ObservableObject {
             return event
         }
         if globalMonitor == nil && localMonitor == nil {
-            errorMessage = "无法监听 Dock 悬停，请授予辅助功能和输入监控权限。"
+            errorMessage = L10n.tr("cannot.detect.dock.hover.grant.accessibility.and.input")
         }
     }
 
@@ -345,7 +345,7 @@ final class WindowManagerStore: ObservableObject {
             guard let self, !Task.isCancelled else { return }
             self.hoverTask = nil
             guard self.canPresentHover(for: pid) else { return }
-            self.present(pid: pid, name: app.localizedName ?? "应用", anchor: NSEvent.mouseLocation)
+            self.present(pid: pid, name: app.localizedName ?? L10n.tr("apps"), anchor: NSEvent.mouseLocation)
         }
     }
 
@@ -427,7 +427,15 @@ private enum DockApplicationResolver {
 }
 
 private enum AXWindowAction: String {
-    case minimize = "最小化窗口", close = "关闭窗口", fullScreen = "切换全屏"
+    case minimize, close, fullScreen
+
+    var title: String {
+        switch self {
+        case .minimize: L10n.tr("minimize.window")
+        case .close: L10n.tr("close.window")
+        case .fullScreen: L10n.tr("toggle.full.screen.windowmanager")
+        }
+    }
 }
 
 private enum AXWindowService {
@@ -522,13 +530,13 @@ struct WindowSwitcherView: View {
             .padding(.horizontal, 6).frame(height: 20)
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(store.selectedApplicationName)
-            .accessibilityValue("当前 \(store.windows.count) · 共 \(store.totalWindowCount) 个窗口")
+            .accessibilityValue(L10n.tr("of.windowmanager", "\(store.windows.count)", "\(store.totalWindowCount)"))
             .accessibilityIdentifier("iDock.windowCount")
             if let message = store.errorMessage {
                 Text(message).font(.callout).multilineTextAlignment(.center).padding(.horizontal, 6)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else if store.windows.isEmpty {
-                Text("此范围内没有窗口").font(.callout).foregroundStyle(.secondary)
+                Text(L10n.tr("no.windows.in.scope")).font(.callout).foregroundStyle(.secondary)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
                 ScrollView(.horizontal) {
@@ -565,21 +573,21 @@ struct WindowBrowserView: View {
     var body: some View {
         VStack(spacing: 0) {
             HStack {
-                Toggle("悬停 Dock 显示窗口预览", isOn: $store.dockHoverEnabled).toggleStyle(.switch)
+                Toggle(L10n.tr("hover.over.dock.for.previews"), isOn: $store.dockHoverEnabled).toggleStyle(.switch)
                 Spacer()
-                Picker("窗口范围", selection: $store.currentDesktopOnly) {
-                    Text("当前桌面").tag(true)
-                    Text("全部桌面").tag(false)
+                Picker(L10n.tr("window.scope"), selection: $store.currentDesktopOnly) {
+                    Text(L10n.tr("current.desktop.windowmanager")).tag(true)
+                    Text(L10n.tr("all.desktops.windowmanager")).tag(false)
                 }.labelsHidden().pickerStyle(.segmented).frame(width: 200)
             }.padding(.horizontal, ToolStyle.inset).padding(.vertical, 12)
             Divider()
             PermissionInlineBanner(
                 permission: .accessibility,
-                title: "窗口管理需要辅助功能权限",
-                detail: "用于读取和切换窗口，以及控制最小化、关闭和全屏。"
+                title: L10n.tr("window.management.requires.accessibility"),
+                detail: L10n.tr("read.and.switch.windows.minimize.close.or.toggle")
             )
-            PermissionInlineBanner(permission: .screenRecording, title: "窗口预览需要屏幕录制权限",
-                                   detail: "授权后可以在 Dock 悬停预览中显示窗口缩略图。")
+            PermissionInlineBanner(permission: .screenRecording, title: L10n.tr("window.previews.need.screen.recording"),
+                                   detail: L10n.tr("grant.access.to.show.window.thumbnails.above.the"))
 
             List {
                 ForEach(grouped, id: \.0) { app, windows in
@@ -589,27 +597,27 @@ struct WindowBrowserView: View {
                                 DockWindowThumbnail(window: window, store: store)
                                 VStack(alignment: .leading, spacing: 2) {
                                     Text(window.title).lineLimit(1).truncationMode(.middle).help(window.title)
-                                    Text(window.isOnScreen ? "当前桌面" : "其他桌面或已隐藏／最小化").font(.caption).foregroundStyle(.secondary)
+                                    Text(window.isOnScreen ? L10n.tr("current.desktop.windowmanager") : L10n.tr("other.desktops.hidden.or.minimized")).font(.caption).foregroundStyle(.secondary)
                                 }
                                 Spacer()
-                                Button("切换") { store.activate(window) }
+                                Button(L10n.tr("switch")) { store.activate(window) }
                                 Menu {
-                                    Button("最小化") { store.minimize(window) }
-                                    Button("切换全屏") { store.toggleFullScreen(window) }
+                                    Button(L10n.tr("minimize")) { store.minimize(window) }
+                                    Button(L10n.tr("toggle.full.screen.windowmanager")) { store.toggleFullScreen(window) }
                                     Divider()
-                                    Button("关闭窗口", role: .destructive) { store.close(window) }
-                                } label: { Label("窗口操作", systemImage: "ellipsis.circle") }
-                                    .menuStyle(.borderlessButton).labelStyle(.iconOnly).fixedSize().help("窗口操作")
+                                    Button(L10n.tr("close.window"), role: .destructive) { store.close(window) }
+                                } label: { Label(L10n.tr("window.actions"), systemImage: "ellipsis.circle") }
+                                    .menuStyle(.borderlessButton).labelStyle(.iconOnly).fixedSize().help(L10n.tr("window.actions"))
                             }
                         }
                     }
                 }
             }
             .overlay {
-                if store.isLoading { ProgressView("正在读取窗口…") }
+                if store.isLoading { ProgressView(L10n.tr("reading.windows")) }
                 else if grouped.isEmpty {
-                    ToolEmptyState(title: "没有读取到窗口", symbol: "macwindow", message: "打开应用窗口，或将范围改为全部桌面。") {
-                        Button("重新读取") { Task { await store.refreshAllWindows() } }
+                    ToolEmptyState(title: L10n.tr("no.windows.found"), symbol: "macwindow", message: L10n.tr("open.a.window.or.choose.all.desktops")) {
+                        Button(L10n.tr("reload")) { Task { await store.refreshAllWindows() } }
                     }
                 }
             }
@@ -618,23 +626,23 @@ struct WindowBrowserView: View {
         .scrollContentBackground(.hidden)
         .background(Color(nsColor: .windowBackgroundColor))
         .toolbar {
-            Button("刷新窗口", systemImage: "arrow.clockwise") { Task { await store.refreshAllWindows() } }
+            Button(L10n.tr("refresh.windows"), systemImage: "arrow.clockwise") { Task { await store.refreshAllWindows() } }
             Menu {
-                Button("屏幕录制权限…") { Task { _ = await permissions.request(.screenRecording); await store.refreshAllWindows() } }
-                Button("系统空间切换设置…") {
+                Button(L10n.tr("screen.recording.access")) { Task { _ = await permissions.request(.screenRecording); await store.refreshAllWindows() } }
+                Button(L10n.tr("spaces.settings")) {
                     NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.Desktop-Settings.extension")!)
                 }
-            } label: { Label("窗口预览设置", systemImage: "gearshape") }
+            } label: { Label(L10n.tr("preview.settings"), systemImage: "gearshape") }
         }
         .onAppear { store.setBrowserVisible(true) }
         .onDisappear { store.setBrowserVisible(false) }
         .task { await store.refreshAllWindows() }
-        .alert("窗口管理", isPresented: Binding(get: { store.errorMessage != nil }, set: { if !$0 { store.errorMessage = nil } })) {
-            Button("好") { store.errorMessage = nil }
+        .alert(L10n.tr("window.management"), isPresented: Binding(get: { store.errorMessage != nil }, set: { if !$0 { store.errorMessage = nil } })) {
+            Button(L10n.tr("ok")) { store.errorMessage = nil }
         } message: { Text(store.errorMessage ?? "") }
         .toolbar {
-            Button("显示所有窗口") { store.showAllWindows() }
-            Button("刷新") { Task { await store.refreshAllWindows() } }
+            Button(L10n.tr("show.all.windows")) { store.showAllWindows() }
+            Button(L10n.tr("refresh")) { Task { await store.refreshAllWindows() } }
         }
     }
 }

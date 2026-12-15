@@ -3,9 +3,10 @@ import AppKit
 /// Shared by the Finder extension and the cloud-directory modifier-click menu.
 enum FinderContextMenu {
     static func make(context: FinderMenuRequest, configuration: FinderMenuConfiguration, target: AnyObject, selector: Selector, registry: FinderMenuActionRegistry? = nil) -> NSMenu {
-        let menu = NSMenu(title: "TAIO 超级右键")
+        let strings = L10n.forLanguage(configuration.language)
+        let menu = NSMenu(title: strings.text("taio.context.menu"))
         guard context.selected.count <= FinderMenuRequest.maximumSelection else {
-            let warning = NSMenuItem(title: "TAIO 一次最多处理 \(FinderMenuRequest.maximumSelection) 项，请分批选择", action: nil, keyEquivalent: "")
+            let warning = NSMenuItem(title: strings.text("select.up.to.at.a.time", "\(FinderMenuRequest.maximumSelection)"), action: nil, keyEquivalent: "")
             warning.isEnabled = false
             menu.addItem(warning)
             return menu
@@ -22,41 +23,41 @@ enum FinderContextMenu {
             item.image = icon.image
             (parent ?? menu).addItem(item)
         }
-        let templates = NSMenuItem(title: "新建文件", action: nil, keyEquivalent: "")
+        let templates = NSMenuItem(title: strings.text("new.file"), action: nil, keyEquivalent: "")
         templates.image = MenuIcon.newFile.image
         let templateMenu = NSMenu()
-        for (id, name) in [("txt", "纯文本"), ("md", "Markdown"), ("json", "JSON"), ("csv", "CSV 表格"), ("html", "HTML"), ("rtf", "RTF 文稿"), ("swift", "Swift 源文件"), ("py", "Python 源文件"), ("sh", "Shell 脚本")] {
+        for (id, name) in [("txt", strings.text("plain.text")), ("md", "Markdown"), ("json", "JSON"), ("csv", strings.text("csv.table")), ("html", "HTML"), ("rtf", strings.text("rtf.document")), ("swift", strings.text("swift.source")), ("py", strings.text("python.source")), ("sh", strings.text("shell.script"))] {
             add(name, "newFile", .document, id, to: templateMenu)
         }
         templates.submenu = templateMenu; menu.addItem(templates)
-        let common = NSMenuItem(title: "常用目录", action: nil, keyEquivalent: "")
+        let common = NSMenuItem(title: strings.text("favorite.folders"), action: nil, keyEquivalent: "")
         common.image = MenuIcon.locations.image
         let commonMenu = NSMenu()
         for directory in configuration.directories { add(directory.name, "openCommon", .locations, directory.id, to: commonMenu) }
-        if configuration.directories.isEmpty { let empty = NSMenuItem(title: "尚未添加常用目录", action: nil, keyEquivalent: ""); empty.isEnabled = false; commonMenu.addItem(empty) }
-        add("管理常用目录…", "settings", .settings, to: commonMenu)
+        if configuration.directories.isEmpty { let empty = NSMenuItem(title: strings.text("no.favorite.folders"), action: nil, keyEquivalent: ""); empty.isEnabled = false; commonMenu.addItem(empty) }
+        add(strings.text("manage.favorite.folders"), "settings", .settings, to: commonMenu)
         common.submenu = commonMenu; menu.addItem(common)
         if !context.selected.isEmpty {
-            let compress = NSMenuItem(title: "TAIO 压缩", action: nil, keyEquivalent: "")
+            let compress = NSMenuItem(title: strings.text("taio.compress"), action: nil, keyEquivalent: "")
             compress.image = MenuIcon.archive.image
             let formats = NSMenu()
-            add("压缩为 ZIP…", "compress", .archive, "zip", to: formats)
-            add("压缩为 TAR.GZ…", "compress", .archive, "tar.gz", to: formats)
+            add(strings.text("compress.as.zip.archiveview"), "compress", .archive, "zip", to: formats)
+            add(strings.text("compress.as.tar.gz"), "compress", .archive, "tar.gz", to: formats)
             compress.submenu = formats; menu.addItem(compress)
         }
-        add("TAIO 截图", "screenshot", .camera)
-        add("复制路径", "copyPath", .copy)
-        add("添加到常用目录", "addCommon", .favorite)
-        add("切换隐藏文件显示", "toggleHidden", .reveal)
-        add("在终端打开", "terminal", .terminal)
-        add("扫描磁盘空间", "scan", .storage)
+        add(strings.text("taio.screenshot"), "screenshot", .camera)
+        add(strings.text("copy.path"), "copyPath", .copy)
+        add(strings.text("add.to.favorite.folders"), "addCommon", .favorite)
+        add(strings.text("toggle.hidden.files"), "toggleHidden", .reveal)
+        add(strings.text("open.in.terminal"), "terminal", .terminal)
+        add(strings.text("scan.disk.space"), "scan", .storage)
         if !context.selected.isEmpty && !configuration.directories.isEmpty {
-            let send = NSMenuItem(title: "发送文件到…", action: nil, keyEquivalent: "")
+            let send = NSMenuItem(title: strings.text("send.files.to"), action: nil, keyEquivalent: "")
             send.image = MenuIcon.send.image
             let submenu = NSMenu()
             for directory in configuration.directories {
-                add("复制到 \(directory.name)", "sendCopy", .copy, directory.id, to: submenu)
-                add("移动到 \(directory.name)", "sendMove", .locations, directory.id, to: submenu)
+                add(strings.text("copy.to", "\(directory.name)"), "sendCopy", .copy, directory.id, to: submenu)
+                add(strings.text("move.to", "\(directory.name)"), "sendMove", .locations, directory.id, to: submenu)
             }
             send.submenu = submenu; menu.addItem(send)
         }

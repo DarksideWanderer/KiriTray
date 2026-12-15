@@ -222,7 +222,7 @@ struct SystemMetricsSnapshot: Sendable {
     var battery = BatterySnapshot()
     var bluetoothDevices: [BluetoothDeviceSnapshot] = []
     var thermalLevel: Int?
-    var sensorStatus = "公开 API 不可用"
+    var sensorStatus = L10n.tr("no.public.api")
     var loadAverages: [Double] = [0, 0, 0]
 }
 
@@ -249,7 +249,7 @@ actor SystemMetricsCollector {
     var battery = BatterySnapshot()
     var bluetoothDevices: [BluetoothDeviceSnapshot] = []
     var thermalLevel: Int?
-    var sensorStatus = "公开 API 不可用"
+    var sensorStatus = L10n.tr("no.public.api")
     var loadAverages: [Double] = [0, 0, 0]
     private var previousCPUTicks: CPUTicks?
     private var previousNetwork: (received: UInt64, sent: UInt64, date: Date)?
@@ -291,7 +291,7 @@ actor SystemMetricsCollector {
         if demand.contains(.details), now.timeIntervalSince(lastSlowRead) >= 15 {
             bluetoothDevices = Self.readBluetoothDevices()
             thermalLevel = Self.readThermalLevel()
-            sensorStatus = thermalLevel.map { "系统热压力等级 \($0)" } ?? "此系统未提供公开温度接口"
+            sensorStatus = thermalLevel.map { L10n.tr("thermal.pressure.level", "\($0)") } ?? L10n.tr("no.public.temperature.api.on.this.system")
             lastSlowRead = Date()
         }
         return SystemMetricsSnapshot(

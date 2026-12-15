@@ -46,7 +46,7 @@ final class MenuBarShortcuts: ObservableObject {
             let status = RegisterEventHotKey(shortcut.key, shortcut.modifiers, EventHotKeyID(signature: 0x49424152, id: id), GetApplicationEventTarget(), 0, &reference)
             if status == noErr, let reference {
                 references[item] = reference; itemIDs[id] = item; values[item] = shortcut
-            } else { error = "快捷键被占用，请选择其他组合。" }
+            } else { error = L10n.tr("shortcut.in.use.choose.another") }
         }
         if let data = try? JSONEncoder().encode(values) { UserDefaults.standard.set(data, forKey: key) }
     }
@@ -64,7 +64,7 @@ struct MenuBarShortcutButton: View {
     @State private var recording = false
 
     var body: some View {
-        Button(recording ? "请按组合键…" : shortcuts.values[itemID]?.label ?? "录制快捷键") {
+        Button(recording ? L10n.tr("press.shortcut") : shortcuts.values[itemID]?.label ?? L10n.tr("record.shortcut")) {
             stop()
             recording = true
             monitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
@@ -77,16 +77,16 @@ struct MenuBarShortcutButton: View {
                 if flags.contains(.option) { mods |= UInt32(optionKey); label += "⌥" }
                 if flags.contains(.shift) { mods |= UInt32(shiftKey); label += "⇧" }
                 if flags.contains(.command) { mods |= UInt32(cmdKey); label += "⌘" }
-                label += event.charactersIgnoringModifiers?.uppercased() ?? "按键 \(event.keyCode)"
+                label += event.charactersIgnoringModifiers?.uppercased() ?? L10n.tr("key", "\(event.keyCode)")
                 shortcuts.set(MenuBarShortcut(key: UInt32(event.keyCode), modifiers: mods, label: label), for: itemID)
                 stop()
                 return nil
             }
         }
-        .contextMenu { Button("清除快捷键") { shortcuts.set(nil, for: itemID) } }
+        .contextMenu { Button(L10n.tr("clear.shortcut")) { shortcuts.set(nil, for: itemID) } }
         .onDisappear { stop() }
-        .alert("快捷键", isPresented: Binding(get: { shortcuts.error != nil }, set: { if !$0 { shortcuts.error = nil } })) {
-            Button("好") { shortcuts.error = nil }
+        .alert(L10n.tr("shortcuts"), isPresented: Binding(get: { shortcuts.error != nil }, set: { if !$0 { shortcuts.error = nil } })) {
+            Button(L10n.tr("ok")) { shortcuts.error = nil }
         } message: { Text(shortcuts.error ?? "") }
     }
     private func stop() {

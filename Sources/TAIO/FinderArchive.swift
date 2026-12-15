@@ -15,7 +15,7 @@ enum FinderArchive {
     private static func createStaged(items: [URL], destination: URL, format: ArchiveFormat, level: Int) async throws -> URL {
         guard !items.isEmpty else { throw CocoaError(.fileReadNoSuchFile) }
         guard Set(items.map { $0.lastPathComponent.precomposedStringWithCanonicalMapping.lowercased() }).count == items.count else {
-            throw NSError(domain: "TAIO.Archive", code: 1, userInfo: [NSLocalizedDescriptionKey: "所选项目存在同名文件，请分别压缩，避免归档内相互覆盖。"])
+            throw NSError(domain: "TAIO.Archive", code: 1, userInfo: [NSLocalizedDescriptionKey: L10n.tr("duplicate.names.compress.separately.to.avoid.overwriting.files")])
         }
         for item in items where FinderFileOperations.isInside(destination, directory: item) {
             throw CocoaError(.fileWriteInvalidFileName)
@@ -42,7 +42,7 @@ enum FinderArchive {
         case .zip:
             try await ArchiveEngine.run("/usr/bin/ditto", arguments: ["-c", "-k", "--sequesterRsrc", "--zlibCompressionLevel", String(compression), stage.path, archive.path])
         default:
-            throw ArchiveEngine.Failure(message: "该格式不支持多项压缩。")
+            throw ArchiveEngine.Failure(message: L10n.tr("format.requires.a.single.item"))
         }
         try Task.checkCancellation()
         let coordinator = NSFileCoordinator()

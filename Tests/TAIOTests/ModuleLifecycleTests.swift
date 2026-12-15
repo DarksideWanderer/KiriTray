@@ -8,7 +8,7 @@ struct ModuleLifecycleTests {
         #expect(destinations.count == Set(destinations).count)
         #expect(Set(destinations) == Set(AppSection.allCases).subtracting([.overview]))
         #expect(ToolGroup.windows.sections == [.windows, .iTab, .menuBar])
-        #expect(AppSection.iTab.title == "iTab 窗口切换")
+        #expect(AppSection.iTab.title == L10n.tr("itab.switcher"))
     }
 
     @Test func statusItemRequestsOnlyDisplayedMetrics() {

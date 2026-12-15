@@ -110,7 +110,7 @@ struct MenuSurfaceTests {
         #expect(text.panelTitle.hasPrefix("第一行 第二行"))
         #expect(text.text == contents)
         let files = ClipboardItem(id: UUID(), createdAt: .now, kind: .files, filePaths: ["/a/one", "/a/two"], isFavorite: false)
-        #expect(files.panelTitle == "one 等 2 项")
+        #expect(files.panelTitle == L10n.tr("and.others.total", "one", "2"))
     }
 }
 

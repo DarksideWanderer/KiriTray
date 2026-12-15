@@ -31,8 +31,20 @@ struct SavedMix: Codable, Equatable {
 
 struct MixerEntry: Identifiable, Equatable {
     enum Status: String {
-        case signal = "有音频信号", running = "等待接入", silent = "暂无信号", paused = "未播放"
-        case connecting = "正在连接", bypassed = "原声播放", failed = "连接失败", muted = "已静音"
+        case signal, running, silent, paused, connecting, bypassed, failed, muted
+
+        var title: String {
+            switch self {
+            case .signal: L10n.tr("signal")
+            case .running: L10n.tr("waiting")
+            case .silent: L10n.tr("no.signal")
+            case .paused: L10n.tr("idle")
+            case .connecting: L10n.tr("connecting")
+            case .bypassed: L10n.tr("original.audio")
+            case .failed: L10n.tr("connection.failed")
+            case .muted: L10n.tr("muted")
+            }
+        }
     }
 
     let id: String

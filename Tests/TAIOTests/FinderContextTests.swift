@@ -30,9 +30,9 @@ struct FinderContextTests {
                 #expect((error as NSError).code == Int(code))
             }
         }
-        #expect(FinderContextReader.failure(-1743).localizedDescription.contains("自动化"))
-        #expect(FinderContextReader.failure(-1712).localizedDescription.contains("超时"))
-        #expect(FinderContextReader.failure(-1700).localizedDescription.contains("文件路径"))
+        #expect(FinderContextReader.failure(-1743).localizedDescription == L10n.tr("finder.automation.denied"))
+        #expect(FinderContextReader.failure(-1712).localizedDescription == L10n.tr("finder.timeout"))
+        #expect(FinderContextReader.failure(-1700).localizedDescription == L10n.tr("finder.invalid.location"))
     }
 
     // These are path fixtures. Only a Finder host can confirm menu delivery.
@@ -50,15 +50,15 @@ struct FinderContextTests {
                 for registry in [FinderMenuActionRegistry(), nil] {
                     let menu = FinderContextMenu.make(context: context, configuration: config, target: target,
                                                       selector: NSSelectorFromString("performAction:"), registry: registry)
-                    #expect(menu.item(withTitle: "TAIO 截图") != nil)
-                    let hiddenItems = menu.items.filter { $0.title.contains("隐藏文件") }
+                    #expect(menu.item(withTitle: L10n.tr("taio.screenshot")) != nil)
+                    let hiddenItems = menu.items.filter { $0.title == L10n.tr("toggle.hidden.files") }
                     #expect(hiddenItems.count == 1)
                     let toggle = try #require(hiddenItems.first)
                     let toggleRequest = try #require(registry?.request(for: toggle.tag) ?? (toggle.representedObject as? FinderMenuRequest))
                     let toggleURL = try #require(toggleRequest.callbackURL)
                     #expect(try FinderMenuRequest.decode(toggleURL, token: config.token).action == "toggleHidden")
-                    #expect((menu.item(withTitle: "TAIO 压缩") != nil) == !selection.isEmpty)
-                    let item = try #require(menu.item(withTitle: "复制路径"))
+                    #expect((menu.item(withTitle: L10n.tr("taio.compress")) != nil) == !selection.isEmpty)
+                    let item = try #require(menu.item(withTitle: L10n.tr("copy.path")))
                     let request = try #require(registry?.request(for: item.tag) ?? (item.representedObject as? FinderMenuRequest))
                     let url = try #require(request.callbackURL)
                     let decoded = try FinderMenuRequest.decode(url, token: config.token)
@@ -82,7 +82,7 @@ struct FinderContextTests {
         let request = FinderMenuRequest(token: "session", action: "settings", directory: "/tmp/测试", selected: ["/tmp/测试/a.txt"])
         let config = FinderMenuConfiguration(token: "session", roots: ["/tmp"], directories: [])
         let menu = FinderContextMenu.make(context: request, configuration: config, target: target, selector: NSSelectorFromString("performAction:"), registry: registry)
-        let original = try #require(menu.items.first(where: { $0.title == "复制路径" }))
+        let original = try #require(menu.items.first(where: { $0.title == L10n.tr("copy.path") }))
         #expect(original.representedObject == nil)
         let copied = NSMenuItem(title: original.title, action: original.action, keyEquivalent: "")
         copied.tag = original.tag
@@ -103,7 +103,7 @@ struct FinderContextTests {
         let config = FinderMenuConfiguration(token: "x", roots: ["/tmp"], directories: [])
         let menu = FinderContextMenu.make(context: request, configuration: config,
                                           target: NSObject(), selector: NSSelectorFromString("menuAction:"))
-        let item = try #require(menu.items.first { $0.title == "复制路径" })
+        let item = try #require(menu.items.first { $0.title == L10n.tr("copy.path") })
         let payload = try #require(item.representedObject as? FinderMenuRequest)
         #expect(payload.action == "copyPath")
         #expect(try payload.validated(token: "x").selected == request.selected)

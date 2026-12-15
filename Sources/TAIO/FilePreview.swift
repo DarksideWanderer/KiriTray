@@ -37,7 +37,7 @@ struct FilePreview: View {
                     Image(decorative: image, scale: 1).resizable().aspectRatio(contentMode: mode)
                 } else {
                     Image(systemName: "exclamationmark.triangle").foregroundStyle(.secondary)
-                        .accessibilityLabel("原图不可用")
+                        .accessibilityLabel(L10n.tr("original.image.unavailable"))
                 }
             } else {
                 Image(systemName: "photo").foregroundStyle(.tertiary)

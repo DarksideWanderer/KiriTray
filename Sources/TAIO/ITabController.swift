@@ -57,7 +57,7 @@ final class ITabScanner: @unchecked Sendable {
                 let old = previous.first { $0.pid == app.processIdentifier && (number != nil ? $0.number == number : CFEqual($0.element, element)) }
                 let id = old?.id ?? UUID().uuidString
                 result.append(ITabWindow(id: id, pid: app.processIdentifier,
-                    app: app.localizedName ?? "应用", title: (iTabValue(element, kAXTitleAttribute) as? String).flatMap { $0.isEmpty ? nil : $0 } ?? "未命名窗口",
+                    app: app.localizedName ?? L10n.tr("apps"), title: (iTabValue(element, kAXTitleAttribute) as? String).flatMap { $0.isEmpty ? nil : $0 } ?? L10n.tr("untitled.window"),
                     number: number, element: element))
             }
         }
@@ -94,7 +94,7 @@ final class ITabController: ObservableObject {
     @Published var currentDesktop = UserDefaults.standard.object(forKey: "TAIO.iTab.desktop") as? Bool ?? true { didSet { save(); cancel() } }
     @Published var byApplication = UserDefaults.standard.bool(forKey: "TAIO.iTab.apps") { didSet { save(); cancel() } }
     @Published var recentFirst = UserDefaults.standard.object(forKey: "TAIO.iTab.recent") as? Bool ?? true { didSet { save(); cancel() } }
-    @Published private(set) var status = "正在启动…"
+    @Published private(set) var status = L10n.tr("starting")
     @Published private(set) var candidates: [ITabCandidate] = []
     @Published private(set) var selected = 0
     @Published private(set) var windowCount = 0
@@ -257,7 +257,7 @@ final class ITabController: ObservableObject {
         shortcutInstallAttempted = false
     }
     private func install() {
-        guard enabled else { uninstallShortcuts(); status = "已停用"; return }
+        guard enabled else { uninstallShortcuts(); status = L10n.tr("disabled"); return }
         guard !shortcutInstallAttempted else { return }
         shortcutInstallAttempted = true
         // Reserve only the two shortcuts with the system hotkey API. Ordinary
@@ -282,7 +282,7 @@ final class ITabController: ObservableObject {
             }
             return noErr
         }, 1, &type, Unmanaged.passUnretained(self).toOpaque(), &hotkeyHandler)
-        guard result == noErr else { status = "无法注册切换快捷键（\(result)）"; return }
+        guard result == noErr else { status = L10n.tr("cannot.register.switch.shortcut", "\(result)"); return }
         for (index, modifiers) in [UInt32(optionKey), UInt32(optionKey | shiftKey)].enumerated() {
             var reference: EventHotKeyRef?
             let code = RegisterEventHotKey(UInt32(kVK_Tab), modifiers,
@@ -290,7 +290,7 @@ final class ITabController: ObservableObject {
                                           GetApplicationEventTarget(), 0, &reference)
             guard code == noErr, let reference else {
                 uninstallShortcuts(); shortcutInstallAttempted = true
-                status = "Option + Tab 被占用或系统拒绝注册（\(code)）；请关闭冲突快捷键后重新检测"
+                status = L10n.tr("option.tab.unavailable.disable.conflicts.and.recheck", "\(code)")
                 return
             }
             hotkeys.append(reference)
@@ -316,7 +316,7 @@ final class ITabController: ObservableObject {
             }
             return consumed ? nil : event
         }
-        status = "Option + Tab 已启用"
+        status = L10n.tr("option.tab.enabled")
     }
     private func observeShortcutContext(_ event: NSEvent) {
         guard enabled else { return }
@@ -338,7 +338,7 @@ final class ITabController: ObservableObject {
         }
         candidates = ITabPolicy.ordered(models, currentID: currentID, currentPID: currentPID,
             currentDesktop: currentDesktop, byApplication: byApplication, recentFirst: recentFirst, history: history)
-        guard !candidates.isEmpty else { status = "当前范围没有可切换窗口；请稍后重试或选择全部桌面"; gesture = false; return }
+        guard !candidates.isEmpty else { status = L10n.tr("no.windows.in.scope.retry.or.choose.all"); gesture = false; return }
         sessionWindows = Dictionary(inventory.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
         let hasCurrent = candidates.contains { byApplication ? $0.pid == currentPID : $0.id == currentID }
         selected = ITabPolicy.next(hasCurrent ? 0 : (reverse ? 0 : -1), delta: reverse ? -1 : 1, count: candidates.count)
@@ -391,22 +391,22 @@ final class ITabController: ObservableObject {
     func activateWindow(number: CGWindowID, pid: pid_t, currentDesktopOnly: Bool) {
         cancel()
         guard WindowDesktopScope.allows(number, currentDesktopOnly: currentDesktopOnly, visibleIDs: WindowDesktopScope.visibleIDs()) else {
-            status = "目标窗口已离开当前桌面，已取消切换"; return
+            status = L10n.tr("window.left.this.desktop.switch.cancelled"); return
         }
         if let target = inventory.first(where: { $0.pid == pid && $0.number == number }) {
             activate(target, currentDesktopOnly: currentDesktopOnly); return
         }
         // iDock remains usable when the iTab shortcut is disabled or its catalog
         // has not yet observed a newly created window. Resolve only this exact ID.
-        guard AXIsProcessTrusted() else { status = "窗口切换需要辅助功能权限"; return }
-        let name = NSRunningApplication(processIdentifier: pid)?.localizedName ?? "应用"
+        guard AXIsProcessTrusted() else { status = L10n.tr("switching.requires.accessibility.access"); return }
+        let name = NSRunningApplication(processIdentifier: pid)?.localizedName ?? L10n.tr("apps")
         if pid == getpid() {
             let root = AXUIElementCreateApplication(pid)
             guard let element = (iTabValue(root, kAXWindowsAttribute) as? [AXUIElement])?.first(where: { ITabWindowID.get($0) == number }) else {
-                status = "目标窗口已关闭"; return
+                status = L10n.tr("window.closed"); return
             }
             activate(ITabWindow(id: "self:\(number)", pid: pid, app: name,
-                                title: iTabValue(element, kAXTitleAttribute) as? String ?? "窗口", number: number, element: element), currentDesktopOnly: currentDesktopOnly)
+                                title: iTabValue(element, kAXTitleAttribute) as? String ?? L10n.tr("windows"), number: number, element: element), currentDesktopOnly: currentDesktopOnly)
             return
         }
         let worker = activationQueue
@@ -419,34 +419,34 @@ final class ITabController: ObservableObject {
                         continuation.resume(returning: nil); return
                     }
                     continuation.resume(returning: ITabWindow(id: "resolved:\(pid):\(number)", pid: pid, app: name,
-                        title: iTabValue(element, kAXTitleAttribute) as? String ?? "窗口", number: number, element: element))
+                        title: iTabValue(element, kAXTitleAttribute) as? String ?? L10n.tr("windows"), number: number, element: element))
                 }
             }
             guard !Task.isCancelled, let self else { return }
-            guard let target else { self.status = "目标窗口已关闭或无法访问"; return }
+            guard let target else { self.status = L10n.tr("window.closed.or.inaccessible"); return }
             self.activate(target, currentDesktopOnly: currentDesktopOnly)
         }
     }
     private func activate(_ target: ITabWindow, currentDesktopOnly: Bool) {
         cancel()
         guard WindowDesktopScope.allows(target.number, currentDesktopOnly: currentDesktopOnly, visibleIDs: WindowDesktopScope.visibleIDs()) else {
-            status = "目标窗口已离开当前桌面，已取消切换"; return
+            status = L10n.tr("window.left.this.desktop.switch.cancelled"); return
         }
-        guard let app = NSRunningApplication(processIdentifier: target.pid), !app.isTerminated else { status = "目标应用已退出"; return }
+        guard let app = NSRunningApplication(processIdentifier: target.pid), !app.isTerminated else { status = L10n.tr("app.quit"); return }
         // Keep the window being left directly behind the new selection in MRU order.
         if let currentID { history = ITabPolicy.record(currentID, in: history) }
         history = ITabPolicy.record(target.id, in: history)
         currentID = target.id; currentPID = target.pid
         if target.pid == getpid() {
             guard let window = NSApp.windows.first(where: { $0.windowNumber == Int(target.number ?? 0) }) else {
-                status = "目标窗口已关闭，请重新选择"; return
+                status = L10n.tr("window.closed.select.again.itabcontroller"); return
             }
             if currentDesktopOnly { window.makeMain(); window.makeKeyAndOrderFront(nil) }
             NSApp.unhide(nil)
             NSApp.activate(ignoringOtherApps: true)
             if window.isMiniaturized { window.deminiaturize(nil) }
             window.makeKeyAndOrderFront(nil)
-            status = "已切换到 TAIO"
+            status = L10n.tr("switched.to.taio")
             return
         }
         let worker = activationQueue
@@ -454,7 +454,7 @@ final class ITabController: ObservableObject {
             for attempt in 0..<3 {
                 guard !Task.isCancelled, !app.isTerminated else { return }
                 guard WindowDesktopScope.allows(target.number, currentDesktopOnly: currentDesktopOnly, visibleIDs: WindowDesktopScope.visibleIDs()) else {
-                    self?.status = "目标窗口不在当前桌面，已取消切换"; return
+                    self?.status = L10n.tr("window.on.another.desktop.switch.cancelled"); return
                 }
                 if currentDesktopOnly {
                     // Select the exact local main window before application activation
@@ -475,7 +475,7 @@ final class ITabController: ObservableObject {
                         }
                     }
                     guard prepared, !Task.isCancelled else {
-                        self?.status = "无法确认当前桌面的目标窗口，已停止应用级激活"; return
+                        self?.status = L10n.tr("cannot.verify.window.on.this.desktop.app.activation"); return
                     }
                 }
                 app.unhide()
@@ -512,10 +512,10 @@ final class ITabController: ObservableObject {
                         continuation.resume(returning: focused && (target.number == nil || top?.uint32Value == target.number))
                     }
                 }
-                if verified { self?.status = "已切换并置顶 \(target.app)"; return }
+                if verified { self?.status = L10n.tr("brought.to.front", "\(target.app)"); return }
                 if !raised, attempt == 2 { break }
             }
-            self?.status = "未能确认目标窗口已置顶，请重试；应用可能正在显示对话框或切换桌面"
+            self?.status = L10n.tr("cannot.verify.focus.check.for.dialogs.or.desktop")
         }
     }
 }
@@ -555,7 +555,7 @@ struct ITabGrid: View {
                                       number: number(item), size: layout.thumbnail, selected: index == selected,
                                       allowsPreview: allowsPreview) { choose(index) }
                         .accessibilityIdentifier("iTab.candidate.\(index)")
-                        .accessibilityValue(index == selected ? "已选中" : "")
+                        .accessibilityValue(index == selected ? L10n.tr("selected.itabcontroller") : "")
                 }
             }
             .frame(maxHeight: .infinity, alignment: .top)
@@ -572,49 +572,49 @@ struct ITabSettingsView: View {
     @EnvironmentObject private var permissions: PermissionCenter
     var body: some View {
         Form {
-            Section("快捷键") {
-                Toggle("启用 iTab", isOn: $controller.enabled)
-                LabeledContent("正向切换", value: "⌥ Tab")
-                LabeledContent("逆向切换", value: "⌥ ⇧ Tab")
-                Text("按住 Option 连按 Tab 选择，松开 Option 确认；Esc 取消，也可用左右方向键选择。")
+            Section(L10n.tr("shortcuts")) {
+                Toggle(L10n.tr("enable.itab"), isOn: $controller.enabled)
+                LabeledContent(L10n.tr("forward"), value: "⌥ Tab")
+                LabeledContent(L10n.tr("backward"), value: "⌥ ⇧ Tab")
+                Text(L10n.tr("hold.option.and.tap.tab.or.the.arrow"))
                     .font(.caption).foregroundStyle(.secondary)
             }
-            Section("切换范围") {
-                Picker("桌面", selection: $controller.currentDesktop) {
-                    Text("当前虚拟桌面").tag(true); Text("所有虚拟桌面").tag(false)
+            Section(L10n.tr("scope")) {
+                Picker(L10n.tr("desktop"), selection: $controller.currentDesktop) {
+                    Text(L10n.tr("current.desktop")).tag(true); Text(L10n.tr("all.desktops")).tag(false)
                 }
-                Picker("切换对象", selection: $controller.byApplication) {
-                    Text("不同窗口（同一应用可出现多次）").tag(false)
-                    Text("不同应用（每个应用一个候选）").tag(true)
+                Picker(L10n.tr("switch.between"), selection: $controller.byApplication) {
+                    Text(L10n.tr("windows.multiple.per.app")).tag(false)
+                    Text(L10n.tr("apps.one.per.app")).tag(true)
                 }
-                Text("当前桌面包含各显示器上正在显示的桌面，不包含最小化或隐藏窗口；全部桌面包含这些窗口，切换时恢复。按应用模式选择该应用最近使用的窗口，无窗口应用不列入。")
+                Text(L10n.tr("current.desktop.includes.visible.windows.on.all.displays"))
                     .font(.caption).foregroundStyle(.secondary)
             }
-            Section("候选顺序") {
-                Picker("排序", selection: $controller.recentFirst) {
-                    Text("最近使用优先").tag(true); Text("应用名称／窗口标题").tag(false)
+            Section(L10n.tr("candidate.order")) {
+                Picker(L10n.tr("sort"), selection: $controller.recentFirst) {
+                    Text(L10n.tr("most.recent.first")).tag(true); Text(L10n.tr("app.name.window.title")).tag(false)
                 }
-                Text("当前窗口作为起点，首次 Tab 选择下一项。最近使用模式会把刚离开的窗口放到下一候选，再按一次可来回切换；一次按键过程中列表顺序保持不变。")
+                Text(L10n.tr("tab.starts.at.the.next.window.recent.order"))
                     .font(.caption).foregroundStyle(.secondary)
             }
-            Section("窗口内容预览") {
-                Toggle("显示所选窗口缩略图", isOn: $controller.previewsEnabled)
-                Text("仅在面板打开时按需抓取静态快照，不持续录屏、不写入磁盘。快速切换时跳过中间窗口，缓存最多 32 张。")
+            Section(L10n.tr("window.previews")) {
+                Toggle(L10n.tr("show.selected.thumbnail"), isOn: $controller.previewsEnabled)
+                Text(L10n.tr("captures.stills.only.while.open.no.continuous.recording"))
                     .font(.caption).foregroundStyle(.secondary)
-                Button("授权屏幕录制…") { Task { _ = await permissions.request(.screenRecording) } }
+                Button(L10n.tr("allow.screen.recording")) { Task { _ = await permissions.request(.screenRecording) } }
             }
-            Section("状态与权限") {
+            Section(L10n.tr("status.permissions")) {
                 Text(controller.status)
-                LabeledContent("已识别窗口", value: "\(controller.windowCount)")
+                LabeledContent(L10n.tr("detected.windows"), value: "\(controller.windowCount)")
                 HStack {
-                    Button("辅助功能权限…") { permissions.openSettings(for: .accessibility) }
-                    Button("输入监控权限…") { permissions.openSettings(for: .inputMonitoring) }
-                    Button("重新检测") { controller.retry() }
-                    Button("预览切换面板") { controller.preview() }.disabled(!controller.enabled || controller.windowCount == 0)
+                    Button(L10n.tr("accessibility.access")) { permissions.openSettings(for: .accessibility) }
+                    Button(L10n.tr("input.monitoring.access")) { permissions.openSettings(for: .inputMonitoring) }
+                    Button(L10n.tr("recheck")) { controller.retry() }
+                    Button(L10n.tr("preview.switcher")) { controller.preview() }.disabled(!controller.enabled || controller.windowCount == 0)
                 }
-                Text("窗口切换本身无需屏幕录制权限；内容预览需要。安全输入期间系统可能暂停全局快捷键。")
+                Text(L10n.tr("only.previews.require.screen.recording.secure.input.can"))
                     .font(.caption).foregroundStyle(.secondary)
             }
-        }.toolForm().navigationTitle("iTab 窗口切换")
+        }.toolForm().navigationTitle(L10n.tr("itab.switcher"))
     }
 }

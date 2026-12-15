@@ -19,8 +19,8 @@ struct ScreenshotView: View {
         VStack(spacing: 0) {
             PermissionInlineBanner(
                 permission: .screenRecording,
-                title: "截图和录屏需要屏幕录制权限",
-                detail: "授权后即可读取窗口、捕获画面和录制系统音频。"
+                title: L10n.tr("capture.requires.screen.recording.permission"),
+                detail: L10n.tr("grant.access.to.read.windows.and.capture.screens")
             )
 
             if let image = store.image {
@@ -31,57 +31,57 @@ struct ScreenshotView: View {
                                 screenshot: { capture.begin(record: false) }, record: capture.toggleRecording)
             }
         }
-        .navigationTitle("截图与录屏")
-        .alert("屏幕捕获", isPresented: Binding(get: { capture.errorMessage != nil }, set: { if !$0 { capture.errorMessage = nil } })) {
-            Button("好") { capture.errorMessage = nil }
+        .navigationTitle(L10n.tr("screen.capture"))
+        .alert(L10n.tr("screen.capture.screenshotview"), isPresented: Binding(get: { capture.errorMessage != nil }, set: { if !$0 { capture.errorMessage = nil } })) {
+            Button(L10n.tr("ok")) { capture.errorMessage = nil }
         } message: { Text(capture.errorMessage ?? "") }
         .sheet(isPresented: $showCaptureSettings) { CaptureSettingsView(capture: capture) }
         .toolbar {
             if store.image != nil {
-                Button("截图", systemImage: "camera.viewfinder") { capture.begin(record: false) }
-                    .disabled(capture.busy || capture.recording).help("新截图")
+                Button(L10n.tr("screenshot"), systemImage: "camera.viewfinder") { capture.begin(record: false) }
+                    .disabled(capture.busy || capture.recording).help(L10n.tr("new.screenshot"))
             }
             if capture.isLongCapturing {
-                Button("取消长截图", systemImage: "xmark.circle") { capture.cancelLongCapture() }
+                Button(L10n.tr("cancel.scrolling.capture"), systemImage: "xmark.circle") { capture.cancelLongCapture() }
             }
             if capture.recording {
                 if let start = capture.startedAt { Text(start, style: .timer).monospacedDigit() }
-                Button("停止录屏", systemImage: "stop.circle.fill") { capture.toggleRecording() }
+                Button(L10n.tr("stop.recording"), systemImage: "stop.circle.fill") { capture.toggleRecording() }
                     .tint(.red).disabled(capture.busy)
             }
-            if capture.exportingGIF { ProgressView().controlSize(.small).help("正在导出 GIF") }
+            if capture.exportingGIF { ProgressView().controlSize(.small).help(L10n.tr("exporting.gif")) }
             Menu {
                 if store.image != nil && !capture.recording {
-                    Button("开始录屏", systemImage: "record.circle") { capture.toggleRecording() }.disabled(capture.busy)
+                    Button(L10n.tr("start.recording"), systemImage: "record.circle") { capture.toggleRecording() }.disabled(capture.busy)
                 }
                 if let url = capture.lastRecording {
-                    Button("显示最近录屏", systemImage: "film") { NSWorkspace.shared.activateFileViewerSelecting([url]) }
+                    Button(L10n.tr("show.last.recording"), systemImage: "film") { NSWorkspace.shared.activateFileViewerSelecting([url]) }
                 }
-                Button("贴图库", systemImage: "photo.stack") { showPinLibrary = true }
-                Button("打开截图目录", systemImage: "folder") { capture.screenshotSaveLocation.showInFinder() }
+                Button(L10n.tr("pinned.images"), systemImage: "photo.stack") { showPinLibrary = true }
+                Button(L10n.tr("open.screenshot.folder"), systemImage: "folder") { capture.screenshotSaveLocation.showInFinder() }
                 if FileManager.default.fileExists(atPath: ScreenshotExport.legacyDirectory.path) {
-                    Button("打开旧版截图", systemImage: "clock.arrow.circlepath") { NSWorkspace.shared.open(ScreenshotExport.legacyDirectory) }
+                    Button(L10n.tr("open.legacy.screenshots"), systemImage: "clock.arrow.circlepath") { NSWorkspace.shared.open(ScreenshotExport.legacyDirectory) }
                 }
                 if capture.hasLastRegion {
                     Divider()
-                    Toggle("直接捕获上次区域", isOn: $capture.reuseLastRegion)
-                    Button("清除上次区域") { capture.clearLastRegion() }
+                    Toggle(L10n.tr("reuse.last.selection"), isOn: $capture.reuseLastRegion)
+                    Button(L10n.tr("clear.last.selection")) { capture.clearLastRegion() }
                 }
-            } label: { Label("更多捕获操作", systemImage: "ellipsis.circle") }
-            Button("截图与录屏设置", systemImage: "gearshape") { showCaptureSettings = true }.help("截图与录屏设置")
+            } label: { Label(L10n.tr("more.capture.options"), systemImage: "ellipsis.circle") }
+            Button(L10n.tr("capture.settings"), systemImage: "gearshape") { showCaptureSettings = true }.help(L10n.tr("capture.settings"))
         }
         .sheet(isPresented: $textPresented) { recognitionSheet }
-        .alert("截图操作失败", isPresented: Binding(get: { store.errorMessage != nil }, set: { if !$0 { store.errorMessage = nil } })) {
-            Button("好") { store.errorMessage = nil }
-        } message: { Text(store.errorMessage ?? "未知错误") }
-        .confirmationDialog("清除截图预览？", isPresented: Binding(
+        .alert(L10n.tr("capture.failed"), isPresented: Binding(get: { store.errorMessage != nil }, set: { if !$0 { store.errorMessage = nil } })) {
+            Button(L10n.tr("ok")) { store.errorMessage = nil }
+        } message: { Text(store.errorMessage ?? L10n.tr("unknown.error")) }
+        .confirmationDialog(L10n.tr("clear.screenshot.preview"), isPresented: Binding(
             get: { pendingRelease != nil }, set: { if !$0 { pendingRelease = nil } }
         ), titleVisibility: .visible, presenting: pendingRelease) { revision in
-            Button("清除预览", role: .destructive) {
+            Button(L10n.tr("clear.preview"), role: .destructive) {
                 if revision == store.imageRevision { store.releasePreview() }
             }
         } message: { _ in
-            Text(store.latestURL == nil ? "当前截图尚未存储，清除后无法在此恢复。" : "已保存的文件和贴图会保留。")
+            Text(store.latestURL == nil ? L10n.tr("this.screenshot.is.unsaved.clearing.removes.it.permanently") : L10n.tr("saved.files.and.pins.will.remain"))
         }
         .sheet(isPresented: Binding(get: { annotationRevision != nil }, set: { if !$0 { annotationRevision = nil } })) {
             if let image = store.image, let revision = annotationRevision {
@@ -106,7 +106,7 @@ struct ScreenshotView: View {
                 translatedText = response.targetText
             } catch {
                 guard !Task.isCancelled, store.imageRevision == revision, store.recognizedText == text else { return }
-                store.errorMessage = "翻译失败：\(error.localizedDescription)"
+                store.errorMessage = L10n.tr("translation.failed", "\(error.localizedDescription)")
             }
         }
         .onChange(of: store.imageRevision) { _, _ in
@@ -124,22 +124,22 @@ struct ScreenshotView: View {
             HStack(spacing: 10) {
                 ToolGlyph(symbol: "photo", size: 32)
                 VStack(alignment: .leading, spacing: 3) {
-                    Text(store.latestURL?.lastPathComponent ?? (store.copied ? "已复制到剪贴板" : "截图预览"))
+                    Text(store.latestURL?.lastPathComponent ?? (store.copied ? L10n.tr("copied.to.clipboard") : L10n.tr("screenshot.preview")))
                         .font(.headline).lineLimit(1).truncationMode(.middle)
                     if let url = store.latestURL {
                         Text((url.deletingLastPathComponent().path as NSString).abbreviatingWithTildeInPath)
                             .lineLimit(1).truncationMode(.middle).textSelection(.enabled)
                             .foregroundStyle(.secondary).font(.callout)
                     } else {
-                        Text("未保存到文件").font(.callout).foregroundStyle(.secondary)
+                        Text(L10n.tr("unsaved")).font(.callout).foregroundStyle(.secondary)
                     }
                 }
                 Spacer()
                 if let url = store.latestURL {
-                    Button("在 Finder 中显示") { NSWorkspace.shared.activateFileViewerSelecting([url]) }.fixedSize()
+                    Button(L10n.tr("show.in.finder")) { NSWorkspace.shared.activateFileViewerSelecting([url]) }.fixedSize()
                 }
-                Button("清除预览", systemImage: "xmark") { pendingRelease = store.imageRevision }
-                    .labelStyle(.iconOnly).buttonStyle(.borderless).help("清除预览")
+                Button(L10n.tr("clear.preview"), systemImage: "xmark") { pendingRelease = store.imageRevision }
+                    .labelStyle(.iconOnly).buttonStyle(.borderless).help(L10n.tr("clear.preview"))
             }
             ZStack {
                 Color(nsColor: .underPageBackgroundColor).opacity(0.55)
@@ -159,17 +159,17 @@ struct ScreenshotView: View {
             .clipShape(RoundedRectangle(cornerRadius: ToolStyle.radius)).toolSurface()
             .onTapGesture(count: 2) { actualSize.toggle() }
             HStack(spacing: 12) {
-                Button(actualSize ? "适应窗口" : "原始大小", systemImage: actualSize ? "arrow.down.right.and.arrow.up.left" : "plus.magnifyingglass") {
+                Button(actualSize ? L10n.tr("fit.to.window") : L10n.tr("actual.size"), systemImage: actualSize ? "arrow.down.right.and.arrow.up.left" : "plus.magnifyingglass") {
                     actualSize.toggle()
                 }
-                Button("标注", systemImage: "pencil.tip") { annotationRevision = store.imageRevision }
-                Button("识别文字", systemImage: "text.viewfinder") {
+                Button(L10n.tr("annotate"), systemImage: "pencil.tip") { annotationRevision = store.imageRevision }
+                Button(L10n.tr("recognize.text"), systemImage: "text.viewfinder") {
                     textPresented = true
                     if store.recognizedText.isEmpty { store.recognizeText() }
                 }
                 Menu {
-                    Button("贴图", systemImage: "pin") { store.pin() }
-                    Menu("添加外壳") {
+                    Button(L10n.tr("pin.image"), systemImage: "pin") { store.pin() }
+                    Menu(L10n.tr("add.frame")) {
                         ForEach(ScreenshotShellStyle.allCases) { style in
                             Button(style.title, systemImage: style.symbol) {
                                 if style == .none { store.resetShell() } else { store.applyShell(style) }
@@ -177,13 +177,13 @@ struct ScreenshotView: View {
                         }
                     }
                     Divider()
-                    Button("在预览中打开") { store.annotateInPreview() }.disabled(store.latestURL == nil)
-                    Button("用其他 App 打开…") { store.openWithApplication() }.disabled(store.latestURL == nil)
-                } label: { Label("更多", systemImage: "ellipsis.circle") }
+                    Button(L10n.tr("open.in.preview")) { store.annotateInPreview() }.disabled(store.latestURL == nil)
+                    Button(L10n.tr("open.with.another.app")) { store.openWithApplication() }.disabled(store.latestURL == nil)
+                } label: { Label(L10n.tr("more"), systemImage: "ellipsis.circle") }
                     .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
                 Spacer(minLength: 4)
-                Button("另存为…") { store.saveAs() }.buttonStyle(.bordered)
-                Button("复制", systemImage: "doc.on.doc") { store.copyImage() }
+                Button(L10n.tr("save.as")) { store.saveAs() }.buttonStyle(.bordered)
+                Button(L10n.tr("copy"), systemImage: "doc.on.doc") { store.copyImage() }
                     .buttonStyle(.borderedProminent)
             }
             .buttonStyle(.borderless).labelStyle(.titleAndIcon).lineLimit(1)
@@ -195,22 +195,22 @@ struct ScreenshotView: View {
     private var recognitionSheet: some View {
         VStack(alignment: .leading, spacing: 14) {
             HStack {
-                Label("识别文字", systemImage: "text.viewfinder").font(.headline)
+                Label(L10n.tr("recognize.text"), systemImage: "text.viewfinder").font(.headline)
                 if store.isRecognizing { ProgressView().controlSize(.small) }
                 Spacer()
-                Button("重新识别") { store.recognizeText() }.disabled(store.isRecognizing)
-                Button("完成") { textPresented = false }.keyboardShortcut(.defaultAction)
+                Button(L10n.tr("recognize.again")) { store.recognizeText() }.disabled(store.isRecognizing)
+                Button(L10n.tr("done")) { textPresented = false }.keyboardShortcut(.defaultAction)
             }
             if store.recognizedText.isEmpty {
-                ToolEmptyState(title: store.isRecognizing ? "正在识别" : "没有找到文字", symbol: "text.viewfinder",
-                               message: store.isRecognizing ? "正在本机处理当前截图" : "请检查截图中的文字是否清晰。") { EmptyView() }
+                ToolEmptyState(title: store.isRecognizing ? L10n.tr("recognizing") : L10n.tr("no.text.found"), symbol: "text.viewfinder",
+                               message: store.isRecognizing ? L10n.tr("processing.screenshot.locally") : L10n.tr("check.that.the.text.is.legible")) { EmptyView() }
             } else {
                 recognizedBlock(store.recognizedText)
                 if !translatedText.isEmpty {
                     HStack {
-                        Text("译文").font(.headline)
+                        Text(L10n.tr("translation")).font(.headline)
                         Spacer()
-                        Button("复制译文") {
+                        Button(L10n.tr("copy.translation")) {
                             NSPasteboard.general.clearContents()
                             NSPasteboard.general.setString(translatedText, forType: .string)
                         }
@@ -219,10 +219,11 @@ struct ScreenshotView: View {
                 }
             }
             HStack {
-                Button("复制原文") { store.copyText() }
+                Button(L10n.tr("copy.original")) { store.copyText() }
                 Spacer()
-                Picker("翻译为", selection: $targetLanguageIdentifier) {
-                    Text("中文").tag("zh-Hans")
+                Picker(L10n.tr("translate.to"), selection: $targetLanguageIdentifier) {
+                    Text(verbatim: "简体中文").tag("zh-Hans")
+                    Text(verbatim: "繁體中文").tag("zh-Hant")
                     Text("English").tag("en")
                     Text("日本語").tag("ja")
                     Text("한국어").tag("ko")
@@ -230,7 +231,7 @@ struct ScreenshotView: View {
                     Text("Deutsch").tag("de")
                     Text("Español").tag("es")
                 }.fixedSize()
-                Button("翻译") {
+                Button(L10n.tr("translate")) {
                     translationConfiguration = .init(source: nil, target: Locale.Language(identifier: targetLanguageIdentifier))
                 }
             }.disabled(store.recognizedText.isEmpty)
@@ -254,7 +255,7 @@ private struct PinLibraryView: View {
         NavigationStack {
             Group {
                 if store.pinLibrary.isEmpty {
-                    ToolEmptyState(title: "贴图库为空", symbol: "photo.stack", message: "在截图预览中选择「更多」里的「贴图」即可保存到这里。")
+                    ToolEmptyState(title: L10n.tr("no.pinned.images"), symbol: "photo.stack", message: L10n.tr("in.the.preview.choose.more.pin.image.to"))
                 } else {
                     ScrollView {
                         LazyVGrid(columns: columns, spacing: 14) {
@@ -272,10 +273,10 @@ private struct PinLibraryView: View {
                                 .contentShape(Rectangle())
                                 .onTapGesture(count: 2) { store.showPinned(item) }
                                 .contextMenu {
-                                    Button("显示贴图") { store.showPinned(item) }
-                                    Button("在 Finder 中显示") { NSWorkspace.shared.activateFileViewerSelecting([item.url]) }
+                                    Button(L10n.tr("show.pin")) { store.showPinned(item) }
+                                    Button(L10n.tr("show.in.finder")) { NSWorkspace.shared.activateFileViewerSelecting([item.url]) }
                                     Divider()
-                                    Button("删除", role: .destructive) { store.removePin(item.url) }
+                                    Button(L10n.tr("delete"), role: .destructive) { store.removePin(item.url) }
                                 }
                             }
                         }
@@ -283,8 +284,8 @@ private struct PinLibraryView: View {
                     }
                 }
             }
-            .navigationTitle("贴图库")
-            .toolbar { Button("完成") { dismiss() } }
+            .navigationTitle(L10n.tr("pinned.images"))
+            .toolbar { Button(L10n.tr("done")) { dismiss() } }
         }
     }
 }

@@ -23,7 +23,7 @@ final class FinderContextController: NSObject, ObservableObject {
     @Published var cloudModifier = UserDefaults.standard.string(forKey: "TAIO.Finder.modifier") ?? "shift" { didSet { UserDefaults.standard.set(cloudModifier, forKey: "TAIO.Finder.modifier"); updateMonitorConfiguration() } }
     @Published var modifierMenu = UserDefaults.standard.object(forKey: "TAIO.Finder.cloudMenu") as? Bool ?? true { didSet { UserDefaults.standard.set(modifierMenu, forKey: "TAIO.Finder.cloudMenu"); installMonitor() } }
     @Published var middleClick = UserDefaults.standard.bool(forKey: "TAIO.Finder.middleClick") { didSet { UserDefaults.standard.set(middleClick, forKey: "TAIO.Finder.middleClick"); installMonitor() } }
-    @Published private(set) var monitorStatus = "尚未启动"
+    @Published private(set) var monitorStatus = L10n.tr("not.started")
     @Published private(set) var operationStatus = ""
     @Published var errorMessage: String?
     @Published var isWorking = false
@@ -63,7 +63,7 @@ final class FinderContextController: NSObject, ObservableObject {
         var roots = enabled ? [FileManager.default.homeDirectoryForCurrentUser.path] : []
         if enabled && includeExternal { roots.append("/Volumes") }
         if enabled { roots += access.grants.map(\.path) }
-        return FinderMenuConfiguration(token: token, roots: Array(Set(roots)).sorted(), directories: tools.commonDirectories.map { .init(id: $0.id.uuidString, name: $0.name, path: $0.path) })
+        return FinderMenuConfiguration(token: token, roots: Array(Set(roots)).sorted(), directories: tools.commonDirectories.map { .init(id: $0.id.uuidString, name: $0.name, path: $0.path) }, language: L10n.current.language)
     }
     private func publishConfiguration() {
         let value = configuration
@@ -75,19 +75,19 @@ final class FinderContextController: NSObject, ObservableObject {
     func checkFinderAutomation() {
         guard !busyMenu, !isWorking else { return }
         busyMenu = true
-        operationStatus = "正在检查 TAIO 控制 Finder 的权限…"
+        operationStatus = L10n.tr("checking.finder.control.permission")
         Task {
             defer { busyMenu = false }
             do {
                 try await BackgroundWork.run { try FinderContextReader.authorizeFinder() }
-                operationStatus = "已允许 TAIO 控制 Finder"
+                operationStatus = L10n.tr("taio.can.control.finder")
             } catch { operationStatus = error.localizedDescription }
         }
     }
-    func cancel() { task?.cancel(); operationStatus = "正在取消；已完成的文件保留" }
+    func cancel() { task?.cancel(); operationStatus = L10n.tr("cancelling.completed.files.kept") }
     func handleURL(_ url: URL) {
         do { execute(try FinderMenuRequest.decode(url, token: token)) }
-        catch { errorMessage = "右键请求无效或已过期，请重新打开 Finder 右键菜单。" }
+        catch { errorMessage = L10n.tr("invalid.or.expired.request.reopen.the.finder.context") }
     }
     @objc private func menuAction(_ sender: NSMenuItem) {
         guard let request = sender.representedObject as? FinderMenuRequest else { return }
@@ -104,7 +104,7 @@ final class FinderContextController: NSObject, ObservableObject {
             NSPasteboard.general.clearContents()
             NSPasteboard.general.setString((selected.isEmpty ? [directory] : selected).map(\.path).joined(separator: "\n"), forType: .string)
         case "terminal":
-            guard let app = NSWorkspace.shared.urlForApplication(withBundleIdentifier: "com.apple.Terminal") else { errorMessage = "找不到终端应用"; return }
+            guard let app = NSWorkspace.shared.urlForApplication(withBundleIdentifier: "com.apple.Terminal") else { errorMessage = L10n.tr("terminal.not.found"); return }
             NSWorkspace.shared.open([directory], withApplicationAt: app, configuration: NSWorkspace.OpenConfiguration())
         case "scan":
             let lease = FinderAccessLease(bookmarks: access.grants.map(\.bookmark))
@@ -125,24 +125,24 @@ final class FinderContextController: NSObject, ObservableObject {
             let tar = request.parameter == "tar.gz"
             NSApp.activate(ignoringOtherApps: true)
             let panel = NSSavePanel(); panel.directoryURL = directory
-            panel.nameFieldStringValue = (selected.count == 1 ? selected[0].lastPathComponent : "归档") + (tar ? ".tar.gz" : ".zip")
-            panel.prompt = "压缩"
-            panel.message = "压缩选中的项目；云端文件会先读取到本地，同名目标不会覆盖。"
+            panel.nameFieldStringValue = (selected.count == 1 ? selected[0].lastPathComponent : L10n.tr("archive")) + (tar ? ".tar.gz" : ".zip")
+            panel.prompt = L10n.tr("compress")
+            panel.message = L10n.tr("compress.selection.cloud.files.download.first.existing.files")
             guard panel.runModal() == .OK, let destination = panel.url else { return }
             try? access.remember(destination.deletingLastPathComponent())
-            perform(label: "正在读取文件并压缩…", path: destination.path) {
+            perform(label: L10n.tr("reading.and.compressing"), path: destination.path) {
                 [try await FinderArchive.create(items: selected, destination: destination, tarGzip: tar)]
             }
         case "newFile":
             guard let template = tools.allTemplates.first(where: { $0.id == request.parameter }) else { return }
-            perform(label: "正在新建文件…", path: directory.path) {
+            perform(label: L10n.tr("creating.file"), path: directory.path) {
                 if let url = template.customURL { try await FinderFileOperations.prepareCloudRead(url) }
                 return [try FinderFileOperations.createInDirectory(directory, fileName: template.fileName, contents: template.contents ?? Data(), template: template.customURL)]
             }
         case "sendCopy", "sendMove":
             guard !selected.isEmpty, let entry = tools.commonDirectories.first(where: { $0.id.uuidString == request.parameter }) else { return }
             let move = request.action == "sendMove"
-            perform(label: move ? "正在移动文件…" : "正在复制文件…", path: entry.path) {
+            perform(label: move ? L10n.tr("moving.files") : L10n.tr("copying.files"), path: entry.path) {
                 var completed: [URL] = []
                 for source in selected {
                     try Task.checkCancellation()
@@ -155,7 +155,7 @@ final class FinderContextController: NSObject, ObservableObject {
         }
     }
     private func perform(label: String, path: String, operation: @escaping @Sendable () async throws -> [URL]) {
-        guard !isWorking else { errorMessage = "请等待当前文件操作完成，或先取消。"; return }
+        guard !isWorking else { errorMessage = L10n.tr("wait.for.the.current.operation.or.cancel.it"); return }
         let bookmarks = access.grants.map(\.bookmark)
         isWorking = true; operationStatus = label
         task = Task {
@@ -168,13 +168,13 @@ final class FinderContextController: NSObject, ObservableObject {
                 let result = try await withTaskCancellationHandler {
                     try await worker.value
                 } onCancel: { worker.cancel() }
-                operationStatus = "已完成 \(result.count) 个项目"
+                operationStatus = L10n.tr("completed", "\(result.count)")
                 NSWorkspace.shared.activateFileViewerSelecting(result)
             } catch is CancellationError {
-                operationStatus = "已取消；已完成的文件保留"
+                operationStatus = L10n.tr("cancelled.completed.files.kept")
             } catch {
                 errorMessage = FinderFileOperations.explain(error, path: path)
-                operationStatus = "操作未全部完成；已完成项目保留，未覆盖同名文件"
+                operationStatus = L10n.tr("partially.complete.finished.items.kept.no.files.overwritten")
             }
             isWorking = false
         }
@@ -187,18 +187,18 @@ final class FinderContextController: NSObject, ObservableObject {
         let current = (CFPreferencesCopyAppValue("AppleShowAllFiles" as CFString, domain) as? NSNumber)?.boolValue ?? false
         let visible = requested ?? !current
         guard current != visible else {
-            operationStatus = visible ? "Finder 已显示隐藏文件" : "Finder 已不显示隐藏文件"
+            operationStatus = visible ? L10n.tr("finder.shows.hidden.files") : L10n.tr("finder.hides.hidden.files")
             return
         }
         guard AXIsProcessTrusted(), let finder = NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.finder").first else {
-            errorMessage = "即时切换需要辅助功能权限。也可在 Finder 按 ⇧⌘. 切换隐藏文件显示。"
+            errorMessage = L10n.tr("instant.switching.needs.accessibility.alternatively.press.in.finder")
             return
         }
         finder.activate()
         Task { @MainActor [weak self] in
             try? await Task.sleep(for: .milliseconds(180))
             guard NSWorkspace.shared.frontmostApplication?.bundleIdentifier == "com.apple.finder" else {
-                self?.errorMessage = "Finder 尚未激活，请回到 Finder 后重试。"; return
+                self?.errorMessage = L10n.tr("activate.finder.and.retry"); return
             }
             for type: CGEventType in [.keyDown, .keyUp] {
                 let event = CGEvent(keyboardEventSource: nil, virtualKey: 47, keyDown: type == .keyDown)
@@ -215,12 +215,12 @@ final class FinderContextController: NSObject, ObservableObject {
             try? await Task.sleep(for: .milliseconds(250))
             CFPreferencesAppSynchronize(domain)
             let after = (CFPreferencesCopyAppValue("AppleShowAllFiles" as CFString, domain) as? NSNumber)?.boolValue ?? false
-            self?.operationStatus = after == visible ? (visible ? "已显示隐藏文件" : "已不显示隐藏文件") : "切换请求已发送，请在 Finder 确认结果"
+            self?.operationStatus = after == visible ? (visible ? L10n.tr("hidden.files.shown") : L10n.tr("hidden.files.hidden")) : L10n.tr("request.sent.check.finder")
         }
     }
     private func showCloudMenu(at point: CGPoint) {
         guard !busyMenu else { return }; busyMenu = true
-        operationStatus = "正在读取 Finder 选中项目…"
+        operationStatus = L10n.tr("reading.finder.selection")
         Task {
             defer { busyMenu = false }
             do {
@@ -240,7 +240,7 @@ final class FinderContextController: NSObject, ObservableObject {
                 // failure at the gesture without executing against a stale URL.
                 let menu = NSMenu()
                 menu.addItem(withTitle: message, action: nil, keyEquivalent: "")
-                let settings = menu.addItem(withTitle: "打开超级右键设置…", action: #selector(openMenuSettings), keyEquivalent: "")
+                let settings = menu.addItem(withTitle: L10n.tr("open.context.menu.settings"), action: #selector(openMenuSettings), keyEquivalent: "")
                 settings.target = self
                 let height = NSScreen.screens.first?.frame.maxY ?? 0
                 menu.popUp(positioning: nil, at: NSPoint(x: point.x, y: height - point.y), in: nil)
@@ -256,8 +256,8 @@ final class FinderContextController: NSObject, ObservableObject {
     private func installMonitor() {
         mouseMonitor.stop()
         updateMonitorConfiguration()
-        guard enabled, modifierMenu || middleClick else { monitorStatus = "备用入口已关闭"; return }
-        monitorStatus = "正在启动备用右键入口…"
+        guard enabled, modifierMenu || middleClick else { monitorStatus = L10n.tr("fallback.disabled"); return }
+        monitorStatus = L10n.tr("starting.fallback.menu")
         mouseMonitor.start()
     }
 }

@@ -12,13 +12,13 @@ enum TAIMenuBarDisplayMode: String, CaseIterable, Identifiable {
     var id: String { rawValue }
     var title: String {
         switch self {
-        case .iconOnly: "仅图标"
+        case .iconOnly: L10n.tr("icon.only")
         case .cpu: "CPU"
-        case .memory: "内存"
-        case .network: "网络"
-        case .disk: "磁盘"
-        case .battery: "电池"
-        case .combined: "组合摘要"
+        case .memory: L10n.tr("memory")
+        case .network: L10n.tr("network")
+        case .disk: L10n.tr("disk")
+        case .battery: L10n.tr("battery")
+        case .combined: L10n.tr("summary")
         }
     }
 }

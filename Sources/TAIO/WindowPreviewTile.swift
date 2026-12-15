@@ -55,7 +55,7 @@ struct WindowPreviewTile: View {
         }
         .buttonStyle(.plain)
         .onHover { hovered = $0 }
-        .accessibilityLabel("切换到 " + (title.isEmpty ? app : title))
+        .accessibilityLabel(L10n.tr("switch.to") + (title.isEmpty ? app : title))
         .task(id: "\(pid):\(number ?? 0):\(allowsPreview)") {
             image = nil
             guard allowsPreview, let number else { return }

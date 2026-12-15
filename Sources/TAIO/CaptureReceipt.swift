@@ -19,7 +19,7 @@ final class CaptureReceipt {
     func show(saved url: URL? = nil, error: String? = nil) {
         dismiss()
         guard let screen = NSScreen.screens.first(where: { $0.frame.contains(NSEvent.mouseLocation) }) ?? NSScreen.main else { return }
-        let label = error ?? (url == nil ? "已复制到剪贴板" : "截图已保存")
+        let label = error ?? (url == nil ? L10n.tr("copied.to.clipboard") : L10n.tr("screenshot.saved"))
         let image = error != nil ? "exclamationmark.triangle.fill" : (url == nil ? "doc.on.doc.fill" : "checkmark.circle.fill")
         let content = HStack(spacing: 10) {
             Image(systemName: image).foregroundStyle(error == nil ? Color.accentColor : Color.orange)

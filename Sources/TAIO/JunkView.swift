@@ -60,7 +60,7 @@ final class JunkStore: ObservableObject {
                 let result = try await BackgroundWork.run { JunkScanner.moveToTrash(confirmed) }
                 report?.removeMoved(result.moved)
                 selected.removeAll()
-                notice = "已移到废纸篓 \(result.moved.count) 项，跳过 \(result.failed.count) 项。" +
+                notice = L10n.tr("trashed.skipped", "\(result.moved.count)", "\(result.failed.count)") +
                     result.failed.prefix(3).joined(separator: "  ")
             } catch { notice = error.localizedDescription }
         }
@@ -88,62 +88,62 @@ struct JunkView: View {
                 VStack(spacing: 14) {
                     ProgressView()
                     if let progress = store.progress {
-                        Text("正在检查 \(progress.folder)").font(.headline)
-                        Text("已检查 \(progress.scanned) 项 · 匹配 \(progress.matches) 项 · \(TAIOFormat.bytes.string(fromByteCount: progress.bytes))")
+                        Text(L10n.tr("checking", "\(progress.folder)")).font(.headline)
+                        Text(L10n.tr("checked.matched", "\(progress.scanned)", "\(progress.matches)", TAIOFormat.bytes(progress.bytes)))
                             .monospacedDigit().foregroundStyle(.secondary)
-                    } else { Text("正在检查文件…") }
-                    Button("停止") { store.stop() }
+                    } else { Text(L10n.tr("checking.files")) }
+                    Button(L10n.tr("stop")) { store.stop() }
                 }.frame(maxWidth: .infinity, maxHeight: .infinity)
             } else if let report = store.report {
                 VStack(spacing: 0) {
-                    ToolOptionRow(title: "扫描范围", symbol: "folder") {
-                        Text(store.folder?.path ?? "常用目录").lineLimit(1).truncationMode(.middle)
-                        Text("\(store.days) 天前").foregroundStyle(.secondary)
-                        Button("调整条件") { store.clear() }
-                        Button("更改…") { selectFolder() }
-                        if store.folder != nil { Button("恢复默认") { store.folder = nil; store.clear() } }
+                    ToolOptionRow(title: L10n.tr("scan.scope"), symbol: "folder") {
+                        Text(store.folder?.path ?? L10n.tr("favorite.folders")).lineLimit(1).truncationMode(.middle)
+                        Text(L10n.tr("d.ago", "\(store.days)")).foregroundStyle(.secondary)
+                        Button(L10n.tr("adjust.filters")) { store.clear() }
+                        Button(L10n.tr("change")) { selectFolder() }
+                        if store.folder != nil { Button(L10n.tr("restore.defaults")) { store.folder = nil; store.clear() } }
                     }.disabled(store.moving)
                     Divider()
-                    results(report).searchable(text: $query, prompt: "搜索文件名或路径")
+                    results(report).searchable(text: $query, prompt: L10n.tr("search.name.or.path"))
                 }
             } else {
-                ToolLauncher(heading: "选择扫描范围", hint: "扫描只列出候选文件。勾选并确认后，才会移到废纸篓。") {
-                    ToolActionTile(title: "扫描常用目录", symbol: "doc.text.magnifyingglass", detail: "用户缓存、日志和临时文件") {
+                ToolLauncher(heading: L10n.tr("choose.scan.scope"), hint: L10n.tr("scan.only.lists.candidates.select.and.confirm.to")) {
+                    ToolActionTile(title: L10n.tr("scan.common.folders"), symbol: "doc.text.magnifyingglass", detail: L10n.tr("user.caches.logs.and.temp.files")) {
                         store.folder = nil
                         scan()
                     }.disabled(store.kinds.isEmpty)
-                    ToolActionTile(title: store.folder == nil ? "选择文件夹" : "扫描所选目录",
-                                   symbol: "folder", detail: "日志、轮转日志和临时文件") {
+                    ToolActionTile(title: store.folder == nil ? L10n.tr("choose.folder.diskspaceview") : L10n.tr("scan.selected.folder"),
+                                   symbol: "folder", detail: L10n.tr("logs.rotated.logs.and.temp.files")) {
                         if store.folder == nil { selectFolder() }
                         if store.folder != nil { scan() }
                     }
                 } options: {
-                    ToolOptionRow(title: "最后修改时间", symbol: "clock") {
-                        Picker("修改时间", selection: $store.days) {
-                            ForEach([7, 30, 90, 180], id: \.self) { Text("\($0) 天前").tag($0) }
+                    ToolOptionRow(title: L10n.tr("last.modified"), symbol: "clock") {
+                        Picker(L10n.tr("modified"), selection: $store.days) {
+                            ForEach([7, 30, 90, 180], id: \.self) { Text(L10n.tr("d.ago", "\($0)")).tag($0) }
                         }.labelsHidden().fixedSize()
                     }
                     Divider().padding(.leading, 44)
-                    ToolOptionRow(title: "最小占用", symbol: "internaldrive") {
-                        Picker("最小占用", selection: $store.minimumMiB) {
-                            Text("不限").tag(0)
+                    ToolOptionRow(title: L10n.tr("min.usage"), symbol: "internaldrive") {
+                        Picker(L10n.tr("min.usage"), selection: $store.minimumMiB) {
+                            Text(L10n.tr("any")).tag(0)
                             ForEach([1, 10, 50, 100, 500], id: \.self) { Text("\($0) MiB").tag($0) }
                         }.labelsHidden().fixedSize()
                     }
                     Divider().padding(.leading, 44)
-                    ToolOptionRow(title: "常用目录", symbol: "line.3.horizontal.decrease") {
+                    ToolOptionRow(title: L10n.tr("favorite.folders"), symbol: "line.3.horizontal.decrease") {
                         ForEach(JunkKind.allCases) { kind in
-                            Toggle(kind.rawValue, isOn: Binding(get: { store.kinds.contains(kind) }, set: {
+                            Toggle(kind.title, isOn: Binding(get: { store.kinds.contains(kind) }, set: {
                                 if $0 { store.kinds.insert(kind) } else { store.kinds.remove(kind) }
                             })).toggleStyle(.checkbox).fixedSize()
                         }
                     }
                     if let folder = store.folder {
                         Divider().padding(.leading, 44)
-                        ToolOptionRow(title: "所选目录", symbol: "folder") {
+                        ToolOptionRow(title: L10n.tr("selected.folder"), symbol: "folder") {
                             Text(folder.path).lineLimit(1).truncationMode(.middle)
-                            Button("更改…") { selectFolder() }
-                            Button("清除") { store.folder = nil; store.clear() }
+                            Button(L10n.tr("change")) { selectFolder() }
+                            Button(L10n.tr("clear.clipboardview")) { store.folder = nil; store.clear() }
                         }
                     }
                 }
@@ -154,16 +154,16 @@ struct JunkView: View {
         }
         .toolbar {
             if store.report != nil {
-                Button("重新扫描", systemImage: "arrow.clockwise") { scan() }.disabled(store.moving)
-                Button("清除结果", systemImage: "xmark.circle") { store.clear() }.disabled(store.moving)
+                Button(L10n.tr("rescan"), systemImage: "arrow.clockwise") { scan() }.disabled(store.moving)
+                Button(L10n.tr("clear.results.junkview"), systemImage: "xmark.circle") { store.clear() }.disabled(store.moving)
             }
         }
-        .confirmationDialog("将这 \(pending.count) 个文件移到废纸篓？", isPresented: Binding(
+        .confirmationDialog(L10n.tr("move.selection.to.trash.junkview", "\(pending.count)"), isPresented: Binding(
             get: { !pending.isEmpty }, set: { if !$0 { pending = [] } }
         ), presenting: pending) { items in
-            Button("移到废纸篓", role: .destructive) { store.trash(items) }
+            Button(L10n.tr("move.to.trash.diskspaceview"), role: .destructive) { store.trash(items) }
         } message: { items in
-            Text(items.prefix(3).map(\.url.lastPathComponent).joined(separator: "、") + (items.count > 3 ? " 等" : "") + "。文件发生变化时会跳过。")
+            Text(items.prefix(3).map(\.url.lastPathComponent).formatted(.list(type: .and).locale(L10n.current.locale)) + (items.count > 3 ? L10n.tr("and.more") : "") + L10n.tr("changed.files.are.skipped"))
         }
         .onDisappear { store.stop() }
     }
@@ -187,30 +187,30 @@ struct JunkView: View {
         let selected = rows.filter { store.selected.contains($0.id) }
         let bulk = JunkReport.bulkIDs(rows)
         let size = report.bytesByKind
-        let total = TAIOFormat.bytes.string(fromByteCount: report.totalBytes)
+        let total = TAIOFormat.bytes(report.totalBytes)
         return VStack(alignment: .leading, spacing: 0) {
-            Picker("类型", selection: $category) {
-                Text("全部 · \(total)").tag(nil as JunkKind?)
+            Picker(L10n.tr("type"), selection: $category) {
+                Text(L10n.tr("all.junkview", "\(total)")).tag(nil as JunkKind?)
                 ForEach(JunkKind.allCases) { kind in
-                    Text(kind.rawValue + " · " + TAIOFormat.bytes.string(fromByteCount: size[kind] ?? 0)).tag(Optional(kind))
+                    Text(kind.title + " · " + TAIOFormat.bytes(size[kind] ?? 0)).tag(Optional(kind))
                 }
             }.pickerStyle(.segmented).labelsHidden().padding(.horizontal, ToolStyle.inset).padding(.vertical, 12)
             HStack {
-                Text("已检查 \(report.scanned) 项 · 匹配 \(report.matches) 项 · 无法访问 \(report.unreadable) 项")
+                Text(L10n.tr("checked.matched.inaccessible", "\(report.scanned)", "\(report.matches)", "\(report.unreadable)"))
                     .font(.callout).foregroundStyle(.secondary)
                 Spacer()
-                if report.truncated && !expanded { Button("扩大结果范围") { scan(more: true) } }
-                Picker("排序", selection: $oldestFirst) {
-                    Text("占用最大").tag(false)
-                    Text("修改最早").tag(true)
+                if report.truncated && !expanded { Button(L10n.tr("show.more.results")) { scan(more: true) } }
+                Picker(L10n.tr("sort"), selection: $oldestFirst) {
+                    Text(L10n.tr("largest")).tag(false)
+                    Text(L10n.tr("oldest")).tag(true)
                 }.labelsHidden().fixedSize()
             }.padding(.horizontal, ToolStyle.inset).padding(.bottom, 8)
             if report.truncated {
-                Text("仅展示占用最大的 \(report.items.count) 项。分类容量包含全部匹配项。")
+                Text(L10n.tr("showing.the.largest.totals.include.all.matches", "\(report.items.count)"))
                     .font(.caption).foregroundStyle(.secondary).padding(.horizontal, ToolStyle.inset)
             }
             if category == .residual || (category == nil && report.counts[.residual, default: 0] > 0) {
-                Text("疑似残留仅表示未找到对应应用。请逐项核对，批量勾选会跳过这些文件。")
+                Text(L10n.tr("possible.leftovers.mean.no.related.app.was.found"))
                     .font(.caption).foregroundStyle(.secondary).padding(.horizontal, ToolStyle.inset)
             }
             List(rows) { item in
@@ -224,27 +224,27 @@ struct JunkView: View {
                             .lineLimit(1).truncationMode(.middle)
                     }
                     Spacer()
-                    Text(item.kind.rawValue).foregroundStyle(.secondary)
+                    Text(item.kind.title).foregroundStyle(.secondary)
                     Text(Date(timeIntervalSince1970: Double(item.snapshot.modified)), format: .dateTime.year().month(.twoDigits).day(.twoDigits)).foregroundStyle(.secondary)
-                    Text(TAIOFormat.bytes.string(fromByteCount: item.snapshot.allocated)).monospacedDigit().frame(width: 85, alignment: .trailing)
-                    Button("在 Finder 显示", systemImage: "magnifyingglass") {
+                    Text(TAIOFormat.bytes(item.snapshot.allocated)).monospacedDigit().frame(width: 85, alignment: .trailing)
+                    Button(L10n.tr("show.in.finder.junkview"), systemImage: "magnifyingglass") {
                         NSWorkspace.shared.activateFileViewerSelecting([item.url])
                     }.labelStyle(.iconOnly).buttonStyle(.borderless)
                 }.help(item.url.path)
             }.overlay {
                 if rows.isEmpty {
-                    ToolEmptyState(title: "没有符合条件的文件", symbol: "checkmark.circle",
-                                   message: "可以更改筛选条件或选择其他目录。")
+                    ToolEmptyState(title: L10n.tr("no.matching.files"), symbol: "checkmark.circle",
+                                   message: L10n.tr("change.filters.or.choose.another.folder"))
                 }
             }
             Divider()
             HStack {
-                Text("当前 \(rows.count) 项 · 选中 \(selected.count) 项 · \(TAIOFormat.bytes.string(fromByteCount: selected.reduce(0) { $0 + $1.snapshot.allocated }))")
+                Text(L10n.tr("shown.selected", "\(rows.count)", "\(selected.count)", TAIOFormat.bytes(selected.reduce(0) { $0 + $1.snapshot.allocated })))
                 Spacer()
-                Button("勾选当前列表") { store.selected.formUnion(bulk) }.disabled(bulk.isEmpty || bulk.isSubset(of: store.selected))
-                    .help("仅勾选当前筛选范围，跳过疑似残留")
-                Button("取消选择") { store.selected.removeAll() }.disabled(store.selected.isEmpty)
-                Button("移到废纸篓…", role: .destructive) { pending = selected }.disabled(selected.isEmpty)
+                Button(L10n.tr("select.listed")) { store.selected.formUnion(bulk) }.disabled(bulk.isEmpty || bulk.isSubset(of: store.selected))
+                    .help(L10n.tr("select.filtered.items.except.possible.leftovers"))
+                Button(L10n.tr("deselect")) { store.selected.removeAll() }.disabled(store.selected.isEmpty)
+                Button(L10n.tr("move.to.trash"), role: .destructive) { pending = selected }.disabled(selected.isEmpty)
             }.padding(12)
         }.disabled(store.moving)
         .onChange(of: category) { store.selected.removeAll() }

@@ -36,7 +36,7 @@ final class ScreenshotStore: ObservableObject {
         let revision = imageRevision
         let data = try await BackgroundWork.run {
             guard let png = NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:]) else {
-                throw CaptureError.message("无法生成 PNG，截图仍在预览中。")
+                throw CaptureError.message(L10n.tr("png.failed.screenshot.kept.in.preview"))
             }
             return png
         }
@@ -80,7 +80,13 @@ final class ScreenshotStore: ObservableObject {
                     let request = VNRecognizeTextRequest()
                     request.recognitionLevel = .accurate
                     request.usesLanguageCorrection = true
-                    request.recognitionLanguages = ["zh-Hans", "zh-Hant", "en-US"]
+                    let supported = try request.supportedRecognitionLanguages()
+                    let preferred = ["ja": "ja-JP", "ko": "ko-KR", "en": "en-US"][L10n.current.language]
+                        ?? L10n.current.language
+                    let candidates = [preferred, "zh-Hans", "zh-Hant", "en-US", "ja-JP", "ko-KR"]
+                    var seen = Set<String>()
+                    let languages = candidates.filter { supported.contains($0) && seen.insert($0).inserted }
+                    if !languages.isEmpty { request.recognitionLanguages = languages }
                     try VNImageRequestHandler(cgImage: cgImage).perform([request])
                     return request.results?.compactMap { $0.topCandidates(1).first?.string }.joined(separator: "\n") ?? ""
                 }
@@ -101,7 +107,7 @@ final class ScreenshotStore: ObservableObject {
         guard let image else { return }
         NSPasteboard.general.clearContents()
         copied = NSPasteboard.general.writeObjects([image])
-        if !copied { errorMessage = "无法复制图片，请重试。" }
+        if !copied { errorMessage = L10n.tr("cannot.copy.image.retry") }
     }
 
     func copyText() {
@@ -114,7 +120,7 @@ final class ScreenshotStore: ObservableObject {
         let panel = NSSavePanel()
         panel.nameFieldStringValue = latestURL?.lastPathComponent ?? "Screenshot.png"
         panel.allowedContentTypes = [.png]
-        panel.prompt = "保存"
+        panel.prompt = L10n.tr("save")
         guard panel.runModal() == .OK, let destination = panel.url else { return }
         let revision = imageRevision
         Task {
@@ -129,19 +135,19 @@ final class ScreenshotStore: ObservableObject {
     }
 
     func annotateInPreview() {
-        guard let latestURL else { errorMessage = "请先保存截图，再使用外部应用打开。"; return }
+        guard let latestURL else { errorMessage = L10n.tr("save.before.opening.in.another.app"); return }
         NSWorkspace.shared.open(latestURL)
     }
 
     func openWithApplication() {
-        guard let latestURL else { errorMessage = "请先保存截图，再使用外部应用打开。"; return }
+        guard let latestURL else { errorMessage = L10n.tr("save.before.opening.in.another.app"); return }
         let panel = NSOpenPanel()
         panel.canChooseFiles = true
         panel.canChooseDirectories = false
         panel.allowsMultipleSelection = false
         panel.allowedContentTypes = [UTType("com.apple.application-bundle")!]
         panel.directoryURL = URL(fileURLWithPath: "/Applications", isDirectory: true)
-        panel.prompt = "打开截图"
+        panel.prompt = L10n.tr("open.screenshot")
         guard panel.runModal() == .OK, let application = panel.url else { return }
         NSWorkspace.shared.open([latestURL], withApplicationAt: application, configuration: .init()) { [weak self] _, error in
             Task { @MainActor in self?.errorMessage = error?.localizedDescription }
@@ -174,7 +180,7 @@ final class ScreenshotStore: ObservableObject {
         }
         guard let cgImage = image.cgImage(forProposedRect: nil, context: nil, hints: nil),
               let data = NSBitmapImageRep(cgImage: cgImage).representation(using: .png, properties: [:]) else {
-            errorMessage = "无法生成编辑后的图片"
+            errorMessage = L10n.tr("cannot.render.edited.image")
             return
         }
         do {
@@ -315,7 +321,7 @@ private final class ScreenshotPinImageView: NSView {
 
     override func rightMouseDown(with event: NSEvent) {
         let menu = NSMenu()
-        let opacityMenu = NSMenuItem(title: "透明度", action: nil, keyEquivalent: "")
+        let opacityMenu = NSMenuItem(title: L10n.tr("opacity"), action: nil, keyEquivalent: "")
         let submenu = NSMenu()
         for value in [100, 75, 50, 25] {
             let item = NSMenuItem(title: "\(value)%", action: #selector(setOpacity(_:)), keyEquivalent: "")
@@ -325,14 +331,14 @@ private final class ScreenshotPinImageView: NSView {
         }
         opacityMenu.submenu = submenu
         menu.addItem(opacityMenu)
-        menu.addItem(NSMenuItem(title: "复制图片", action: #selector(copyImage), keyEquivalent: ""))
+        menu.addItem(NSMenuItem(title: L10n.tr("copy.image"), action: #selector(copyImage), keyEquivalent: ""))
         menu.items.last?.target = self
-        menu.addItem(NSMenuItem(title: "在 Finder 中显示", action: #selector(reveal), keyEquivalent: ""))
+        menu.addItem(NSMenuItem(title: L10n.tr("show.in.finder"), action: #selector(reveal), keyEquivalent: ""))
         menu.items.last?.target = self
         menu.addItem(.separator())
-        menu.addItem(NSMenuItem(title: "删除贴图", action: #selector(deletePin), keyEquivalent: ""))
+        menu.addItem(NSMenuItem(title: L10n.tr("delete.pin"), action: #selector(deletePin), keyEquivalent: ""))
         menu.items.last?.target = self
-        menu.addItem(NSMenuItem(title: "关闭", action: #selector(close), keyEquivalent: ""))
+        menu.addItem(NSMenuItem(title: L10n.tr("close"), action: #selector(close), keyEquivalent: ""))
         menu.items.last?.target = self
         NSMenu.popUpContextMenu(menu, with: event, for: self)
     }

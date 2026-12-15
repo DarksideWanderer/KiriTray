@@ -8,24 +8,24 @@ import SwiftUI
 private final class CaptureIsolationModule: ObservableObject {
     #if TAIO_CAPTURE_WITH_FINDER
     private let finder = FinderContextController()
-    let description = "本次额外加载：Finder 备用右键模块。其他模块未启动。"
+    let description = L10n.tr("only.extra.module.loaded.finder.fallback.menu")
     #elseif TAIO_CAPTURE_WITH_IBAR
     private let iBar = MenuBarManagerStore()
-    let description = "本次额外加载：iBar 模块。其他模块未启动。"
+    let description = L10n.tr("only.extra.module.loaded.ibar")
     #elseif TAIO_CAPTURE_WITH_ITAB
     private let iTab = ITabController()
-    let description = "本次额外加载：iTab 模块。其他模块未启动。"
+    let description = L10n.tr("only.extra.module.loaded.itab")
     #elseif TAIO_CAPTURE_WITH_CLIPBOARD
     let clipboard = ClipboardStore()
-    let description = "本次额外加载：剪贴板模块。其他模块未启动。"
+    let description = L10n.tr("only.extra.module.loaded.clipboard")
     #elseif TAIO_CAPTURE_WITH_DOCK
     private let dock = WindowManagerStore()
-    let description = "本次额外加载：iDock 模块。其他模块未启动。"
+    let description = L10n.tr("only.extra.module.loaded.idock")
     #elseif TAIO_CAPTURE_WITH_FLYKEY
     private let flyKey = FlyKeyController()
-    let description = "本次额外加载：FlyKey 模块。其他模块未启动。"
+    let description = L10n.tr("only.extra.module.loaded.flykey")
     #else
-    let description = "仅加载截图、录屏与权限状态。其他模块未启动。"
+    let description = L10n.tr("only.capture.recording.and.permission.status.loaded")
     #endif
 
     func connect(to capture: CaptureCoordinator) {
@@ -57,9 +57,9 @@ struct CaptureIsolationApp: App {
     @StateObject private var permissions = PermissionCenter()
     @StateObject private var module = CaptureIsolationModule()
     var body: some Scene {
-        Window("TAIO 截图隔离验证", id: "capture-isolation") {
+        Window(L10n.tr("taio.capture.isolation"), id: "capture-isolation") {
             VStack(spacing: 0) {
-                Text("截图隔离验证：\(module.description)")
+                Text(L10n.tr("capture.test", "\(module.description)"))
                     .font(.callout).padding(10).frame(maxWidth: .infinity)
                     .background(.yellow.opacity(0.15))
                 #if TAIO_CAPTURE_WITH_CLIPBOARD
@@ -84,8 +84,8 @@ private struct ClipboardIsolationControls: View {
     var body: some View {
         HStack {
             Text(store.quickPanelShortcutStatus)
-            Text("快捷键回调：\(store.quickPanelShortcutPressCount)")
-            Button("打开剪贴板面板") { store.showQuickPanel() }
+            Text(L10n.tr("shortcut.callback", "\(store.quickPanelShortcutPressCount)"))
+            Button(L10n.tr("open.clipboard.panel")) { store.showQuickPanel() }
         }
         .padding(8)
     }

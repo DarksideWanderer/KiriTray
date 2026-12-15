@@ -32,7 +32,7 @@ final class FlyKeyController: ObservableObject {
     }
     @Published private(set) var entries: [ShortcutEntry] = []
     @Published private(set) var customEntries: [CustomShortcutEntry] = []
-    @Published private(set) var currentApplicationName = "系统"
+    @Published private(set) var currentApplicationName = L10n.tr("apps")
     @Published var errorMessage: String?
     @Published private(set) var isPanelVisible = false
 
@@ -74,7 +74,7 @@ final class FlyKeyController: ObservableObject {
             return event
         }
         if globalMonitor == nil && localMonitor == nil {
-            errorMessage = "无法监听修饰键。请在权限管理中授权输入监控或辅助功能。"
+            errorMessage = L10n.tr("cannot.monitor.modifiers.allow.input.monitoring.or.accessibility")
         }
     }
 
@@ -96,7 +96,7 @@ final class FlyKeyController: ObservableObject {
         let running = NSWorkspace.shared.frontmostApplication
         let pid = running?.processIdentifier
         targetPID = pid
-        let appName = running?.localizedName ?? "系统"
+        let appName = running?.localizedName ?? L10n.tr("apps")
         currentApplicationName = appName
         let fallback = customEntries.filter { $0.appBundleIdentifier == running?.bundleIdentifier }.map {
             ShortcutEntry(id: "custom:\($0.id)", group: $0.group, title: $0.title, shortcut: $0.shortcut, element: nil)
@@ -116,7 +116,7 @@ final class FlyKeyController: ObservableObject {
             }
         }
         guard let pid, AXIsProcessTrusted() else {
-            menuNotice = "请在权限管理中允许辅助功能。"
+            menuNotice = L10n.tr("grant.accessibility.access.in.permissions")
             return
         }
         request = UUID()
@@ -130,7 +130,7 @@ final class FlyKeyController: ObservableObject {
             guard self.isPanelVisible, self.targetPID == pid,
                   NSWorkspace.shared.frontmostApplication?.processIdentifier == pid else { return }
             self.entries = fallback + (menu ?? [])
-            if menu?.isEmpty != false { self.menuNotice = "应用没有提供可读取的菜单快捷键。" }
+            if menu?.isEmpty != false { self.menuNotice = L10n.tr("no.readable.menu.shortcuts") }
         }
     }
 
@@ -149,7 +149,7 @@ final class FlyKeyController: ObservableObject {
     func execute(_ entry: ShortcutEntry) {
         guard isPanelVisible, let pid = targetPID, NSWorkspace.shared.frontmostApplication?.processIdentifier == pid,
               (entries + Self.systemShortcuts).contains(where: { $0.id == entry.id }) else {
-            errorMessage = "前台应用已切换，请在目标应用重新呼出 FlyKey。"
+            errorMessage = L10n.tr("active.app.changed.reopen.flykey.in.the.target")
             return
         }
         hidePalette()
@@ -158,11 +158,11 @@ final class FlyKeyController: ObservableObject {
             guard AXUIElementGetPid(element, &owner) == .success, owner == pid else { return }
             AXUIElementSetMessagingTimeout(element, 0.2)
             if AXUIElementPerformAction(element, kAXPressAction as CFString) != .success {
-                errorMessage = "无法执行该菜单项，请重新读取菜单。"
+                errorMessage = L10n.tr("action.unavailable.reload.menus")
             }
         } else if NSWorkspace.shared.frontmostApplication?.processIdentifier == pid,
                   !KeyboardShortcutSimulator.send(entry.shortcut) {
-            errorMessage = "无法模拟快捷键 \(entry.shortcut)。请检查格式或改用菜单项。"
+            errorMessage = L10n.tr("cannot.send.check.shortcut.format.or.use.a", "\(entry.shortcut)")
         }
     }
 
@@ -198,27 +198,27 @@ final class FlyKeyController: ObservableObject {
     }
 
     static let systemShortcuts: [ShortcutEntry] = [
-        ShortcutEntry(id: "system:spotlight", group: "系统", title: "聚焦搜索", shortcut: "⌘ Space", element: nil),
-        ShortcutEntry(id: "system:switcher", group: "系统", title: "切换应用", shortcut: "⌘ ⇥", element: nil),
-        ShortcutEntry(id: "system:lock", group: "系统", title: "锁定屏幕", shortcut: "⌃⌘Q", element: nil),
-        ShortcutEntry(id: "system:screenshot", group: "系统", title: "截图工具", shortcut: "⇧⌘5", element: nil),
-        ShortcutEntry(id: "system:fullscreen", group: "系统", title: "区域截图", shortcut: "⇧⌘4", element: nil),
-        ShortcutEntry(id: "system:emoji", group: "系统", title: "表情与符号", shortcut: "⌃⌘Space", element: nil),
-        ShortcutEntry(id: "system:forcequit", group: "系统", title: "强制退出", shortcut: "⌥⌘Esc", element: nil),
-        ShortcutEntry(id: "system:minimize", group: "系统", title: "最小化窗口", shortcut: "⌘M", element: nil),
-        ShortcutEntry(id: "system:hide", group: "系统", title: "隐藏当前 App", shortcut: "⌘H", element: nil),
-        ShortcutEntry(id: "system:back", group: "切换", title: "反向切换应用", shortcut: "⇧⌘⇥", element: nil),
-        ShortcutEntry(id: "system:window", group: "切换", title: "切换同一应用的窗口", shortcut: "⌘`", element: nil),
-        ShortcutEntry(id: "system:full", group: "窗口", title: "进入或退出全屏", shortcut: "⌃⌘F", element: nil),
-        ShortcutEntry(id: "system:other", group: "窗口", title: "隐藏其他应用", shortcut: "⌥⌘H", element: nil),
-        ShortcutEntry(id: "system:screen", group: "截图", title: "截取整个屏幕", shortcut: "⇧⌘3", element: nil),
-        ShortcutEntry(id: "system:clip", group: "截图", title: "复制选区截图", shortcut: "⌃⇧⌘4", element: nil),
-        ShortcutEntry(id: "system:paste", group: "编辑", title: "粘贴并匹配样式", shortcut: "⌥⇧⌘V", element: nil),
-        ShortcutEntry(id: "system:spaceleft", group: "桌面", title: "上一个桌面", shortcut: "⌃←", element: nil),
-        ShortcutEntry(id: "system:spaceright", group: "桌面", title: "下一个桌面", shortcut: "⌃→", element: nil),
-        ShortcutEntry(id: "system:mc", group: "桌面", title: "调度中心", shortcut: "⌃↑", element: nil),
-        ShortcutEntry(id: "system:expose", group: "桌面", title: "应用窗口", shortcut: "⌃↓", element: nil),
-        ShortcutEntry(id: "system:quit", group: "系统", title: "退出当前 App", shortcut: "⌘Q", element: nil)
+        ShortcutEntry(id: "system:spotlight", group: L10n.tr("system"), title: L10n.tr("spotlight.search"), shortcut: "⌘ Space", element: nil),
+        ShortcutEntry(id: "system:switcher", group: L10n.tr("system"), title: L10n.tr("switch.apps"), shortcut: "⌘ ⇥", element: nil),
+        ShortcutEntry(id: "system:lock", group: L10n.tr("system"), title: L10n.tr("lock.screen"), shortcut: "⌃⌘Q", element: nil),
+        ShortcutEntry(id: "system:screenshot", group: L10n.tr("system"), title: L10n.tr("screenshot.tools"), shortcut: "⇧⌘5", element: nil),
+        ShortcutEntry(id: "system:fullscreen", group: L10n.tr("system"), title: L10n.tr("capture.area"), shortcut: "⇧⌘4", element: nil),
+        ShortcutEntry(id: "system:emoji", group: L10n.tr("system"), title: L10n.tr("emoji.symbols"), shortcut: "⌃⌘Space", element: nil),
+        ShortcutEntry(id: "system:forcequit", group: L10n.tr("system"), title: L10n.tr("force.quit"), shortcut: "⌥⌘Esc", element: nil),
+        ShortcutEntry(id: "system:minimize", group: L10n.tr("system"), title: L10n.tr("minimize.window"), shortcut: "⌘M", element: nil),
+        ShortcutEntry(id: "system:hide", group: L10n.tr("system"), title: L10n.tr("hide.active.app"), shortcut: "⌘H", element: nil),
+        ShortcutEntry(id: "system:back", group: L10n.tr("switch"), title: L10n.tr("switch.apps.in.reverse"), shortcut: "⇧⌘⇥", element: nil),
+        ShortcutEntry(id: "system:window", group: L10n.tr("switch"), title: L10n.tr("cycle.app.windows"), shortcut: "⌘`", element: nil),
+        ShortcutEntry(id: "system:full", group: L10n.tr("windows"), title: L10n.tr("toggle.full.screen"), shortcut: "⌃⌘F", element: nil),
+        ShortcutEntry(id: "system:other", group: L10n.tr("windows"), title: L10n.tr("hide.other.apps"), shortcut: "⌥⌘H", element: nil),
+        ShortcutEntry(id: "system:screen", group: L10n.tr("screenshot"), title: L10n.tr("capture.full.screen"), shortcut: "⇧⌘3", element: nil),
+        ShortcutEntry(id: "system:clip", group: L10n.tr("screenshot"), title: L10n.tr("copy.area.screenshot"), shortcut: "⌃⇧⌘4", element: nil),
+        ShortcutEntry(id: "system:paste", group: L10n.tr("edit"), title: L10n.tr("paste.and.match.style"), shortcut: "⌥⇧⌘V", element: nil),
+        ShortcutEntry(id: "system:spaceleft", group: L10n.tr("desktop"), title: L10n.tr("previous.desktop"), shortcut: "⌃←", element: nil),
+        ShortcutEntry(id: "system:spaceright", group: L10n.tr("desktop"), title: L10n.tr("next.desktop"), shortcut: "⌃→", element: nil),
+        ShortcutEntry(id: "system:mc", group: L10n.tr("desktop"), title: L10n.tr("mission.control"), shortcut: "⌃↑", element: nil),
+        ShortcutEntry(id: "system:expose", group: L10n.tr("desktop"), title: L10n.tr("app.windows"), shortcut: "⌃↓", element: nil),
+        ShortcutEntry(id: "system:quit", group: L10n.tr("system"), title: L10n.tr("quit.active.app"), shortcut: "⌘Q", element: nil)
     ]
 }
 
@@ -319,9 +319,9 @@ struct ShortcutPaletteView: View {
     @State private var selection: String?
     var body: some View {
         VStack(spacing: 0) {
-            QuickSearchHeader(symbol: "keyboard", prompt: "搜索快捷键", query: $search, close: controller.hidePalette) {
+            QuickSearchHeader(symbol: "keyboard", prompt: L10n.tr("search.shortcuts"), query: $search, close: controller.hidePalette) {
                 if controller.readingMenu { ProgressView().controlSize(.small) }
-                Text("双击执行 · Esc 关闭").font(.callout).foregroundStyle(.secondary)
+                Text(L10n.tr("double.click.to.run.esc.to.close")).font(.callout).foregroundStyle(.secondary)
                     .lineLimit(1).truncationMode(.middle).frame(maxWidth: 220, alignment: .trailing)
             }
             Divider()
@@ -350,30 +350,30 @@ struct ShortcutExplorerView: View {
     var body: some View {
         VStack(spacing: 0) {
             HStack {
-                Toggle("双击 ⌘ 呼出 FlyKey", isOn: $controller.isEnabled).toggleStyle(.switch)
+                Toggle(L10n.tr("double.tap.for.flykey"), isOn: $controller.isEnabled).toggleStyle(.switch)
                 Spacer()
                 if controller.isEnabled {
                     Text(controller.currentApplicationName).lineLimit(1).foregroundStyle(.secondary)
                 }
-                Button("查看 TAIO 快捷键") { controller.showPalette() }
+                Button(L10n.tr("view.taio.shortcuts")) { controller.showPalette() }
             }.padding(.horizontal, ToolStyle.inset).padding(.vertical, 12)
             Divider()
             if !controller.isEnabled {
-                ToolEmptyState(title: "FlyKey 尚未启用", symbol: "keyboard",
-                               message: "启用后切到要使用的应用，轻按两次 ⌘ 查看它的菜单快捷键。") {
-                    Button("启用 FlyKey") { controller.isEnabled = true }.buttonStyle(.borderedProminent)
+                ToolEmptyState(title: L10n.tr("flykey.is.off"), symbol: "keyboard",
+                               message: L10n.tr("enable.flykey.switch.apps.and.tap.twice.for")) {
+                    Button(L10n.tr("enable.flykey")) { controller.isEnabled = true }.buttonStyle(.borderedProminent)
                 }
             } else {
-                PermissionInlineBanner(permission: .accessibility, title: "读取应用菜单需要辅助功能权限",
-                                       detail: "授权后，双击 ⌘ 可显示目标应用的菜单和快捷键。")
+                PermissionInlineBanner(permission: .accessibility, title: L10n.tr("reading.menus.requires.accessibility.access"),
+                                       detail: L10n.tr("after.granting.access.double.tap.to.see.menus"))
                 FlyKeyColumns(controller: controller, search: search, interactive: false, selected: $selection)
-                    .searchable(text: $search, placement: .toolbar, prompt: "搜索快捷键")
+                    .searchable(text: $search, placement: .toolbar, prompt: L10n.tr("search.shortcuts"))
             }
         }
         .navigationTitle(AppSection.shortcuts.title)
         .toolbar {
             if controller.isEnabled {
-                Button { showCustomEditor = true } label: { Label("添加自定义", systemImage: "plus") }
+                Button { showCustomEditor = true } label: { Label(L10n.tr("add.custom"), systemImage: "plus") }
             }
         }
         .sheet(isPresented: $showCustomEditor) {
@@ -382,7 +382,7 @@ struct ShortcutExplorerView: View {
                 .frame(width: 480, height: 330)
         }
         .alert("FlyKey", isPresented: Binding(get: { controller.errorMessage != nil }, set: { if !$0 { controller.errorMessage = nil } })) {
-            Button("好") { controller.errorMessage = nil }
+            Button(L10n.tr("ok")) { controller.errorMessage = nil }
         } message: { Text(controller.errorMessage ?? "") }
     }
 }
@@ -399,22 +399,22 @@ private struct CustomShortcutEditorView: View {
     var body: some View {
         NavigationStack {
             Form {
-                TextField("App 名称", text: $appName)
+                TextField(L10n.tr("app.name"), text: $appName)
                 TextField("Bundle ID", text: $appBundleIdentifier)
                     .font(.system(.body, design: .monospaced))
-                TextField("菜单分组", text: $group)
-                TextField("快捷键名称", text: $title)
-                TextField("快捷键，例如 ⇧⌘K", text: $shortcut)
-                Text("支持的修饰键：⌘ Command、⇧ Shift、⌥ Option、⌃ Control。执行时 TAIO 会发送对应组合键。")
+                TextField(L10n.tr("menu.group"), text: $group)
+                TextField(L10n.tr("shortcut.name"), text: $title)
+                TextField(L10n.tr("shortcut.e.g.k"), text: $shortcut)
+                Text(L10n.tr("taio.sends.the.specified.combination.with.command.shift"))
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
             .toolForm()
-            .navigationTitle("添加自定义快捷键")
+            .navigationTitle(L10n.tr("add.custom.shortcut"))
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("取消") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { Button(L10n.tr("cancel")) { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("保存") {
+                    Button(L10n.tr("save")) {
                         controller.addCustomShortcut(
                             appBundleIdentifier: appBundleIdentifier,
                             appName: appName,

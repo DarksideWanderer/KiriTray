@@ -231,7 +231,7 @@ struct LongScreenshotAccumulator {
 
     init(first: CGImage, maximumHeight: Int = 32_000, maximumPixels: Int = 40_000_000) throws {
         guard first.width > 0, first.height > 24, first.height <= maximumHeight,
-              first.width <= maximumPixels / first.height else { throw CaptureError.message("选区超出长截图尺寸上限，请缩小选区。") }
+              first.width <= maximumPixels / first.height else { throw CaptureError.message(L10n.tr("capture.too.large.reduce.the.selection")) }
         previous = first; width = first.width; height = first.height
         self.maximumHeight = maximumHeight; self.maximumPixels = maximumPixels
     }
@@ -267,7 +267,7 @@ struct LongScreenshotAccumulator {
         try Task.checkCancellation()
         guard let context = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
                                       space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else {
-            throw CaptureError.message("长截图内存不足，请缩小选区后重试。")
+            throw CaptureError.message(L10n.tr("insufficient.memory.reduce.the.selection"))
         }
         var y = height
         for piece in pieces {
@@ -277,10 +277,10 @@ struct LongScreenshotAccumulator {
         }
         guard y == previous.height - consumed,
               let tail = previous.cropping(to: CGRect(x: 0, y: consumed, width: width, height: y)) else {
-            throw CaptureError.message("无法生成长截图末段。")
+            throw CaptureError.message(L10n.tr("cannot.render.final.segment"))
         }
         context.draw(tail, in: CGRect(x: 0, y: 0, width: width, height: y))
-        guard let image = context.makeImage() else { throw CaptureError.message("无法生成长截图。") }
+        guard let image = context.makeImage() else { throw CaptureError.message(L10n.tr("cannot.create.scrolling.capture")) }
         return image
     }
 }
@@ -296,7 +296,7 @@ actor LongScreenshotBuffer {
     func output() throws -> (CGImage, Data) {
         let image = try accumulator.render()
         guard let data = NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:]) else {
-            throw CaptureError.message("无法编码长截图。")
+            throw CaptureError.message(L10n.tr("cannot.encode.scrolling.capture"))
         }
         try Task.checkCancellation()
         return (image, data)

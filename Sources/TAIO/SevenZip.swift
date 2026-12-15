@@ -1,7 +1,7 @@
 import Foundation
 
 enum SevenZip {
-    static let missing = ArchiveEngine.Failure(message: "此操作需要 7-Zip。请安装 7zz 或执行 brew install sevenzip 后重试。")
+    static let missing = ArchiveEngine.Failure(message: L10n.tr("requires.7.zip.install.7zz.or.run.brew"))
     static var tool: String? { ArchiveEngine.executable(["7zz", "7z"]) }
 
     static func create(items: [URL], to destination: URL, keepParent: Bool,
@@ -10,7 +10,7 @@ enum SevenZip {
             guard let tool else { throw missing }
             guard let first = items.first, (0...102400).contains(volumeMB),
                   Set(items.map { $0.lastPathComponent.lowercased() }).count == items.count else {
-                throw ArchiveEngine.Failure(message: "请检查分卷大小及所选项目是否重名。")
+                throw ArchiveEngine.Failure(message: L10n.tr("check.part.size.and.duplicate.names"))
             }
             let fm = FileManager.default
             let split = volumeMB > 0
@@ -19,7 +19,7 @@ enum SevenZip {
             let target = split ? destination.appendingPathExtension("parts") : destination
             guard !fm.fileExists(atPath: destination.path),
                   !items.contains(where: { FinderFileOperations.isInside(target, directory: $0) }) else {
-                throw ArchiveEngine.Failure(message: "请使用新名称，并将归档放在源文件夹外。")
+                throw ArchiveEngine.Failure(message: L10n.tr("use.a.new.name.outside.the.source.folder"))
             }
             for item in items { try await FinderFileOperations.prepareCloudRead(item) }
             let published = try await ArchiveEngine.stage(target) { work, result in
@@ -51,7 +51,7 @@ enum SevenZip {
                 try await ArchiveEngine.run(tool, arguments: args, directory: cwd, password: password)
                 let firstPart = split ? archive.appendingPathExtension("001") : archive
                 guard FileSnapshot(firstPart)?.singleFile == true else {
-                    throw ArchiveEngine.Failure(message: "没有生成完整的 7Z 归档。")
+                    throw ArchiveEngine.Failure(message: L10n.tr("incomplete.7z.archive"))
                 }
                 if !password.isEmpty {
                     // Fail closed if the installed engine ignored the password
@@ -60,7 +60,7 @@ enum SevenZip {
                     try await list(firstPart, into: listing, password: password, tool: tool)
                     let entries = try String(contentsOf: listing, encoding: .utf8)
                     guard entries.contains("Encrypted = +"), entries.contains("7zAES") else {
-                        throw ArchiveEngine.Failure(message: "无法确认 7Z 文件内容已加密，未保存归档。")
+                        throw ArchiveEngine.Failure(message: L10n.tr("7z.encryption.unverified.archive.not.saved"))
                     }
                 }
             }
@@ -72,7 +72,7 @@ enum SevenZip {
         try await ArchiveEngine.run(tool, arguments: ["l", "-ba", "-slt", "-sccUTF-8", "--", source.path],
                                     output: output, password: password)
         guard let size = FileSnapshot(output)?.bytes, size <= 32 * 1024 * 1024 else {
-            throw ArchiveEngine.Failure(message: "归档清单过大，请分批处理。")
+            throw ArchiveEngine.Failure(message: L10n.tr("listing.too.large.process.in.batches"))
         }
     }
 
@@ -87,15 +87,15 @@ enum SevenZip {
             if line.hasPrefix("Path = ") {
                 let path = String(line.dropFirst(7))
                 guard ArchiveEngine.validEntry(path), paths.insert(path).inserted else {
-                    throw ArchiveEngine.Failure(message: "归档含重复或无效路径，未解压。")
+                    throw ArchiveEngine.Failure(message: L10n.tr("duplicate.or.invalid.paths.extraction.blocked"))
                 }
             }
             if line.hasPrefix("Symbolic Link = ") || line.hasPrefix("Hard Link = ") ||
                 (line.hasPrefix("Attributes = ") && line.contains(" l")) {
-                throw ArchiveEngine.Failure(message: "外部归档包含链接，请先检查归档内容。")
+                throw ArchiveEngine.Failure(message: L10n.tr("archive.contains.links.review.contents.first"))
             }
         }
-        guard !paths.isEmpty else { throw ArchiveEngine.Failure(message: "未读到有效的归档目录。") }
+        guard !paths.isEmpty else { throw ArchiveEngine.Failure(message: L10n.tr("no.valid.archive.listing")) }
         try await ArchiveEngine.run(tool, arguments: ["x", "-sccUTF-8", "-aos", "-mmt=2", "-o\(output.path)", "--", source.path],
                                     password: password)
     }

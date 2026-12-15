@@ -19,11 +19,11 @@ final class FinderFileAccess: ObservableObject {
     @discardableResult func authorize(suggested: URL? = nil) -> URL? {
         let panel = NSOpenPanel()
         panel.canChooseDirectories = true; panel.canChooseFiles = false
-        panel.directoryURL = suggested; panel.prompt = "授权此目录"
-        panel.message = "选择允许 TAIO 新建、复制或移动文件的目录。iCloud Drive、外接盘和其他云盘请分别选择对应目录。"
+        panel.directoryURL = suggested; panel.prompt = L10n.tr("authorize.folder")
+        panel.message = L10n.tr("choose.where.taio.can.create.copy.or.move")
         guard panel.runModal() == .OK, let url = panel.url else { return nil }
-        do { try remember(url); message = "已保存目录授权：\(url.path)"; return url }
-        catch { message = "无法保存目录授权：\(error.localizedDescription)"; return nil }
+        do { try remember(url); message = L10n.tr("folder.access.saved", "\(url.path)"); return url }
+        catch { message = L10n.tr("cannot.save.folder.access", "\(error.localizedDescription)"); return nil }
     }
     func remember(_ url: URL) throws {
         let started = url.startAccessingSecurityScopedResource()
@@ -36,12 +36,12 @@ final class FinderFileAccess: ObservableObject {
     func remove(_ grant: FinderFolderGrant) { grants.removeAll { $0.id == grant.id }; persist() }
     func status(_ grant: FinderFolderGrant) -> String {
         var stale = false
-        guard let url = try? URL(resolvingBookmarkData: grant.bookmark, options: [.withSecurityScope, .withoutUI], relativeTo: nil, bookmarkDataIsStale: &stale) else { return "授权无法解析，请重新选择目录" }
+        guard let url = try? URL(resolvingBookmarkData: grant.bookmark, options: [.withSecurityScope, .withoutUI], relativeTo: nil, bookmarkDataIsStale: &stale) else { return L10n.tr("invalid.grant.select.the.folder.again") }
         let started = url.startAccessingSecurityScopedResource()
         defer { if started { url.stopAccessingSecurityScopedResource() } }
-        if stale { return "授权已过期，请重新选择目录" }
-        guard FileManager.default.fileExists(atPath: url.path) else { return "目录未挂载或暂时不可用" }
-        return FileManager.default.isWritableFile(atPath: url.path) ? "目录可写（云端同步状态由提供商管理）" : "当前不可写，请检查磁盘及系统权限"
+        if stale { return L10n.tr("grant.expired.select.the.folder.again") }
+        guard FileManager.default.fileExists(atPath: url.path) else { return L10n.tr("folder.unmounted.or.unavailable") }
+        return FileManager.default.isWritableFile(atPath: url.path) ? L10n.tr("writable.provider.manages.cloud.sync") : L10n.tr("cannot.write.check.disk.and.system.access")
     }
     private func persist() {
         if let data = try? JSONEncoder().encode(grants) { UserDefaults.standard.set(data, forKey: key) }
@@ -139,17 +139,17 @@ enum FinderFileOperations {
             if try fresh.resourceValues(forKeys: keys).ubiquitousItemDownloadingStatus != .notDownloaded { return }
             try await Task.sleep(for: .milliseconds(500))
         }
-        throw NSError(domain: "TAIO.Finder", code: 1, userInfo: [NSLocalizedDescriptionKey: "云端文件尚未下载完成。请检查网络，在 Finder 下载后重试。"])
+        throw NSError(domain: "TAIO.Finder", code: 1, userInfo: [NSLocalizedDescriptionKey: L10n.tr("cloud.download.incomplete.check.your.connection.and.download")])
     }
     static func explain(_ error: Error, path: String) -> String {
         let error = error as NSError
         if error.domain == NSCocoaErrorDomain && [NSFileReadNoPermissionError, NSFileWriteNoPermissionError].contains(error.code) {
-            return "无法访问：\(path)\n请在超级右键设置中授权此目录；受保护目录还可能需要系统的文件与文件夹或完整磁盘访问权限。"
+            return L10n.tr("access.denied.grant.folder.access.in.context.menu", "\(path)")
         }
-        if error.domain == NSCocoaErrorDomain && error.code == NSFileWriteVolumeReadOnlyError { return "磁盘是只读的，无法写入：\(path)" }
-        if error.domain == NSCocoaErrorDomain && [NSFileNoSuchFileError, NSFileReadNoSuchFileError].contains(error.code) { return "文件或目录已不存在，或磁盘未挂载：\(path)" }
-        if error.domain == NSCocoaErrorDomain && error.code == NSFileWriteOutOfSpaceError { return "磁盘空间不足：\(path)" }
-        if error.domain == NSCocoaErrorDomain && error.code == NSFileWriteFileExistsError { return "目标已存在，未覆盖原文件：\(path)" }
+        if error.domain == NSCocoaErrorDomain && error.code == NSFileWriteVolumeReadOnlyError { return L10n.tr("read.only.disk", "\(path)") }
+        if error.domain == NSCocoaErrorDomain && [NSFileNoSuchFileError, NSFileReadNoSuchFileError].contains(error.code) { return L10n.tr("missing.file.folder.or.mount", "\(path)") }
+        if error.domain == NSCocoaErrorDomain && error.code == NSFileWriteOutOfSpaceError { return L10n.tr("disk.full", "\(path)") }
+        if error.domain == NSCocoaErrorDomain && error.code == NSFileWriteFileExistsError { return L10n.tr("destination.exists.original.kept", "\(path)") }
         return "\(path)\n\(error.localizedDescription)"
     }
 }

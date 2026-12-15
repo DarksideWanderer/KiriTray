@@ -1,0 +1,11 @@
+"NSAppleEventsUsageDescription" = "用于你主动触发的 Finder 右键功能，读取选中文件、当前目录和刷新隐藏文件显示，以及系统快捷动作。";
+"NSAudioCaptureUsageDescription" = "用于录屏时录制系统声音，以及在你启用应用混音后实时调节所选应用的声音。混音不会保存录音。";
+"NSBluetoothAlwaysUsageDescription" = "用于显示附近蓝牙设备和电池状态，不会主动连接未知设备。";
+"NSBluetoothPeripheralUsageDescription" = "用于显示附近蓝牙设备和电池状态，不会主动连接未知设备。";
+"NSDesktopFolderUsageDescription" = "用于你主动选择或整理的桌面文件。";
+"NSDocumentsFolderUsageDescription" = "用于你主动选择或整理的文稿文件。";
+"NSDownloadsFolderUsageDescription" = "用于你主动选择或整理的下载文件。";
+"NSMicrophoneUsageDescription" = "在你开启录屏麦克风选项时录制声音。";
+"NSNetworkVolumesUsageDescription" = "用于你主动选择的网络与云盘目录的文件操作和空间扫描。";
+"NSRemovableVolumesUsageDescription" = "用于你主动选择的外接磁盘文件的新建、复制、移动和空间扫描。";
+"NSScreenCaptureUsageDescription" = "TAIO 需要访问屏幕以截取你选择的区域、窗口或显示器。";

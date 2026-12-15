@@ -7,7 +7,7 @@ final class ClamshellSleepController: ObservableObject {
     static let shared = ClamshellSleepController()
     @Published private(set) var isEnabled = false
     @Published private(set) var isBusy = false
-    @Published private(set) var status = "已关闭"
+    @Published private(set) var status = L10n.tr("off")
     @Published var errorMessage: String?
     private var lease: PowerLeaseFile?
     private var leaseURL: URL?
@@ -21,10 +21,10 @@ final class ClamshellSleepController: ObservableObject {
         if isEnabled { stop(); return }
         guard !isBusy else { return }
         let alert = NSAlert()
-        alert.messageText = "开启合盖不休眠？"
-        alert.informativeText = "接电和电池供电均生效，会增加耗电。此功能会暂时禁止系统休眠（也包括手动休眠），不阻止关机。开启需要管理员授权并安装休眠恢复辅助组件；关闭开关、退出 TAIO 或心跳中断后会恢复。合盖运行时请保持通风。"
-        alert.addButton(withTitle: "开启并授权")
-        alert.addButton(withTitle: "取消")
+        alert.messageText = L10n.tr("keep.awake.with.lid.closed")
+        alert.informativeText = L10n.tr("uses.more.power.on.battery.and.ac.prevents")
+        alert.addButton(withTitle: L10n.tr("enable.and.authorize"))
+        alert.addButton(withTitle: L10n.tr("cancel"))
         guard alert.runModal() == .alertFirstButtonReturn else { return }
         start()
     }
@@ -32,7 +32,7 @@ final class ClamshellSleepController: ObservableObject {
     private func start() {
         do {
             guard let helper = Bundle.main.url(forAuxiliaryExecutable: "TAIOPowerHelper") else {
-                throw PowerLeaseError.message("当前应用包缺少电源辅助组件，请重新打包")
+                throw PowerLeaseError.message(L10n.tr("power.helper.missing.rebuild.the.app"))
             }
             let url = FileManager.default.temporaryDirectory.appendingPathComponent("taio-power-\(UUID().uuidString).lease")
             let file = try PowerLeaseFile(path: url.path, owner: getuid(), create: true)
@@ -45,7 +45,7 @@ final class ClamshellSleepController: ObservableObject {
             heartbeat.setEventHandler { file.heartbeat() }
             heartbeat.resume()
             heartbeatTimer = heartbeat
-            isBusy = true; stopping = false; status = "等待管理员授权"; errorMessage = nil
+            isBusy = true; stopping = false; status = L10n.tr("waiting.for.administrator.approval"); errorMessage = nil
             deadline = Date().addingTimeInterval(180)
             let installed = "/Library/PrivilegedHelperTools/com.darkside.TAIO.PowerLease"
             let commands = [
@@ -66,8 +66,8 @@ final class ClamshellSleepController: ObservableObject {
                     self.authorization = nil
                     if process.terminationStatus != 0 {
                         let message = String(decoding: data, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
-                        self.fail(message.isEmpty ? "管理员授权未完成，未开启合盖不休眠" : message)
-                    } else if !self.isEnabled { self.status = "正在开启合盖不休眠" }
+                        self.fail(message.isEmpty ? L10n.tr("not.enabled.administrator.approval.incomplete") : message)
+                    } else if !self.isEnabled { self.status = L10n.tr("enabling.closed.lid.mode") }
                 }
             }
             authorization = process
@@ -83,28 +83,28 @@ final class ClamshellSleepController: ObservableObject {
         let result = lease.readStatus()
         if result.hasPrefix("error:") { fail(String(result.dropFirst(6))); return }
         if result == "stopped" {
-            cleanup(); isEnabled = false; isBusy = false; status = "已关闭，正常休眠已恢复"
+            cleanup(); isEnabled = false; isBusy = false; status = L10n.tr("off.sleep.restored")
             return
         }
         if stopping {
             if let deadline, Date() > deadline {
-                errorMessage = "辅助组件尚未确认恢复休眠；正在继续等待恢复，请勿把电脑放入包内。"
+                errorMessage = L10n.tr("sleep.restoration.unconfirmed.keep.the.computer.out.of")
                 self.deadline = nil
             }
             return
         }
         if result == "active" {
-            isEnabled = true; isBusy = false; status = "已开启 · 电池和接电均生效"
+            isEnabled = true; isBusy = false; status = L10n.tr("on.battery.and.ac")
             deadline = nil
         } else if let deadline, Date() > deadline {
-            fail("开启超时，已结束会话；辅助组件会恢复正常休眠")
+            fail(L10n.tr("timed.out.session.ended.the.helper.will.restore"))
             return
         }
     }
 
     func stop() {
         guard lease != nil else { return }
-        stopping = true; isBusy = true; status = "正在恢复正常休眠"
+        stopping = true; isBusy = true; status = L10n.tr("restoring.sleep")
         heartbeatTimer?.cancel(); heartbeatTimer = nil
         deadline = Date().addingTimeInterval(20)
         if let leaseURL { try? FileManager.default.removeItem(at: leaseURL) }
@@ -119,8 +119,16 @@ final class ClamshellSleepController: ObservableObject {
 
     private func fail(_ message: String) {
         cleanup(); isEnabled = false; isBusy = false
-        status = "未开启或会话已中断"; errorMessage = message
+        status = L10n.tr("inactive.or.interrupted"); errorMessage = Self.localizedError(message)
     }
+    nonisolated static func localizedError(_ message: String) -> String {
+        var result = message.trimmingCharacters(in: .whitespacesAndNewlines)
+        for issue in PowerIssue.allCases where result.contains(issue.rawValue) {
+            result = result.replacingOccurrences(of: issue.rawValue, with: L10n.tr(issue.rawValue))
+        }
+        return result
+    }
+
     private func cleanup() {
         if let leaseURL { try? FileManager.default.removeItem(at: leaseURL) }
         heartbeatTimer?.cancel(); heartbeatTimer = nil

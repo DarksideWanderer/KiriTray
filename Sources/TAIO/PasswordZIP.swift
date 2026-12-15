@@ -5,9 +5,9 @@ import Foundation
 /// terminal prompts or preference storage. Publish only after a full read.
 enum PasswordZIP {
     private static let chunk = 128 * 1024
-    private static let invalid = ArchiveEngine.Failure(message: "ZIP 归档损坏或格式不受支持。")
-    private static let wrong = ArchiveEngine.Failure(message: "密码错误或 ZIP 内容损坏，未解压。")
-    private static let unsupported = ArchiveEngine.Failure(message: "无法创建 AES-256 加密 ZIP，未生成普通归档。")
+    private static let invalid = ArchiveEngine.Failure(message: L10n.tr("corrupt.or.unsupported.zip"))
+    private static let wrong = ArchiveEngine.Failure(message: L10n.tr("wrong.password.or.damaged.zip.nothing.extracted"))
+    private static let unsupported = ArchiveEngine.Failure(message: L10n.tr("aes.256.zip.failed.no.plain.archive.created"))
 
     static func create(items: [URL], to destination: URL, password: String,
                        level: Int, keepParent: Bool) async throws -> URL {
@@ -15,7 +15,7 @@ enum PasswordZIP {
             guard !items.isEmpty, !password.isEmpty, !password.utf8.contains(0) else { throw unsupported }
             guard Set(items.map { $0.lastPathComponent.lowercased() }).count == items.count,
                   !items.contains(where: { FinderFileOperations.isInside(destination, directory: $0) }) else {
-                throw ArchiveEngine.Failure(message: "请避免选择同名项目或将归档保存到源文件夹中。")
+                throw ArchiveEngine.Failure(message: L10n.tr("avoid.duplicate.names.and.saving.inside.the.source"))
             }
             for item in items { try await FinderFileOperations.prepareCloudRead(item) }
             return try await ArchiveEngine.stage(destination) { _, result in
@@ -37,7 +37,7 @@ enum PasswordZIP {
         func add(_ url: URL, as name: String) throws {
             try Task.checkCancellation()
             guard ArchiveEngine.validEntry(name), let info = FileSnapshot(url), let entry = archive_entry_new() else {
-                throw ArchiveEngine.Failure(message: "加密 ZIP 只支持可读取的普通文件和文件夹，不支持链接或特殊文件。")
+                throw ArchiveEngine.Failure(message: L10n.tr("encrypted.zip.accepts.readable.regular.files.and.folders"))
             }
             defer { archive_entry_free(entry) }
             archive_entry_set_pathname(entry, name)
@@ -57,7 +57,7 @@ enum PasswordZIP {
                     else { throw unsupported }
                     total += Int64(data.count)
                 }
-                guard total == info.bytes && FileSnapshot(url) == info else { throw ArchiveEngine.Failure(message: "压缩期间源文件发生变化。") }
+                guard total == info.bytes && FileSnapshot(url) == info else { throw ArchiveEngine.Failure(message: L10n.tr("source.changed.during.compression")) }
                 files += 1
             }
             guard archive_write_finish_entry(writer) == 0 else { throw unsupported }
@@ -76,7 +76,7 @@ enum PasswordZIP {
                                                                errorHandler: { _, _ in unreadable = true; return false })
             else { throw CocoaError(.fileReadNoPermission) }
             for case let file as URL in children {
-                guard file.path.hasPrefix(base.path + "/") else { throw ArchiveEngine.Failure(message: "无法确认源文件的相对路径。") }
+                guard file.path.hasPrefix(base.path + "/") else { throw ArchiveEngine.Failure(message: L10n.tr("cannot.verify.relative.path")) }
                 let relative = String(file.path.dropFirst(base.path.count + 1))
                 try add(file, as: include ? item.lastPathComponent + "/" + relative : relative)
             }
@@ -115,14 +115,14 @@ enum PasswordZIP {
     }
 
     static func extract(_ source: URL, to output: URL, password: String) throws {
-        guard !password.isEmpty else { throw ArchiveEngine.Failure(message: "此 ZIP 已加密，请填写密码后重新解压。") }
+        guard !password.isEmpty else { throw ArchiveEngine.Failure(message: L10n.tr("encrypted.zip.enter.password.and.retry")) }
         var buffer = [UInt8](repeating: 0, count: chunk)
         try visit(source, password: password) { reader, entry in
             let kind = archive_entry_filetype(entry)
             guard let raw = archive_entry_pathname(entry), let name = String(validatingUTF8: raw),
                   ArchiveEngine.validEntry(name), archive_entry_hardlink(entry) == nil,
                   kind == S_IFREG || kind == S_IFDIR else {
-                throw ArchiveEngine.Failure(message: "加密归档含无效路径、链接或特殊文件，未解压。")
+                throw ArchiveEngine.Failure(message: L10n.tr("invalid.path.link.or.special.file.in.encrypted"))
             }
             let url = output.appendingPathComponent(name)
             let folder = kind == S_IFDIR ? url : url.deletingLastPathComponent()

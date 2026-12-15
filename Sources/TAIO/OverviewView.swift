@@ -10,7 +10,7 @@ struct OverviewView: View {
                 VStack(alignment: .leading, spacing: 18) {
                     ForEach(ToolGroup.allCases) { group in
                         VStack(alignment: .leading, spacing: 10) {
-                            Text(group.rawValue).font(.title3.weight(.semibold)).accessibilityAddTraits(.isHeader)
+                            Text(group.title).font(.title3.weight(.semibold)).accessibilityAddTraits(.isHeader)
                             LazyVGrid(columns: columns(width: geometry.size.width), spacing: 12) {
                                 ForEach(group.sections) { section in
                                     ToolCard(section: section) { selection = section }

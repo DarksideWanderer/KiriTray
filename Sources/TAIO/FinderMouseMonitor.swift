@@ -83,7 +83,7 @@ final class FinderMouseMonitor: @unchecked Sendable {
                                           userInfo: Unmanaged.passUnretained(self).toOpaque()),
               let source = CFMachPortCreateRunLoopSource(kCFAllocatorDefault, port, 0) else {
             lock.lock(); let current = generation == expected; if current { running = false }; lock.unlock()
-            if current { onStatus("需要辅助功能／输入监控权限，请重新开关备用入口重试") }
+            if current { onStatus(L10n.tr("grant.accessibility.and.input.monitoring.then.toggle.the")) }
             return
         }
         let loop = CFRunLoopGetCurrent()!
@@ -93,7 +93,7 @@ final class FinderMouseMonitor: @unchecked Sendable {
         lock.unlock()
         CFRunLoopAddSource(loop, source, .commonModes)
         CGEvent.tapEnable(tap: port, enable: true)
-        onStatus("备用右键入口已就绪")
+        onStatus(L10n.tr("fallback.menu.ready"))
         logger.info("Mouse-only event tap started on dedicated run loop")
         CFRunLoopRun()
         CGEvent.tapEnable(tap: port, enable: false)
@@ -107,7 +107,7 @@ final class FinderMouseMonitor: @unchecked Sendable {
             // Fail closed. In particular, do not immediately re-enable a tap
             // that WindowServer has disabled while the UI is overloaded.
             logger.error("Mouse event tap disabled by system: \(type.rawValue)")
-            onStatus("系统已暂停备用右键监听；原生 Finder 菜单仍可用，请重新开关备用入口重试")
+            onStatus(L10n.tr("fallback.paused.by.macos.toggle.to.retry.finder"))
             CFRunLoopStop(CFRunLoopGetCurrent())
             return Unmanaged.passUnretained(event)
         }

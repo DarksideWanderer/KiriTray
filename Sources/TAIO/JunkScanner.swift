@@ -33,7 +33,16 @@ struct FileSnapshot: Hashable, Sendable {
 }
 
 enum JunkKind: String, CaseIterable, Identifiable, Sendable {
-    case cache = "缓存", log = "日志", temporary = "临时文件", residual = "疑似残留"
+    case cache, log, temporary, residual
+
+    var title: String {
+        switch self {
+        case .cache: L10n.tr("caches")
+        case .log: L10n.tr("logs")
+        case .temporary: L10n.tr("temporary.files")
+        case .residual: L10n.tr("possible.leftovers")
+        }
+    }
     var id: Self { self }
 }
 
@@ -220,7 +229,7 @@ enum JunkScanner {
         var result = TrashResult()
         for item in items {
             guard item.isCurrent() else {
-                result.failed.append("\(item.url.lastPathComponent) 已变化，请重新扫描")
+                result.failed.append(L10n.tr("changed.scan.again", "\(item.url.lastPathComponent)"))
                 continue
             }
             do { try move(item.url); result.moved.insert(item.id) }

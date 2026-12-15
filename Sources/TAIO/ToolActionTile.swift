@@ -165,9 +165,9 @@ struct QuickSearchHeader<Trailing: View>: View {
             ToolGlyph(symbol: symbol, size: 26)
             TextField(prompt, text: $query).textFieldStyle(.plain).font(.title3)
             trailing
-            Button("关闭", systemImage: "xmark.circle.fill", action: close)
+            Button(L10n.tr("close"), systemImage: "xmark.circle.fill", action: close)
                 .labelStyle(.iconOnly).buttonStyle(.plain).foregroundStyle(.secondary)
-                .frame(width: 22, height: 22).help("关闭 (Esc)")
+                .frame(width: 22, height: 22).help(L10n.tr("close.esc"))
         }.padding(14)
     }
 }

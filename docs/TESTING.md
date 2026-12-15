@@ -10,6 +10,12 @@ codesign --verify --deep --strict --verbose .build/preview/TAIO.app
 
 没有安装 7-Zip 时，依赖它的测试会跳过。需要完整归档覆盖时先确认 `7zz` 或 `7z` 可用，再运行 `swift test --filter SevenZipTests`。macOS 的权限、硬件状态和第三方应用会影响实机结果，不能用单测数量推算可用率。
 
+## 多语言检查
+
+运行 `swift test --filter LocalizationTests` 核对五种语言的键、占位符、权限用途、Finder 菜单及旧配置兼容性。主应用资源位于 `Sources/TAIO/Localization`，权限提示在 `Resources`，Finder 扩展独立加载 `Extensions/TAIOFinderSync` 下的资源。共用菜单的翻译需要保持一致。格式参数使用带序号的字符串占位符，如 `%1$@` 和 `%2$@`，可按语序调整位置。
+
+实机检查时逐一选择语言，退出并重开 TAIO，检查最小窗口、菜单栏面板、录屏选区、长截图工具栏和 Finder 原生菜单。确认自定义路径、菜单栏排列和快捷键不变。最后恢复「跟随系统」。系统授权对话框的语言由 macOS 决定。
+
 ## 交互回归
 
 真实桌面测试前先保存工作，退出其他 TAIO 实例，检查同类软件和 Finder 扩展是否干扰。可运行只读检查 `Scripts/UITests/check-isolation.sh all`。仅在隔离环境手动运行 [交互样本](../Scripts/UITests)，其中部分会移动指针、发送按键、打开测试窗口或请求系统权限。
@@ -33,7 +39,7 @@ mkdir -p .build/checks
 xcrun swiftc -O -parse-as-library Scripts/UITests/SoundMixCheck.swift \
   Sources/TAIO/AudioHardware.swift Sources/TAIO/SoundStore.swift \
   Sources/TAIO/SoundCatalog.swift Sources/TAIO/BackgroundWork.swift \
-  Sources/TAIO/AppMixer.swift -o .build/checks/SoundMixCheck
+  Sources/TAIO/AppMixer.swift Sources/TAIO/Localization.swift -o .build/checks/SoundMixCheck
 .build/checks/SoundMixCheck
 ```
 
