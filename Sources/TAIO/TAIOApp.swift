@@ -2,6 +2,13 @@ import SwiftUI
 
 #if !TAIO_CAPTURE_ISOLATION
 @main
+enum TAIOEntry {
+    @MainActor static func main() {
+        if Bundle.main.bundleURL.pathExtension == "xpc" { WorkerService.main() }
+        TAIOApp.main()
+    }
+}
+
 struct TAIOApp: App {
     @NSApplicationDelegateAdaptor(TAIOAppDelegate.self) private var appDelegate
     private var services: TAIOAppServices { .shared }

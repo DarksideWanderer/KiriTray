@@ -2,7 +2,7 @@ import AppKit
 
 /// Keep identity and timestamps from the scan. A replacement at the same path
 /// is never implicitly included in the user's confirmation.
-struct FileSnapshot: Hashable, Sendable {
+struct FileSnapshot: Hashable, Sendable, Codable {
     let device: dev_t
     let inode: ino_t
     let modified: Int
@@ -38,7 +38,7 @@ extension FileSnapshot {
     }
 }
 
-enum JunkKind: Int, CaseIterable, Identifiable, Sendable {
+enum JunkKind: Int, CaseIterable, Identifiable, Sendable, Codable {
     case cache, browser, log, temporary, developer, installer, residual, system, trash
 
     var title: String {
@@ -70,7 +70,7 @@ enum JunkKind: Int, CaseIterable, Identifiable, Sendable {
     var id: Self { self }
 }
 
-enum JunkRisk: Int, CaseIterable, Sendable {
+enum JunkRisk: Int, CaseIterable, Sendable, Codable {
     case recommended, review, protected
 
     var title: String {
@@ -82,7 +82,7 @@ enum JunkRisk: Int, CaseIterable, Sendable {
     }
 }
 
-enum JunkReason: Int, Sendable {
+enum JunkReason: Int, Sendable, Codable {
     case stale, manual, recent, running, sensitive, readOnly, package
 
     var risk: JunkRisk {
@@ -105,12 +105,12 @@ enum JunkReason: Int, Sendable {
     }
 }
 
-struct JunkGroup: Hashable, Sendable {
+struct JunkGroup: Hashable, Sendable, Codable {
     let kind: JunkKind
     let owner: String
 }
 
-struct JunkSize: Sendable, Equatable {
+struct JunkSize: Sendable, Equatable, Codable {
     var count = 0
     var bytes: Int64 = 0
 
@@ -120,7 +120,7 @@ struct JunkSize: Sendable, Equatable {
     }
 }
 
-struct JunkSummary: Sendable {
+struct JunkSummary: Sendable, Codable {
     var total = JunkSize()
     var risks = [JunkRisk: JunkSize]()
     var recommended: JunkSize { risks[.recommended, default: JunkSize()] }
@@ -131,7 +131,7 @@ struct JunkSummary: Sendable {
     }
 }
 
-struct JunkCandidate: Identifiable, Sendable {
+struct JunkCandidate: Identifiable, Sendable, Codable {
     let path: String
     let root: URL
     let group: JunkGroup
@@ -147,7 +147,7 @@ struct JunkCandidate: Identifiable, Sendable {
     }
 }
 
-struct JunkReport: Sendable {
+struct JunkReport: Sendable, Codable {
     var items: [JunkCandidate] = []
     var unreadable = 0
     var activityUnavailable = false
@@ -208,7 +208,7 @@ struct JunkReport: Sendable {
 }
 
 enum JunkScanner {
-    struct Progress: Sendable {
+    struct Progress: Sendable, Codable {
         let scanned: Int
         let matches: Int
         let bytes: Int64

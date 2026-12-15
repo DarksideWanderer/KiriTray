@@ -6,7 +6,7 @@ private struct DiskFileID: Hashable {
     let inode: ino_t
 }
 
-struct DiskStamp: Equatable, Sendable {
+struct DiskStamp: Equatable, Codable, Sendable {
     let device: dev_t
     let inode: ino_t
     let changed: Int
@@ -93,9 +93,9 @@ final class DiskScanner: ObservableObject {
     private var scanTask: Task<Void, Never>?
     private var scanID = UUID()
     private var scanBookmarks: [Data] = []
-    private let scanDirectory: @Sendable (URL) throws -> (DiskNode, Int)
+    private let scanDirectory: (@Sendable (URL) throws -> (DiskNode, Int))?
 
-    init(scanDirectory: @escaping @Sendable (URL) throws -> (DiskNode, Int) = { try DiskScanner.scanSynchronously($0) }) {
+    init(scanDirectory: (@Sendable (URL) throws -> (DiskNode, Int))? = nil) {
         self.scanDirectory = scanDirectory
     }
 
@@ -118,10 +118,15 @@ final class DiskScanner: ObservableObject {
         let scanDirectory = self.scanDirectory
         scanTask = Task {
             do {
-                let result = try await BackgroundWork.run {
-                    let lease = FinderAccessLease(bookmarks: bookmarks)
-                    defer { withExtendedLifetime(lease) {} }
-                    return try scanDirectory(url)
+                let result: (DiskNode, Int)
+                if let scanDirectory {
+                    result = try await BackgroundWork.run {
+                        let lease = FinderAccessLease(bookmarks: bookmarks)
+                        defer { withExtendedLifetime(lease) {} }
+                        return try scanDirectory(url)
+                    }
+                } else {
+                    result = try await FileWorkers.disk(url, bookmarks: bookmarks)
                 }
                 guard scanID == id, !Task.isCancelled else { return }
                 scanBookmarks = bookmarks
@@ -197,18 +202,22 @@ final class DiskScanner: ObservableObject {
         }
     }
 
-    nonisolated static func scanSynchronously(_ url: URL) throws -> (DiskNode, Int) {
+    nonisolated static func scanSynchronously(_ url: URL, pulse: () -> Void = {}) throws -> (DiskNode, Int) {
         var inaccessible = 0
         var links = Set<DiskFileID>()
         let canonical = url.path == "/" ? url : url.deletingLastPathComponent().resolvingSymlinksInPath()
             .appending(path: url.lastPathComponent, directoryHint: .notDirectory)
-        let node = try buildNode(at: canonical, inaccessible: &inaccessible, links: &links)
+        var next = ContinuousClock.now + .seconds(1)
+        let node = try buildNode(at: canonical, inaccessible: &inaccessible, links: &links) {
+            if ContinuousClock.now >= next { pulse(); next = .now + .seconds(1) }
+        }
         return (node, inaccessible)
     }
 
     nonisolated private static func buildNode(at url: URL, inaccessible: inout Int,
-                                              links: inout Set<DiskFileID>) throws -> DiskNode {
+                                              links: inout Set<DiskFileID>, pulse: () -> Void) throws -> DiskNode {
         try Task.checkCancellation()
+        pulse()
         var info = stat()
         guard lstat(url.path, &info) == 0 else {
             inaccessible += 1
@@ -239,7 +248,7 @@ final class DiskScanner: ObservableObject {
         var children: [DiskNode] = []
         children.reserveCapacity(contents.count)
         for child in contents {
-            do { children.append(try buildNode(at: child, inaccessible: &inaccessible, links: &links)) }
+            do { children.append(try buildNode(at: child, inaccessible: &inaccessible, links: &links, pulse: pulse)) }
             catch is CancellationError { throw CancellationError() }
             catch { continue }
         }

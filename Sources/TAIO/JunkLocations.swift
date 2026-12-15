@@ -2,7 +2,7 @@ import Foundation
 
 /// Discover a bounded set of cache directories. Never descend into an entire
 /// profile, container, Application Support tree or home folder looking for junk.
-struct JunkLocations {
+struct JunkLocations: Codable, Sendable {
     var home = FileManager.default.homeDirectoryForCurrentUser
     var temporary = FileManager.default.temporaryDirectory.resolvingSymlinksInPath()
     var sharedLibrary = URL(fileURLWithPath: "/Library", isDirectory: true)

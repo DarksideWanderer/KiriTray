@@ -1312,6 +1312,9 @@
 "windows.multiple.per.app" = "不同視窗（同一應用程式可出現多次）";
 "wired" = "有線";
 "without.access.taio.still.shows.apps.and.memory" = "沒有權限時 TAIO 仍可顯示應用程式和記憶體，但不會執行“無可見視窗時退出”，避免誤操作。";
+"worker.disconnected" = "服務已中斷，請重試。";
+"worker.stopped" = "服務已停止。";
+"worker.timeout" = "服務沒有回應，已停止。請重試。";
 "works.on.ac.or.battery.and.stays.active" = "接電和電池供電均可手動開啓。關閉主視窗後繼續生效；關閉開關或退出 TAIO 後恢復睡眠。需要管理員授權。";
 "writable.provider.manages.cloud.sync" = "目錄可寫（雲端同步狀態由提供商管理）";
 "write" = "寫入 %1$@";

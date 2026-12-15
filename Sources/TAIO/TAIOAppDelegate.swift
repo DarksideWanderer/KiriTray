@@ -26,6 +26,7 @@ final class TAIOAppDelegate: NSObject, NSApplicationDelegate {
     }
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }
     func applicationWillTerminate(_ notification: Notification) {
+        WorkerSupervisor.shared.shutdown()
         TAIOAppServices.shared.clipboard.flushWrites()
         SoundStore.shared.shutdown()
         ClamshellSleepController.shared.applicationWillTerminate()

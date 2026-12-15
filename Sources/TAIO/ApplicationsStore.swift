@@ -1,7 +1,7 @@
 import AppKit
 import Foundation
 
-struct InstalledApplication: Identifiable, Hashable, Sendable {
+struct InstalledApplication: Codable, Identifiable, Hashable, Sendable {
     let id: String
     let name: String
     let url: URL
@@ -9,7 +9,7 @@ struct InstalledApplication: Identifiable, Hashable, Sendable {
     let bundleIdentifier: String
 }
 
-enum RelatedFileCategory: String, CaseIterable, Sendable {
+enum RelatedFileCategory: String, Codable, CaseIterable, Sendable {
     case application, container, support, preferences, caches, logs, savedState, launchAgent
 
     var title: String {
@@ -26,8 +26,8 @@ enum RelatedFileCategory: String, CaseIterable, Sendable {
     }
 }
 
-struct RelatedFile: Identifiable, Hashable, Sendable {
-    let id = UUID()
+struct RelatedFile: Codable, Identifiable, Hashable, Sendable {
+    let id: UUID
     let url: URL
     let category: RelatedFileCategory
     let size: Int64
@@ -35,6 +35,7 @@ struct RelatedFile: Identifiable, Hashable, Sendable {
     let snapshot: FileSnapshot?
 
     init(url: URL, category: RelatedFileCategory, size: Int64, confidence: Int) {
+        id = UUID()
         self.url = url
         self.category = category
         self.size = size
@@ -82,11 +83,11 @@ final class ApplicationsStore: ObservableObject {
     private var refreshTask: Task<Void, Never>?
     private var analysisTask: Task<Void, Never>?
     private var analysisID = UUID()
-    private let discover: @Sendable () throws -> [InstalledApplication]
+    private let discover: (@Sendable () throws -> [InstalledApplication])?
     private let findRelated: (@Sendable (InstalledApplication) throws -> [RelatedFile])?
 
     init(
-        discover: @escaping @Sendable () throws -> [InstalledApplication] = { try ApplicationsStore.discoverApplications() },
+        discover: (@Sendable () throws -> [InstalledApplication])? = nil,
         findRelated: (@Sendable (InstalledApplication) throws -> [RelatedFile])? = nil
     ) {
         self.discover = discover
@@ -118,15 +119,12 @@ final class ApplicationsStore: ObservableObject {
         refreshTask = Task {
             defer { isRefreshing = false; refreshTask = nil }
             do {
-                applications = try await BackgroundWork.run {
-                    let standard = try discover()
-                    guard let extraDirectory else { return standard }
-                    guard FileManager.default.isReadableFile(atPath: extraDirectory.path) else {
-                        throw CocoaError(.fileReadNoPermission)
+                if let discover {
+                    applications = try await BackgroundWork.run {
+                        try Self.listApplications(extra: extraDirectory, discover: discover)
                     }
-                    let known = Set(standard.map(\.id))
-                    let extra = try Self.discoverApplications(in: [extraDirectory]).filter { !known.contains($0.id) }
-                    return (standard + extra).sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+                } else {
+                    applications = try await WorkerRequest.discover(extraDirectory).call()
                 }
                 if let current = applications.first(where: { $0.id == analyzedApplicationID }), hasOtherInstall(current) {
                     selectedIDs = selectedIDs.intersection(Self.preselect(relatedFiles, multipleInstalls: true))
@@ -145,12 +143,15 @@ final class ApplicationsStore: ObservableObject {
         let findRelated = self.findRelated
         analysisTask = Task {
             do {
-                let (files, skipped) = try await BackgroundWork.run { () -> ([RelatedFile], [String]) in
-                    if let findRelated { return (try findRelated(application), []) }
-                    var skipped = [String]()
-                    let files = try Self.findRelatedFiles(for: application, skipped: &skipped)
-                    return (files, skipped)
+                let result: RelatedFilesResult
+                if let findRelated {
+                    result = try await BackgroundWork.run {
+                        try RelatedFilesResult(files: findRelated(application), skipped: [])
+                    }
+                } else {
+                    result = try await WorkerRequest.related(application).call()
                 }
+                let files = result.files, skipped = result.skipped
                 guard analysisID == id, !Task.isCancelled else { return }
                 skippedLocations = skipped
                 relatedFiles = files
@@ -218,6 +219,15 @@ final class ApplicationsStore: ObservableObject {
                 } else { completion(nil) }
             }
         }
+    }
+
+    nonisolated static func listApplications(extra: URL?, discover: () throws -> [InstalledApplication]) throws -> [InstalledApplication] {
+        let standard = try discover()
+        guard let extra else { return standard }
+        guard FileManager.default.isReadableFile(atPath: extra.path) else { throw CocoaError(.fileReadNoPermission) }
+        let known = Set(standard.map(\.id))
+        let others = try discoverApplications(in: [extra]).filter { !known.contains($0.id) }
+        return (standard + others).sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
     }
 
     nonisolated static func discoverApplications() throws -> [InstalledApplication] {

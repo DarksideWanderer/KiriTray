@@ -35,10 +35,44 @@ final class JunkIndex: @unchecked Sendable {
 
     // Only the builder writes. Once returned, tables and the Swift lookup
     // arrays are immutable. Concurrent page readers have independent cursors.
-    private init() throws {
+    struct Manifest: Codable, Sendable {
+        let report: JunkReport
+        let groups: [JunkGroup]
+        let roots: [URL]
+    }
+
+    var manifest: Manifest { Manifest(report: report, groups: groups, roots: roots) }
+
+    static func open(_ file: URL, manifest: Manifest) throws -> JunkIndex {
+        let reader = try JunkIndex(file: file, readOnly: true)
+        let index = try JunkIndex()
+        try index.execute("PRAGMA cache_size = -2048; PRAGMA temp_store = FILE; PRAGMA journal_mode = OFF;")
+        // macOS may reject further reads from a database unlinked after open.
+        // Copy pages into SQLite's anonymous temporary database, in bounded chunks.
+        guard let backup = sqlite3_backup_init(index.db, "main", reader.db, "main") else { throw index.failure() }
+        defer { sqlite3_backup_finish(backup) }
+        while true {
+            try Task.checkCancellation()
+            let status = sqlite3_backup_step(backup, 256)
+            if status == SQLITE_DONE { break }
+            guard status == SQLITE_OK else { throw index.failure() }
+        }
+        index.groups = manifest.groups
+        index.roots = manifest.roots
+        index.groupIDs = Dictionary(uniqueKeysWithValues: manifest.groups.enumerated().map { ($1, $0) })
+        index.report = manifest.report
+        return index
+    }
+
+    private init(file: URL? = nil, readOnly: Bool = false) throws {
         var handle: OpaquePointer?
-        let flags = SQLITE_OPEN_READWRITE | SQLITE_OPEN_CREATE | SQLITE_OPEN_FULLMUTEX | SQLITE_OPEN_PRIVATECACHE
-        guard sqlite3_open_v2("", &handle, flags, nil) == SQLITE_OK, let handle else {
+        let access = readOnly ? SQLITE_OPEN_READONLY : SQLITE_OPEN_READWRITE | SQLITE_OPEN_CREATE
+        let flags = access | SQLITE_OPEN_FULLMUTEX | SQLITE_OPEN_PRIVATECACHE | SQLITE_OPEN_NOFOLLOW
+        // Foundation abbreviates /private/var to /var. SQLite's NOFOLLOW
+        // checks parent components as well as the database itself.
+        let path = file?.path ?? ""
+        let physical = path.hasPrefix("/var/") || path.hasPrefix("/tmp/") ? "/private" + path : path
+        guard sqlite3_open_v2(physical, &handle, flags, nil) == SQLITE_OK, let handle else {
             sqlite3_close(handle)
             throw CocoaError(.fileWriteUnknown)
         }
@@ -67,11 +101,11 @@ final class JunkIndex: @unchecked Sendable {
         guard sqlite3_bind_text(stmt, 1, value, -1, transient) == SQLITE_OK else { throw failure() }
     }
 
-    static func build(plan: JunkLocations.Plan, cutoff: Date = .distantFuture, minimumBytes: Int64 = 0,
+    static func build(plan: JunkLocations.Plan, file: URL? = nil, cutoff: Date = .distantFuture, minimumBytes: Int64 = 0,
                       kinds: Set<JunkKind> = Set(JunkKind.allCases),
                       running: Set<String>? = JunkPolicy.runningOwners(),
                       progress: (@Sendable (JunkScanner.Progress) -> Void)? = nil) throws -> JunkIndex {
-        let index = try JunkIndex()
+        let index = try JunkIndex(file: file)
         try index.execute("""
             PRAGMA cache_size = -2048;
             PRAGMA temp_store = FILE;

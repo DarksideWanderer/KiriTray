@@ -54,6 +54,7 @@ xcrun swiftc -O -parse-as-library -module-name TAIOFinderSync -target arm64-appl
 cp "$project_dir/Extensions/TAIOFinderSync/Info.plist" "$extension_dir/Contents/Info.plist"
 codesign --force --sign - --entitlements "$project_dir/Extensions/TAIOFinderSync/Extension.entitlements" \
   --requirements '=designated => identifier "com.darkside.TAIO.FinderSync"' "$extension_dir"
+zsh "$project_dir/Scripts/package-workers.sh" "$staging_dir" "$staging_dir/Contents/MacOS/TAIO"
 # Keep Accessibility/Input Monitoring TCC grants stable across local rebuilds.
 codesign --force --sign - --entitlements "$project_dir/Resources/TAIO.entitlements" \
   --requirements '=designated => identifier "com.darkside.TAIO"' \

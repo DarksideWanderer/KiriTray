@@ -1,0 +1,62 @@
+import Foundation
+@testable import TAIO
+
+/// Run only inside the disposable app created by check-workers.sh. Never
+/// signal a process unless its executable is inside this exact test bundle.
+@main struct WorkerCheck {
+    struct CheckFailed: Error { let message: String }
+    static func check(_ result: Bool, _ message: String) throws {
+        if !result { throw CheckFailed(message: message) }
+    }
+
+    static func owned(_ pid: pid_t, _ role: WorkerRole) -> Bool {
+        guard pid > 1, pid != getpid(), Bundle.main.bundleIdentifier == "com.darkside.TAIO.WorkerCheck" else { return false }
+        var path = [CChar](repeating: 0, count: 4096)
+        return proc_pidpath(pid, &path, UInt32(path.count)) > 0 &&
+            String(cString: path) == role.bundle.appending(path: "Contents/MacOS/\(role.rawValue)").path
+    }
+
+    @MainActor static func run() async throws {
+        let supervisor = WorkerSupervisor.shared
+        defer { supervisor.shutdown() }
+        let folder = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: false)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        try Data(repeating: 9, count: 8192).write(to: folder.appending(path: "sample.log"))
+        let request = JunkScanRequest(locations: JunkLocations(), folder: folder, cutoff: .distantFuture,
+                                      minimum: 0, kinds: [.log])
+        let junk = try await FileWorkers.junk(request) { _ in }
+        let (tree, skipped) = try await FileWorkers.disk(folder, bookmarks: [])
+        try check(skipped == 0 && tree.children.count == 1, "Disk snapshot lost a file")
+        try check(junk.report.matches == 1 && junk.report.unreadable == 0, "Junk scan failed")
+        let diskPID: pid_t = try await WorkerRequest.ping(.disk).call(limit: .seconds(4))
+        let junkPID: pid_t = try await WorkerRequest.ping(.junk).call(limit: .seconds(4))
+        try check(owned(diskPID, .disk) && owned(junkPID, .junk) && diskPID != junkPID, "Wrong peers")
+        print("Independent scan services", diskPID, junkPID)
+        try check(kill(diskPID, SIGSTOP) == 0, "Could not suspend test service")
+        defer { if owned(diskPID, .disk) { kill(diskPID, SIGCONT) } }
+        do {
+            let _: pid_t = try await WorkerRequest.ping(.disk).call(limit: .milliseconds(300))
+            throw CheckFailed(message: "Unresponsive service returned a result")
+        } catch let error as WorkerFailure {
+            try check(error.message == WorkerFailure.timeout.message, "Missed timeout")
+        }
+        let peer: pid_t = try await WorkerRequest.ping(.junk).call(limit: .seconds(2))
+        try check(peer == junkPID, "Timeout affected the other service")
+        try check(!owned(diskPID, .disk), "Timed out service still present")
+        print("Timeout contained")
+        try check(owned(junkPID, .junk) && kill(junkPID, SIGKILL) == 0, "Cannot terminate private test worker")
+        try await Task.sleep(for: .milliseconds(400))
+        let page = try junk.page(.init())
+        try check(page.items.first?.isCurrent() == true, "Detached index unavailable after crash")
+        let t = ContinuousClock.now
+        let restarted: pid_t = try await WorkerRequest.ping(.junk).call(limit: .seconds(18))
+        try check(restarted != junkPID && owned(restarted, .junk), "No recovery")
+        print("Crash contained, snapshot retained, restarted", restarted, t.duration(to: .now))
+    }
+
+    @MainActor static func main() async {
+        do { try await run() }
+        catch { print("Worker check failed", error); exit(1) }
+    }
+}

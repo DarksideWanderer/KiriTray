@@ -1312,6 +1312,9 @@
 "windows.multiple.per.app" = "ウインドウ単位（複数可）";
 "wired" = "固定";
 "without.access.taio.still.shows.apps.and.memory" = "許可がなくてもアプリとメモリは表示されます。ウインドウがない場合の終了は無効になります。";
+"worker.disconnected" = "サービスが切断されました。もう一度お試しください。";
+"worker.stopped" = "サービスを停止しました。";
+"worker.timeout" = "サービスが応答しないため停止しました。再試行してください。";
 "works.on.ac.or.battery.and.stays.active" = "電源・バッテリーの両方で動作しメイン画面を閉じても有効です。オフまたは TAIO 終了で復旧。管理者の許可が必要です。";
 "writable.provider.manages.cloud.sync" = "書込可能 · 同期は提供元が管理";
 "write" = "書込 %1$@";

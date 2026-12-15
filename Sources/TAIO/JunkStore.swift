@@ -45,12 +45,9 @@ final class JunkStore: ObservableObject {
         task = Task {
             defer { scanning = false; task = nil; progress = nil }
             do {
-                index = try await BackgroundWork.run {
-                    let plan = try selected.map { JunkLocations.Plan(roots: [.init(url: $0, kind: nil)]) }
-                        ?? locations.discover()
-                    return try JunkIndex.build(plan: plan, cutoff: cutoff, minimumBytes: minimum,
-                                               kinds: types, progress: update)
-                }
+                let request = JunkScanRequest(locations: locations, folder: selected, cutoff: cutoff,
+                                              minimum: minimum, kinds: types)
+                index = try await FileWorkers.junk(request, progress: update)
             } catch is CancellationError { }
             catch { notice = error.localizedDescription }
         }
