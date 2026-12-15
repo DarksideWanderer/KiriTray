@@ -1,4 +1,5 @@
 import Foundation
+import SQLite3
 import SwiftUI
 import Testing
 @testable import TAIO
@@ -18,6 +19,66 @@ struct JunkScanTests {
         try Data(repeating: 42, count: 4096).write(to: url)
         try fm.setAttributes([.modificationDate: Date().addingTimeInterval(-days * 86_400)], ofItemAtPath: url.path)
         return url
+    }
+
+    @Test func largeTransferredIndexCanBeEditedAcrossPages() throws {
+        let base = try folder()
+        defer { try? fm.removeItem(at: base) }
+        try file(base, "Example/seed.cache")
+        let scratch = WorkerScratch()
+        try scratch.create()
+        defer { scratch.clear() }
+        let manifest = try makeLargeIndex(base: base, file: scratch.file)
+        let index = try JunkIndex.open(scratch.file, manifest: manifest)
+        scratch.clear() // FileWorkers releases its transfer directory before the first edit.
+        let caches = JunkIndex.Filter(kind: .cache)
+        let initial = try index.listing(caches)
+        #expect(initial.selection?.size.count == 150_000)
+        try index.mark(true, in: caches)
+        #expect(try index.listing(.init()).choice.selected.count == 150_000)
+        let page = try index.listing(.init(risk: .recommended, page: 1)).page
+        #expect(page.checked.count == JunkIndex.Page.capacity)
+        let item = try #require(page.items.first)
+        try index.mark(false, in: caches, ids: [item.rowID])
+        #expect(try index.listing(caches).choice.selected.count == 149_999)
+        try index.mark(false, in: caches)
+        #expect(try index.listing(caches).selection == nil)
+        try index.mark(nil, in: caches)
+        #expect(try index.listing(caches).selection?.size == initial.selection?.size)
+    }
+
+    @Test func namedIndexStillRejectsSymbolicLinks() throws {
+        let base = try folder()
+        defer { try? fm.removeItem(at: base) }
+        let original = base.appending(path: "index")
+        let alias = base.appending(path: "alias")
+        let manifest = try JunkIndex.build(plan: .init(roots: []), file: original, running: []).manifest
+        try fm.createSymbolicLink(at: alias, withDestinationURL: original)
+        #expect(throws: Error.self) { try JunkIndex.open(alias, manifest: manifest) }
+    }
+
+    // Grow a real worker database past the page cache without creating
+    // thousands of filesystem entries. Only the original seed exists on disk.
+    private func makeLargeIndex(base: URL, file: URL) throws -> JunkIndex.Manifest {
+        let manifest = try JunkIndex.build(plan: .init(roots: [.init(url: base, kind: .cache)]),
+                                           file: file, running: []).manifest
+        var db: OpaquePointer?
+        defer { sqlite3_close_v2(db) }
+        try #require(sqlite3_open_v2(file.path, &db, SQLITE_OPEN_READWRITE, nil) == SQLITE_OK)
+        let sql = """
+            WITH RECURSIVE n(i) AS (VALUES(1) UNION ALL SELECT i+1 FROM n WHERE i<149999)
+            INSERT INTO files SELECT path || i, root, owner, kind, reason, size, modified,
+                nanos, changed, changeNanos, device, inode, logical, NULL
+            FROM files, n WHERE files.rowid=1;
+            """
+        try #require(sqlite3_exec(db, sql, nil, nil, nil) == SQLITE_OK)
+        var report = manifest.report
+        let group = try #require(manifest.groups.first)
+        let path = base.appending(path: "Example/seed.cache")
+        let snapshot = try #require(FileSnapshot(path))
+        report.record(JunkCandidate(path: path.path, root: base, group: group, reason: .stale,
+                                    snapshot: snapshot), count: 149_999)
+        return .init(report: report, groups: manifest.groups, roots: manifest.roots)
     }
 
     @MainActor @Test func resultsFitInsideTheMainSplitWindow() throws {

@@ -10,19 +10,21 @@ struct JunkResults: View {
     @State private var editing = false
     @State private var pending: JunkIndex.Selection?
     @State private var issue: String?
+    @State private var retry = 0
 
     private struct Request: Equatable {
         let filter: JunkIndex.Filter
         let revision: Int
+        let retry: Int
     }
 
     private var fileMode: Bool { filter.showsFiles }
     private var busy: Bool {
-        editing || store.moving || listing?.filter != filter || listingRevision != store.revision
+        editing || store.moving || issue != nil || listing?.filter != filter || listingRevision != store.revision
     }
 
     var body: some View {
-        let request = Request(filter: filter, revision: store.revision)
+        let request = Request(filter: filter, revision: store.revision, retry: retry)
         return VStack(spacing: 0) {
             VStack(spacing: 0) {
                 navigation
@@ -39,8 +41,16 @@ struct JunkResults: View {
                     Spacer()
                     Button(L10n.tr("stop")) { store.stop() }
                 }.padding(.horizontal, ToolStyle.inset).frame(height: 46)
+            } else if let issue {
+                HStack {
+                    Label(issue, systemImage: "exclamationmark.triangle")
+                        .font(.callout).lineLimit(2).help(issue)
+                    Spacer()
+                    // Reload the actual marks before enabling cleanup. Never replay a move.
+                    Button(L10n.tr("retry")) { retry += 1 }
+                }.padding(.horizontal, ToolStyle.inset).frame(height: 46)
             } else {
-                controls.disabled(busy || issue != nil)
+                controls.disabled(busy)
             }
             status
         }
@@ -51,7 +61,6 @@ struct JunkResults: View {
         }), prompt: L10n.tr("search.name.or.path"))
         .task(id: request) {
             pending = nil
-            issue = nil
             let source = index
             do {
                 if !request.filter.query.isEmpty && listing?.filter.query != request.filter.query {
@@ -61,6 +70,7 @@ struct JunkResults: View {
                 guard request.filter == filter && request.revision == store.revision else { return }
                 listing = value
                 listingRevision = request.revision
+                issue = nil
                 if value.filter.page != filter.page { filter.page = value.filter.page }
             } catch is CancellationError { }
             catch { issue = error.localizedDescription }
@@ -89,7 +99,7 @@ struct JunkResults: View {
     }
 
     private func mark(_ checked: Bool?, scope: JunkIndex.Filter, id: Int64? = nil) {
-        guard !busy, issue == nil else { return }
+        guard !busy else { return }
         editing = true
         store.notice = nil
         let request = filter
@@ -107,12 +117,12 @@ struct JunkResults: View {
     }
 
     @ViewBuilder private var content: some View {
-        if let issue {
-            ToolEmptyState(title: L10n.tr("action.failed"), symbol: "exclamationmark.triangle", message: issue)
-        } else if fileMode {
+        if fileMode {
             if let listing, listing.filter == filter {
                 if listing.page.items.isEmpty { empty }
                 else { List(listing.page.items) { item in fileRow(item, page: listing.page) }.listStyle(.inset) }
+            } else if issue != nil {
+                ToolEmptyState(title: L10n.tr("action.failed"), symbol: "exclamationmark.triangle")
             } else {
                 ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
             }

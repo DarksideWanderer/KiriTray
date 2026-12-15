@@ -78,7 +78,11 @@ final class JunkIndex: @unchecked Sendable {
     private init(file: URL? = nil, readOnly: Bool = false) throws {
         var handle: OpaquePointer?
         let access = readOnly ? SQLITE_OPEN_READONLY : SQLITE_OPEN_READWRITE | SQLITE_OPEN_CREATE
-        let flags = access | SQLITE_OPEN_FULLMUTEX | SQLITE_OPEN_PRIVATECACHE | SQLITE_OPEN_NOFOLLOW
+        var flags = access | SQLITE_OPEN_FULLMUTEX | SQLITE_OPEN_PRIVATECACHE
+        // SQLite chooses the database and journal paths for an empty filename.
+        // On macOS, NOFOLLOW there can fail with ELOOP when a large update
+        // spills the rollback journal to disk. Keep it for every supplied path.
+        if file != nil { flags |= SQLITE_OPEN_NOFOLLOW }
         // Foundation abbreviates /private/var to /var. SQLite's NOFOLLOW
         // checks parent components as well as the database itself.
         let path = file?.path ?? ""
