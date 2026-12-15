@@ -6,7 +6,7 @@ struct PermissionGuidanceTests {
     @Test @MainActor func everyPermissionHasContextAndAnAction() {
         let covered = Set(AppSection.allCases.flatMap(\.permissionGuide))
         #expect(covered == Set(PermissionID.allCases))
-        #expect(AppSection.applications.permissionGuide == [.appManagement, .filesAndFolders])
+        #expect(AppSection.applications.permissionGuide == [.appManagement, .filesAndFolders, .automation])
         #expect(AppSection.sound.permissionGuide == [.systemAudio])
         for id in PermissionID.allCases {
             let descriptor = PermissionCenter.descriptor(for: id)

@@ -1245,7 +1245,7 @@
 "use.this.folder" = "このフォルダを使う";
 "used" = "使用量 %1$@";
 "used.by.flykey.shortcuts.auto.paste.windows.and" = "メニューの読み取り、ウインドウやメニューバーの管理、ペースト、画面ロック、スクロール撮影に使います。手動でペーストやスクロールもできます。";
-"used.for.actions.without.a.direct.system.api" = "必要な操作の対象だけを許可してください。Finder は選択項目の読み取りやゴミ箱を空にする操作、System Events はダークモードの切り替えなどに使います。";
+"used.for.actions.without.a.direct.system.api" = "操作対象だけを許可してください。Finder は選択項目の取得、ゴミ箱を空にする操作、指定したアプリの移動に、System Events はダークモードの切り替えなどに使います。";
 "used.for.screenshots.recording.system.audio.window.and" = "撮影、収録、音声、ウインドウやバーのプレビューに使用。ミキサーは選択したプロセスの音声だけを処理し初回に別途確認します。";
 "used.to.capture.and.cache.menu.bar.icons" = "アイコンの取得とキャッシュに使用します。";
 "used.to.maintain.order.and.open.hidden.items" = "順序の維持と隠した項目の操作に使用します。";
@@ -1331,7 +1331,7 @@
 "zip.uses.aes.256.for.contents.names.remain" = "ZIP は内容を AES-256 で暗号化します。名前は表示されます。実行時にパスワードを消去します。";
 "permission.app.management" = "アプリ管理";
 "permission.app.scope" = "選択したアプリをゴミ箱に移動";
-"permission.uninstall.denied" = "Finder でアプリを選択し、⌘⌫ を押します。求められた場合は管理者として認証してください。TAIO を使う場合は「システム設定 → プライバシーとセキュリティ → アプリ管理」で TAIO を確認してから再試行してください。システム保護やディスクの制限は引き続き適用されます。";
+"permission.uninstall.denied" = "「アプリ管理」を有効にした直後なら再試行してください。引き続き拒否される場合はアプリを終了し、Finder でゴミ箱に移動してください。管理者認証が必要な場合があります。";
 "permission.file.denied" = "Finder で書き込み権限を確認してください。アクセスが制限されている場合は「プライバシーとセキュリティ → ファイルとフォルダ」で必要な場所だけを許可し、再試行してください。";
 "permission.open.section" = "「%1$@」を開く";
 "permission.privacy.path" = "システム設定 → プライバシーとセキュリティ";
@@ -1341,3 +1341,8 @@
 "permission.uninstall.purpose" = "ほかのアプリの削除時に必要になる場合があります。一覧表示や関連ファイルの検索には不要です。Finder でアプリを選択して ⌘⌫ を押す方法もあります。";
 "permission.uninstall.blocked" = "アプリと関連ファイルは移動されませんでした";
 "permission.uninstall.partial" = "アプリはゴミ箱に移動しました。一部の関連ファイルは残っています";
+"uninstall.finder.move" = "Finder でゴミ箱に移動";
+"uninstall.finder.scope" = "選択した %1$@ 件のうち、Finder に渡すのはアプリ本体のみです。Finder の操作許可を求められることがあります。移動を確認してから残りの項目を処理します。";
+"uninstall.finder.automation" = "Finder の操作が許可されていません。関連ファイルは残っています。Finder に表示して ⌘⌫ を押すか、「オートメーション」で TAIO に Finder の操作を許可してください。";
+"uninstall.finder.unconfirmed" = "ゴミ箱への移動を確認できません。関連ファイルは残っています。Finder でアプリとゴミ箱を確認してから一覧を更新してください。";
+"uninstall.finder.error" = "Finder での移動に失敗しました（%1$@）。関連ファイルは残っています。アプリを終了し、Finder で選択して ⌘⌫ を押して案内を確認してください。";

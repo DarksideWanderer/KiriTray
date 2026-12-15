@@ -1,4 +1,4 @@
-"NSAppleEventsUsageDescription" = "選択項目やフォルダの取得、隠しファイルの表示、指定した操作に使用します。";
+"NSAppleEventsUsageDescription" = "操作時にのみ Finder の選択項目の取得、コンテキストメニューやシステム操作、指定したアプリのゴミ箱への移動を行います。";
 "NSAudioCaptureUsageDescription" = "画面収録時のシステム音声と選択したアプリの音量調整に使用します。ミキサーは録音を保存しません。";
 "NSBluetoothAlwaysUsageDescription" = "周囲の Bluetooth 機器と電池残量を表示します。未知の機器には接続しません。";
 "NSBluetoothPeripheralUsageDescription" = "周囲の Bluetooth 機器と電池残量を表示します。未知の機器には接続しません。";

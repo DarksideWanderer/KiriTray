@@ -55,7 +55,16 @@ struct RelatedFile: Codable, Identifiable, Hashable, Sendable {
     }
 }
 
+struct AppRemovalRetry: Identifiable {
+    let id = UUID()
+    let application: InstalledApplication
+    let selection: Set<UUID>
+    let canUseFinder: Bool
+    fileprivate let analysisID: UUID
+}
+
 struct AppRemovalFailure: LocalizedError {
+    var retry: AppRemovalRetry?
     let target: URL
     let permission: PermissionID?
     let movedCount: Int
@@ -68,7 +77,9 @@ struct AppRemovalFailure: LocalizedError {
         self.movedCount = movedCount
         underlying = error
         let path = file.url.standardizedFileURL.path
-        if let error, PermissionID.isAccessDenied(error), !path.hasPrefix("/System/"), !path.hasPrefix("/usr/") {
+        if let failure = error as? FinderAppTrash.Failure {
+            if case .automationDenied = failure { permission = .automation } else { permission = nil }
+        } else if let error, PermissionID.isAccessDenied(error), !path.hasPrefix("/System/"), !path.hasPrefix("/usr/") {
             permission = file.category == .application ? .appManagement : .filesAndFolders
         } else {
             permission = nil
@@ -130,6 +141,8 @@ final class ApplicationsStore: ObservableObject {
 
     typealias Recycler = @MainActor ([URL]) async -> (moved: [URL: URL], error: Error?)
     private let recycle: Recycler
+    private let finderTrash: (RelatedFile) async throws -> Void
+    private var retryID: UUID?
 
     init(
         recycle: @escaping Recycler = { urls in
@@ -139,10 +152,12 @@ final class ApplicationsStore: ObservableObject {
                 }
             }
         },
+        finderTrash: @escaping (RelatedFile) async throws -> Void = FinderAppTrash.trash,
         discover: (@Sendable () throws -> [InstalledApplication])? = nil,
         findRelated: (@Sendable (InstalledApplication) throws -> [RelatedFile])? = nil
     ) {
         self.recycle = recycle
+        self.finderTrash = finderTrash
         self.discover = discover
         self.findRelated = findRelated
         refresh()
@@ -233,13 +248,29 @@ final class ApplicationsStore: ObservableObject {
     }
 
     func uninstall(_ application: InstalledApplication, completion: @escaping (Error?) -> Void) {
+        uninstall(application, viaFinder: false, completion: completion)
+    }
+
+    func retryRemoval(_ request: AppRemovalRetry, viaFinder: Bool, completion: @escaping (Error?) -> Void) {
+        guard retryID == request.id, request.analysisID == analysisID, request.selection == selectedIDs,
+              !viaFinder || request.canUseFinder else {
+            completion(FinderAppTrash.Failure.changed)
+            return
+        }
+        retryID = nil
+        uninstall(request.application, viaFinder: viaFinder, completion: completion)
+    }
+
+    private func uninstall(_ application: InstalledApplication, viaFinder: Bool, completion: @escaping (Error?) -> Void) {
         guard analyzedApplicationID == application.id, !isLoading, discoveryError == nil, applications.contains(where: { $0.id == application.id }) else {
             completion(NSError(domain: "TAIO.Applications", code: 1, userInfo: [
                 NSLocalizedDescriptionKey: L10n.tr("wait.for.file.analysis.to.finish.before.uninstalling")
             ]))
             return
         }
-        let selected = relatedFiles.filter { selectedIDs.contains($0.id) }
+        retryID = nil
+        let confirmed = selectedIDs
+        let selected = relatedFiles.filter { confirmed.contains($0.id) }
         let id = analysisID
         guard !selected.isEmpty else { completion(nil); return }
         guard let original = relatedFiles.first(where: { $0.category == .application && $0.url == application.url }),
@@ -249,6 +280,10 @@ final class ApplicationsStore: ObservableObject {
             completion(NSError(domain: "TAIO.Applications", code: 2, userInfo: [
                 NSLocalizedDescriptionKey: L10n.tr("the.app.or.files.changed.analyze.again")
             ]))
+            return
+        }
+        if viaFinder && (!confirmed.contains(original.id) || !FinderAppTrash.eligible(original)) {
+            completion(FinderAppTrash.Failure.changed)
             return
         }
         isMoving = true
@@ -268,6 +303,18 @@ final class ApplicationsStore: ObservableObject {
                                                 appMoved: removed.contains(original.id), error: error)
                     break
                 }
+                if viaFinder && batch.first?.category == .application {
+                    do {
+                        try await finderTrash(original)
+                        removed.insert(original.id)
+                        continue
+                    } catch is CancellationError {
+                        break
+                    } catch {
+                        failure = AppRemovalFailure(file: original, movedCount: 0, error: error)
+                        break
+                    }
+                }
                 let (moved, error) = await recycle(batch.map(\.url))
                 let paths = Set(moved.keys.map { $0.standardizedFileURL.path })
                 removed.formUnion(batch.filter { paths.contains($0.url.standardizedFileURL.path) }.map(\.id))
@@ -275,8 +322,16 @@ final class ApplicationsStore: ObservableObject {
                 if let first = remaining.first {
                     let failedPath = (error as NSError?)?.userInfo[NSFilePathErrorKey] as? String
                     let file = remaining.first { $0.url.path == failedPath } ?? first
-                    failure = AppRemovalFailure(file: file, movedCount: removed.count,
-                                                appMoved: removed.contains(original.id), error: error)
+                    var issue = AppRemovalFailure(file: file, movedCount: removed.count,
+                                                  appMoved: removed.contains(original.id), error: error)
+                    if issue.permission == .appManagement, !viaFinder, removed.isEmpty,
+                       analysisID == id, selectedIDs == confirmed {
+                        let retry = AppRemovalRetry(application: application, selection: confirmed,
+                                                    canUseFinder: FinderAppTrash.eligible(original), analysisID: id)
+                        issue.retry = retry
+                        retryID = retry.id
+                    }
+                    failure = issue
                     break
                 }
                 if let error { failure = error; break }

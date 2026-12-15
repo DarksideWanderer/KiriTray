@@ -7,6 +7,8 @@ struct ApplicationsView: View {
     @State private var confirmUninstall = false
     @EnvironmentObject private var permissions: PermissionCenter
     @State private var operationError: Error?
+    @State private var blocked: AppRemovalRetry?
+    @State private var pendingRetry: (request: AppRemovalRetry, viaFinder: Bool)?
 
     private var filtered: [InstalledApplication] {
         search.isEmpty ? store.applications : store.applications.filter {
@@ -68,13 +70,16 @@ struct ApplicationsView: View {
         .confirmationDialog(L10n.tr("uninstall", "\(selectedApplication?.name ?? "")"), isPresented: $confirmUninstall) {
             Button(L10n.tr("move.selection.to.trash"), role: .destructive) {
                 guard let app = selectedApplication else { return }
-                store.uninstall(app) { error in
-                    operationError = error
-                    if !store.applications.contains(where: { $0.id == app.id }), selectedApplication?.id == app.id { selectedApplication = nil }
-                }
+                store.uninstall(app) { finishRemoval(of: app, error: $0) }
             }
         } message: {
             Text(L10n.tr("move.to.the.trash.you.can.restore.them", "\(store.selectedIDs.count)"))
+        }
+        .sheet(item: $blocked, onDismiss: resumeRemoval) { request in
+            RemovalOptions(request: request) { viaFinder in
+                pendingRetry = (request, viaFinder)
+                blocked = nil
+            }
         }
         .alert((operationError as? AppRemovalFailure)?.title ?? L10n.tr("uninstall.failed"), isPresented: Binding(
             get: { operationError != nil }, set: { if !$0 { operationError = nil } }
@@ -85,7 +90,7 @@ struct ApplicationsView: View {
                         permissions.openSettings(for: permission)
                     }
                 }
-                if failure.permission != nil || failure.appMoved {
+                if failure.permission != nil || failure.appMoved || failure.underlying is FinderAppTrash.Failure {
                     Button(L10n.tr("show.in.finder")) {
                         NSWorkspace.shared.activateFileViewerSelecting([failure.target])
                     }
@@ -93,6 +98,26 @@ struct ApplicationsView: View {
             }
             Button(L10n.tr("close"), role: .cancel) {}
         } message: { error in Text(error.localizedDescription) }
+    }
+
+    private func finishRemoval(of app: InstalledApplication, error: Error?) {
+        if let request = (error as? AppRemovalFailure)?.retry, selectedApplication?.id == app.id {
+            blocked = request
+        } else {
+            operationError = error
+        }
+        if selectedApplication?.id == app.id, !store.applications.contains(where: { $0.id == app.id }) {
+            selectedApplication = nil
+        }
+    }
+
+    private func resumeRemoval() {
+        guard let retry = pendingRetry else { return }
+        pendingRetry = nil
+        guard selectedApplication?.id == retry.request.application.id else { return }
+        store.retryRemoval(retry.request, viaFinder: retry.viaFinder) {
+            finishRemoval(of: retry.request.application, error: $0)
+        }
     }
 
     private var applicationList: some View {
@@ -146,7 +171,7 @@ private struct ApplicationDetail: View {
                     Text(application.url.path).font(.caption).foregroundStyle(.secondary).textSelection(.enabled)
                 }
                 Spacer()
-                if store.isAnalyzing { ProgressView() }
+                if store.isAnalyzing || store.isMoving { ProgressView().controlSize(.small) }
             }
             .padding(18)
             Divider()
@@ -207,5 +232,45 @@ private struct ApplicationDetail: View {
             }
             .padding(12)
         }
+    }
+}
+
+struct RemovalOptions: View {
+    let request: AppRemovalRetry
+    let retry: (Bool) -> Void
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            HStack(spacing: 12) {
+                Image(nsImage: NSWorkspace.shared.icon(forFile: request.application.url.path))
+                    .resizable().frame(width: 42, height: 42)
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(L10n.tr("permission.uninstall.blocked")).font(.headline)
+                    Text(request.application.url.path).font(.callout).foregroundStyle(.secondary)
+                        .lineLimit(2).truncationMode(.middle).textSelection(.enabled)
+                }
+            }
+            Text(L10n.tr("permission.uninstall.denied")).fixedSize(horizontal: false, vertical: true)
+            if request.canUseFinder {
+                Text(L10n.tr("uninstall.finder.scope", String(request.selection.count)))
+                    .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            }
+            HStack(spacing: 18) {
+                Button(L10n.tr("show.in.finder")) {
+                    NSWorkspace.shared.activateFileViewerSelecting([request.application.url])
+                }
+                Button(L10n.tr("permission.app.management")) { PermissionCenter.showSettings(for: .appManagement) }
+            }.buttonStyle(.link)
+            Divider()
+            HStack {
+                Button(L10n.tr("cancel")) { dismiss() }.keyboardShortcut(.cancelAction)
+                Spacer()
+                Button(L10n.tr("retry")) { retry(false) }
+                if request.canUseFinder {
+                    Button(L10n.tr("uninstall.finder.move"), role: .destructive) { retry(true) }
+                }
+            }
+        }.padding(20).frame(width: 510)
     }
 }

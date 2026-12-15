@@ -1,4 +1,4 @@
-"NSAppleEventsUsageDescription" = "요청한 Finder 메뉴 동작, 선택 파일 및 폴더 확인, 숨김 파일 표시와 시스템 동작에 사용합니다.";
+"NSAppleEventsUsageDescription" = "요청할 때만 Finder 선택 항목 읽기, 빠른 메뉴 및 시스템 동작 실행, 지정한 앱을 휴지통으로 이동하는 작업을 수행합니다.";
 "NSAudioCaptureUsageDescription" = "화면 기록 중 시스템 오디오 녹음 및 선택 앱의 실시간 음량 조절에 사용합니다. 믹서는 녹음을 저장하지 않습니다.";
 "NSBluetoothAlwaysUsageDescription" = "주변 Bluetooth 기기 및 배터리를 표시하며 알 수 없는 기기에 연결하지 않습니다.";
 "NSBluetoothPeripheralUsageDescription" = "주변 Bluetooth 기기 및 배터리를 표시하며 알 수 없는 기기에 연결하지 않습니다.";

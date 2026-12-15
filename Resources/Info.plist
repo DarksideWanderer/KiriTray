@@ -46,7 +46,7 @@
 	<key>LSUIElement</key>
 	<true/>
 	<key>NSAppleEventsUsageDescription</key>
-	<string>用于你主动触发的 Finder 右键功能，读取选中文件、当前目录和刷新隐藏文件显示，以及系统快捷动作。</string>
+	<string>仅在你主动操作时读取 Finder 选区、处理右键菜单、将指定应用移到废纸篓或执行系统快捷动作。</string>
 	<key>NSAudioCaptureUsageDescription</key>
 	<string>用于录屏时录制系统声音，以及在你启用应用混音后实时调节所选应用的声音。混音不会保存录音。</string>
 	<key>NSBluetoothAlwaysUsageDescription</key>

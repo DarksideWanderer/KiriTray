@@ -1245,7 +1245,7 @@
 "use.this.folder" = "使用此目录";
 "used" = "占用 %1$@";
 "used.by.flykey.shortcuts.auto.paste.windows.and" = "用于读取菜单、管理窗口与菜单栏，以及模拟粘贴、锁屏或长截图滚动。可以手动粘贴或滚动。";
-"used.for.actions.without.a.direct.system.api" = "仅在使用相关功能时允许 TAIO 控制对应应用。Finder 用于读取所选文件或清倒废纸篓，System Events 用于深色模式等系统操作。";
+"used.for.actions.without.a.direct.system.api" = "按需允许对应应用。Finder 用于读取选区、清倒废纸篓或按你的选择移走应用，System Events 用于切换深色模式等操作。";
 "used.for.screenshots.recording.system.audio.window.and" = "用于区域与窗口截图、屏幕录制、系统音频采集和窗口缩略图。窗口和菜单栏预览也会读取对应图像。应用混音仅处理所选进程的声音，首次启用时由系统单独确认。";
 "used.to.capture.and.cache.menu.bar.icons" = "用于获取并缓存菜单栏图标。";
 "used.to.maintain.order.and.open.hidden.items" = "用于维护图标顺序及打开隐藏项目。";
@@ -1331,7 +1331,7 @@
 "zip.uses.aes.256.for.contents.names.remain" = "ZIP 使用 AES-256 加密文件内容，文件名仍可见。提交后清空。";
 "permission.app.management" = "App 管理";
 "permission.app.scope" = "将所选应用移到废纸篓";
-"permission.uninstall.denied" = "可在 Finder 中选中应用后按 ⌘⌫，按系统提示进行管理员验证。若要用 TAIO 卸载，请在“系统设置 → 隐私与安全性 → App 管理”中检查 TAIO，然后手动重试。系统保护和磁盘写入限制仍然有效。";
+"permission.uninstall.denied" = "刚开启“App 管理”可以直接重试。若仍被拒绝，请退出该应用，再用 Finder 移到废纸篓。系统可能要求管理员验证。";
 "permission.file.denied" = "请在 Finder 中检查该位置是否可写。若系统限制了文件夹访问，请在“隐私与安全性 → 文件与文件夹”中仅允许所需位置，再手动重试。";
 "permission.open.section" = "打开“%1$@”";
 "permission.privacy.path" = "系统设置 → 隐私与安全性";
@@ -1341,3 +1341,8 @@
 "permission.uninstall.purpose" = "仅在卸载其他应用时可能需要。浏览应用和分析关联文件无需此权限。也可在 Finder 中选中应用后按 ⌘⌫。";
 "permission.uninstall.blocked" = "应用未移走，关联文件已保留";
 "permission.uninstall.partial" = "应用已移到废纸篓，部分关联文件仍在原处";
+"uninstall.finder.move" = "用 Finder 移到废纸篓";
+"uninstall.finder.scope" = "本次已选 %1$@ 项。Finder 只处理应用本体，可能需要允许 TAIO 控制 Finder。确认应用已移走后，TAIO 才会处理其余勾选项。";
+"uninstall.finder.automation" = "未获准控制 Finder，关联文件已保留。可点“在 Finder 中显示”后按 ⌘⌫ 手动移走，或在“自动化”中允许 TAIO 控制 Finder。";
+"uninstall.finder.unconfirmed" = "无法确认应用是否已进入废纸篓，关联文件未动。请先在 Finder 中核对应用和废纸篓，再刷新列表。";
+"uninstall.finder.error" = "Finder 未能完成移动（%1$@），关联文件未动。请退出该应用，在 Finder 中选中它并按 ⌘⌫，查看系统提示。";

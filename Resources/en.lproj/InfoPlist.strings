@@ -1,4 +1,4 @@
-"NSAppleEventsUsageDescription" = "TAIO uses Finder selections and folders for context menu actions, hidden file visibility and system shortcuts you request.";
+"NSAppleEventsUsageDescription" = "Read Finder selections, run context menu and system actions, or move the app you specify to the Trash only when you request it.";
 "NSAudioCaptureUsageDescription" = "Record system audio during screen recording and adjust selected app audio in real time. The mixer never saves audio.";
 "NSBluetoothAlwaysUsageDescription" = "Show nearby Bluetooth devices and battery levels without connecting to unknown devices.";
 "NSBluetoothPeripheralUsageDescription" = "Show nearby Bluetooth devices and battery levels without connecting to unknown devices.";

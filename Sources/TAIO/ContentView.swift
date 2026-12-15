@@ -81,7 +81,7 @@ extension AppSection {
     var permissionGuide: [PermissionID] {
         switch self {
         case .overview, .permissions: []
-        case .applications: [.appManagement, .filesAndFolders]
+        case .applications: [.appManagement, .filesAndFolders, .automation]
         case .finder: [.finderExtension, .filesAndFolders, .automation, .accessibility, .inputMonitoring]
         case .screenshot: [.screenRecording, .microphone, .accessibility, .filesAndFolders]
         case .disk, .junk: [.filesAndFolders, .fullDiskAccess]

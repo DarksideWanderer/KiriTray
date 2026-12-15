@@ -1245,7 +1245,7 @@
 "use.this.folder" = "使用此目錄";
 "used" = "佔用 %1$@";
 "used.by.flykey.shortcuts.auto.paste.windows.and" = "用於讀取選單、管理視窗與選單列，以及模擬貼上、鎖定螢幕或長截圖捲動。可以手動貼上或捲動。";
-"used.for.actions.without.a.direct.system.api" = "僅在使用相關功能時允許 TAIO 控制對應 App。Finder 用於讀取選取的檔案或清空垃圾桶，System Events 用於深色模式等系統操作。";
+"used.for.actions.without.a.direct.system.api" = "按需允許對應 App。Finder 用來讀取選取項目、清空垃圾桶或按你的選擇移除 App，System Events 用於切換深色模式等操作。";
 "used.for.screenshots.recording.system.audio.window.and" = "用於區域與視窗截圖、螢幕錄製、系統音訊採集和視窗縮略圖。視窗和選單列預覽也會讀取對應影像。應用程式混音僅處理所選程序的聲音，首次啓用時由系統單獨確認。";
 "used.to.capture.and.cache.menu.bar.icons" = "用於取得並快取選單列圖示。";
 "used.to.maintain.order.and.open.hidden.items" = "用於維護圖示順序及打開隱藏項目。";
@@ -1331,7 +1331,7 @@
 "zip.uses.aes.256.for.contents.names.remain" = "ZIP 使用 AES-256 加密檔案內容，檔案名仍可見。提交後清空。";
 "permission.app.management" = "App 管理";
 "permission.app.scope" = "將所選 App 移到垃圾桶";
-"permission.uninstall.denied" = "可在 Finder 中選取 App 後按 ⌘⌫，依系統提示進行管理者驗證。若要用 TAIO 解除安裝，請在「系統設定 → 隱私權與安全性 → App 管理」中檢查 TAIO，再手動重試。系統保護和磁碟寫入限制仍有效。";
+"permission.uninstall.denied" = "剛開啟「App 管理」可以直接重試。若仍遭拒絕，請結束該 App，再用 Finder 移到垃圾桶。系統可能要求管理者認證。";
 "permission.file.denied" = "請在 Finder 中檢查此位置是否可寫入。若系統限制了檔案夾存取，請在「隱私權與安全性 → 檔案與檔案夾」中僅允許所需位置，再手動重試。";
 "permission.open.section" = "打開「%1$@」";
 "permission.privacy.path" = "系統設定 → 隱私權與安全性";
@@ -1341,3 +1341,8 @@
 "permission.uninstall.purpose" = "僅在解除安裝其他 App 時可能需要。瀏覽 App 和分析相關檔案無需此權限。也可在 Finder 中選取 App 後按 ⌘⌫。";
 "permission.uninstall.blocked" = "App 未移除，相關檔案已保留";
 "permission.uninstall.partial" = "App 已移到垃圾桶，部分相關檔案仍在原處";
+"uninstall.finder.move" = "用 Finder 移到垃圾桶";
+"uninstall.finder.scope" = "本次已選 %1$@ 個項目。Finder 只處理 App 本身，可能需要允許 TAIO 控制 Finder。確認 App 已移走後，TAIO 才會處理其餘勾選項目。";
+"uninstall.finder.automation" = "未獲准控制 Finder，相關檔案已保留。可在 Finder 中顯示後按 ⌘⌫ 手動移除，或在「自動化」中允許 TAIO 控制 Finder。";
+"uninstall.finder.unconfirmed" = "無法確認 App 是否已進入垃圾桶，相關檔案未移動。請先在 Finder 核對 App 和垃圾桶，再重新整理列表。";
+"uninstall.finder.error" = "Finder 無法完成移動（%1$@），相關檔案未移動。請結束該 App，在 Finder 中選取並按 ⌘⌫，查看系統提示。";

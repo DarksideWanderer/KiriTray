@@ -1,4 +1,4 @@
-"NSAppleEventsUsageDescription" = "用於你主動觸發的 Finder 右鍵功能，讀取選取檔案、目前目錄和重新整理隱藏檔案顯示，以及系統快捷動作。";
+"NSAppleEventsUsageDescription" = "僅在你主動操作時讀取 Finder 選取項目、處理快速選單、將指定 App 移到垃圾桶或執行系統快捷動作。";
 "NSAudioCaptureUsageDescription" = "用於螢幕錄製時錄製系統聲音，以及在你啓用應用程式混音後即時調節所選應用程式的聲音。混音不會儲存錄音。";
 "NSBluetoothAlwaysUsageDescription" = "用於顯示附近藍牙裝置和電池狀態，不會主動連線未知裝置。";
 "NSBluetoothPeripheralUsageDescription" = "用於顯示附近藍牙裝置和電池狀態，不會主動連線未知裝置。";

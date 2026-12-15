@@ -1245,7 +1245,7 @@
 "use.this.folder" = "Use this folder";
 "used" = "Used %1$@";
 "used.by.flykey.shortcuts.auto.paste.windows.and" = "Used to read menus, manage windows and the menu bar, simulate paste, lock the screen or scroll a capture. You can paste or scroll manually.";
-"used.for.actions.without.a.direct.system.api" = "Allow only the target you use. Finder provides selections and empties the Trash. System Events handles actions such as toggling Dark Mode.";
+"used.for.actions.without.a.direct.system.api" = "Allow only the target you use. Finder reads selections, empties the Trash or moves apps when you choose Finder. System Events handles actions such as switching Dark Mode.";
 "used.for.screenshots.recording.system.audio.window.and" = "Used for screenshots, recording, system audio, window and menu bar previews. App mixing processes selected audio only and prompts separately on first use.";
 "used.to.capture.and.cache.menu.bar.icons" = "Used to capture and cache menu bar icons.";
 "used.to.maintain.order.and.open.hidden.items" = "Used to maintain order and open hidden items.";
@@ -1331,7 +1331,7 @@
 "zip.uses.aes.256.for.contents.names.remain" = "ZIP uses AES-256 for contents. Names remain visible. Password clears on submission.";
 "permission.app.management" = "App Management";
 "permission.app.scope" = "Move selected apps to the Trash";
-"permission.uninstall.denied" = "In Finder, select the app and press ⌘⌫. Authenticate as an administrator if prompted. To uninstall with TAIO, check TAIO in System Settings → Privacy & Security → App Management, then try again manually. System protection and disk restrictions still apply.";
+"permission.uninstall.denied" = "If you just enabled App Management, retry now. If access is still denied, quit the app and use Finder to move it to the Trash. macOS may ask for administrator approval.";
 "permission.file.denied" = "Check write access to this location in Finder. If macOS restricts the folder, allow only the needed location in Privacy & Security → Files and Folders, then try again manually.";
 "permission.open.section" = "Open %1$@";
 "permission.privacy.path" = "System Settings → Privacy & Security";
@@ -1341,3 +1341,8 @@
 "permission.uninstall.purpose" = "May be needed to remove another app. Browsing apps and finding related files work without this permission. You can also select the app in Finder and press ⌘⌫.";
 "permission.uninstall.blocked" = "The app and related files stayed in place";
 "permission.uninstall.partial" = "App moved to Trash. Some related files remain.";
+"uninstall.finder.move" = "Move to Trash with Finder";
+"uninstall.finder.scope" = "%1$@ selected. Only the app goes to Finder. macOS may ask to let TAIO control Finder. TAIO moves other checked items only after confirming the app is in the Trash.";
+"uninstall.finder.automation" = "Finder control was denied. Related files were left in place. Show the app in Finder and press ⌘⌫, or allow TAIO to control Finder under Automation.";
+"uninstall.finder.unconfirmed" = "TAIO could not confirm the move. Related files were left in place. Check the app and the Trash in Finder before refreshing the list.";
+"uninstall.finder.error" = "Finder could not finish the move (%1$@). Related files were left in place. Quit the app, select it in Finder and press ⌘⌫ to see the system prompt.";

@@ -1245,7 +1245,7 @@
 "use.this.folder" = "이 폴더 사용";
 "used" = "사용량 %1$@";
 "used.by.flykey.shortcuts.auto.paste.windows.and" = "메뉴 읽기, 윈도우 및 메뉴 막대 관리, 붙여넣기, 화면 잠금, 스크롤 캡처에 사용됩니다. 직접 붙여넣거나 스크롤할 수도 있습니다.";
-"used.for.actions.without.a.direct.system.api" = "사용하는 대상만 허용하세요. Finder는 선택한 파일 읽기 및 휴지통 비우기에, System Events는 다크 모드 전환 등에 사용됩니다.";
+"used.for.actions.without.a.direct.system.api" = "사용하는 대상만 허용하세요. Finder는 선택 항목 읽기, 휴지통 비우기 및 요청한 앱 이동에, System Events는 다크 모드 전환 등에 사용됩니다.";
 "used.for.screenshots.recording.system.audio.window.and" = "캡처, 기록, 시스템 음성, 윈도우 및 메뉴 막대 미리보기에 사용합니다. 믹서는 선택한 프로세스 음성만 처리하며 처음에 별도로 확인합니다.";
 "used.to.capture.and.cache.menu.bar.icons" = "아이콘을 가져와 캐시하는 데 사용합니다.";
 "used.to.maintain.order.and.open.hidden.items" = "순서 유지 및 가린 항목 열기에 사용합니다.";
@@ -1331,7 +1331,7 @@
 "zip.uses.aes.256.for.contents.names.remain" = "ZIP은 내용을 AES-256으로 암호화합니다. 이름은 표시되며 제출 시 암호가 지워집니다.";
 "permission.app.management" = "앱 관리";
 "permission.app.scope" = "선택한 앱을 휴지통으로 이동";
-"permission.uninstall.denied" = "Finder에서 앱을 선택하고 ⌘⌫을 누르세요. 메시지가 표시되면 관리자로 인증하세요. TAIO로 제거하려면 시스템 설정 → 개인정보 보호 및 보안 → 앱 관리에서 TAIO를 확인한 다음 직접 다시 시도하세요. 시스템 보호 및 디스크 쓰기 제한은 계속 적용됩니다.";
+"permission.uninstall.denied" = "방금 앱 관리를 켰다면 다시 시도하세요. 계속 거부되면 앱을 종료한 후 Finder로 휴지통에 옮기세요. 관리자 인증이 필요할 수 있습니다.";
 "permission.file.denied" = "Finder에서 이 위치에 쓸 수 있는지 확인하세요. 폴더 접근이 제한된 경우 개인정보 보호 및 보안 → 파일 및 폴더에서 필요한 위치만 허용하고 직접 다시 시도하세요.";
 "permission.open.section" = "%1$@ 열기";
 "permission.privacy.path" = "시스템 설정 → 개인정보 보호 및 보안";
@@ -1341,3 +1341,8 @@
 "permission.uninstall.purpose" = "다른 앱을 제거할 때 필요할 수 있습니다. 앱 목록 보기와 관련 파일 검색에는 필요하지 않습니다. Finder에서 앱을 선택하고 ⌘⌫을 눌러도 됩니다.";
 "permission.uninstall.blocked" = "앱과 관련 파일을 이동하지 않았습니다";
 "permission.uninstall.partial" = "앱을 휴지통으로 옮겼지만 일부 관련 파일이 남아 있습니다";
+"uninstall.finder.move" = "Finder로 휴지통에 넣기";
+"uninstall.finder.scope" = "선택한 %1$@개 중 앱만 Finder로 보냅니다. TAIO의 Finder 제어 권한이 필요할 수 있습니다. 앱이 휴지통에 있는지 확인한 후 나머지 항목을 처리합니다.";
+"uninstall.finder.automation" = "Finder 제어가 거부되어 관련 파일을 유지했습니다. Finder에서 표시한 후 ⌘⌫을 누르거나 자동화에서 TAIO의 Finder 제어를 허용하세요.";
+"uninstall.finder.unconfirmed" = "휴지통으로 이동했는지 확인할 수 없습니다. 관련 파일은 그대로 두었습니다. Finder에서 앱과 휴지통을 확인한 후 목록을 새로 고치세요.";
+"uninstall.finder.error" = "Finder에서 이동을 완료하지 못해(%1$@) 관련 파일을 유지했습니다. 앱을 종료하고 Finder에서 선택한 다음 ⌘⌫을 눌러 시스템 메시지를 확인하세요.";

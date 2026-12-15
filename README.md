@@ -47,7 +47,7 @@ Encrypted 7Z, hidden file names and split volumes require 7-Zip. With Homebrew, 
 ## Permissions and data
 
 - Click the hand icon in the toolbar for the current tool’s permissions and settings paths. Reading the guide does not request access.
-- If macOS denies app removal, select the app in Finder and press ⌘⌫, or check System Settings → Privacy & Security → App Management and retry manually. When both are selected, TAIO confirms the app has moved to the Trash before moving related files. App removal does not require Full Disk Access.
+- If you just granted App Management, retry the move. You can also choose **Move to Trash with Finder** and follow the system prompts for Finder control or administrator approval, or press ⌘⌫ manually in Finder. When both are selected, TAIO confirms the app has moved to the Trash before moving related files. App removal does not require Full Disk Access.
 - Window controls, menu reading, shortcuts and the fallback Finder menu may require Accessibility, Input Monitoring or Automation. Check **Permissions** for details.
 - Capture and previews require Screen Recording. The mixer processes app audio locally using system audio recording access and does not save recordings. Microphone recording requires separate permission.
 - Clipboard history stays on your Mac. Pause it or exclude apps as needed. Remote monitoring uses an HTTP URL with a token. Enable it only on a trusted network and keep the URL private.
