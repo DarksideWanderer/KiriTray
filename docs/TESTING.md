@@ -1,0 +1,42 @@
+# 验证清单
+
+在项目根目录运行。测试使用临时文件和独立样本。下列构建检查不会启动应用或启用 Finder 扩展。
+
+```sh
+swift test
+Scripts/build-app.sh --preview
+codesign --verify --deep --strict --verbose .build/preview/TAIO.app
+```
+
+没有安装 7-Zip 时，依赖它的测试会跳过。需要完整归档覆盖时先确认 `7zz` 或 `7z` 可用，再运行 `swift test --filter SevenZipTests`。macOS 的权限、硬件状态和第三方应用会影响实机结果，不能用单测数量推算可用率。
+
+## 交互回归
+
+真实桌面测试前先保存工作，退出其他 TAIO 实例，检查同类软件和 Finder 扩展是否干扰。可运行只读检查 `Scripts/UITests/check-isolation.sh all`。仅在隔离环境手动运行 [交互样本](../Scripts/UITests)，其中部分会移动指针、发送按键、打开测试窗口或请求系统权限。
+
+| 模块 | 最小检查 |
+| --- | --- |
+| Finder | 本地、iCloud、网络和外接卷分别测试空白处、选中项目、同名新建和只读目录。确认 ⇧ 加右键不会重复弹出菜单。 |
+| 窗口与菜单栏 | 同应用两个窗口分别选择，检查右键避让、反向切换、Esc 取消、手动打乱顺序后按缓存恢复。 |
+| 捕获 | 菜单打开时触发截图，检查定格、复制、保存和取消。长图覆盖固定栏、变速、无滚动和页尾。录屏检查倒计时取消、定时停止和音画同步。 |
+| 剪贴板与快捷键 | 检查排除应用、快速复制、历史重载、菜单读取超时和切换前台应用后取消旧操作。 |
+| 扫描与回收 | 使用临时目录和测试副本，测试同名、硬链接、共享目录、扫描后替换文件及取消。确认未选项目保持不变。 |
+| 归档 | 校验解压内容，覆盖中文名、错密、损坏内容、缺卷、目标重名和取消。失败后检查无新输出和残留临时目录。 |
+| 音量 | 区分音量为零和设备静音。用隔离样本检查自动接入、应用退出后保留、重启恢复、总开关和设备清理。 |
+
+## 独立混音样本
+
+需要可用的纯输出立体声设备和系统音频录制权限。仅连接测试程序创建的两个无声子进程。运行前退出正在自动接入应用的 TAIO 实例，避免重复处理样本。
+
+```sh
+mkdir -p .build/checks
+xcrun swiftc -O -parse-as-library Scripts/UITests/SoundMixCheck.swift \
+  Sources/TAIO/AudioHardware.swift Sources/TAIO/SoundStore.swift \
+  Sources/TAIO/SoundCatalog.swift Sources/TAIO/BackgroundWork.swift \
+  Sources/TAIO/AppMixer.swift -o .build/checks/SoundMixCheck
+.build/checks/SoundMixCheck
+```
+
+## 提交前
+
+检查 `git status --short` 和 `git diff --cached --check`。构建产物、个人截图、研究材料、证书和本机配置留在仓库之外。新增测试图片应来自可复现的自有样本，逐项确认画面与元数据后再加入白名单。

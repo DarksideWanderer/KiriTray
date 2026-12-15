@@ -1,0 +1,36 @@
+<!doctype html><meta charset="utf-8"><title>TAIO-VIDEO</title>
+<style>
+body{margin:0;background:#161923;color:white;font:16px system-ui}
+main, video {width:100vw;height:100vh;object-fit:cover}
+footer{position:absolute;bottom:0;left:0;right:0;padding:16px;background:#151723ee}
+progress{width:100%;display:block}p{position:absolute;top:14px;left:20px}
+</style>
+<main><video autoplay muted playsinline></video><footer hidden><progress max="1"></progress>正在播放　·　悬停控制条测试</footer></main>
+<aside aria-hidden="true" style="position:fixed;left:0;top:32%;bottom:32%;width:32px;background:white"></aside>
+<p>TAIO · 本地视频测试</p>
+<script>
+const canvas=document.createElement('canvas'), ctx=canvas.getContext('2d');
+canvas.width=640; canvas.height=360;
+const player=document.querySelector('main'), video=document.querySelector('video');
+const footer=document.querySelector('footer'), progress=document.querySelector('progress');
+video.srcObject=canvas.captureStream(24);
+let mouse=0,pointer=0,drag=0,travel=0,shown=0,hide;
+function report(){
+ document.title=['TAIO-VIDEO',!video.paused&&video.currentTime>0?1:0,document.hasFocus()?1:0,mouse,pointer,drag,travel,shown,footer.hidden?0:1].join('_');
+}
+setInterval(()=>{
+ const t=video.currentTime;
+ ctx.fillStyle='#18334a';ctx.fillRect(0,0,640,360);
+ ctx.fillStyle='#5894bf';ctx.beginPath();ctx.arc(320+140*Math.sin(t),180,64,0,2*Math.PI);ctx.fill();
+ progress.value=t%10/10;report();
+},50);
+player.addEventListener('pointermove',e=>{if(e.isTrusted && e.pointerType==='mouse')pointer++});
+player.addEventListener('mousemove',e=>{
+ if(!e.isTrusted)return;
+ mouse++;
+ if(e.buttons)drag++;
+ if(e.movementX||e.movementY)travel++;
+ if(footer.hidden)shown++;
+ footer.hidden=false;clearTimeout(hide);hide=setTimeout(()=>{footer.hidden=true;report()},600);report();
+});
+</script>

@@ -1,0 +1,325 @@
+import AppKit
+import Foundation
+
+struct InstalledApplication: Identifiable, Hashable, Sendable {
+    let id: String
+    let name: String
+    let url: URL
+    let version: String
+    let bundleIdentifier: String
+}
+
+enum RelatedFileCategory: String, CaseIterable, Sendable {
+    case application = "应用本体"
+    case container = "容器"
+    case support = "支持文件"
+    case preferences = "偏好设置"
+    case caches = "缓存"
+    case logs = "日志"
+    case savedState = "保存状态"
+    case launchAgent = "后台项目"
+}
+
+struct RelatedFile: Identifiable, Hashable, Sendable {
+    let id = UUID()
+    let url: URL
+    let category: RelatedFileCategory
+    let size: Int64
+    let confidence: Int
+    let snapshot: FileSnapshot?
+
+    init(url: URL, category: RelatedFileCategory, size: Int64, confidence: Int) {
+        self.url = url
+        self.category = category
+        self.size = size
+        self.confidence = confidence
+        snapshot = FileSnapshot(url)
+    }
+
+    func reason(for app: InstalledApplication, multipleInstalls: Bool) -> String {
+        if category == .application { return "选中的安装位置" }
+        if url.deletingLastPathComponent().lastPathComponent == "Group Containers" { return "共享容器，可能供多个应用使用" }
+        if multipleInstalls { return "多个安装版本可能共用" }
+        if confidence >= 90 { return "标识符完全匹配" }
+        if url.lastPathComponent.lowercased().hasPrefix(app.bundleIdentifier.lowercased() + ".") {
+            return "仅标识符前缀匹配"
+        }
+        return "仅名称相似"
+    }
+}
+
+@MainActor
+final class ApplicationsStore: ObservableObject {
+    @Published private(set) var applications: [InstalledApplication] = []
+    @Published private(set) var relatedFiles: [RelatedFile] = []
+    @Published private(set) var extraDirectory: URL?
+    @Published private(set) var discoveryError: String?
+    @Published private(set) var skippedLocations: [String] = []
+    @Published private(set) var isMoving = false
+    @Published private(set) var isRefreshing = false
+    @Published private(set) var isAnalyzing = false
+    @Published private(set) var analyzedApplicationID: String?
+    @Published private(set) var errorMessage: String?
+    @Published var selectedIDs = Set<RelatedFile.ID>()
+
+    var isLoading: Bool { isRefreshing || isAnalyzing || isMoving }
+
+    func hasOtherInstall(_ app: InstalledApplication) -> Bool {
+        applications.contains { $0.bundleIdentifier == app.bundleIdentifier && $0.id != app.id }
+    }
+
+    nonisolated static func preselect(_ files: [RelatedFile], multipleInstalls: Bool) -> Set<UUID> {
+        Set(files.filter {
+            $0.snapshot != nil && ($0.category == .application || (!multipleInstalls && $0.confidence >= 90))
+        }.map(\.id))
+    }
+    private var refreshTask: Task<Void, Never>?
+    private var analysisTask: Task<Void, Never>?
+    private var analysisID = UUID()
+    private let discover: @Sendable () throws -> [InstalledApplication]
+    private let findRelated: (@Sendable (InstalledApplication) throws -> [RelatedFile])?
+
+    init(
+        discover: @escaping @Sendable () throws -> [InstalledApplication] = { try ApplicationsStore.discoverApplications() },
+        findRelated: (@Sendable (InstalledApplication) throws -> [RelatedFile])? = nil
+    ) {
+        self.discover = discover
+        self.findRelated = findRelated
+        refresh()
+    }
+
+    func chooseDirectory() {
+        let panel = NSOpenPanel()
+        panel.canChooseFiles = false
+        panel.canChooseDirectories = true
+        panel.prompt = "同时扫描此目录"
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        includeDirectory(url)
+    }
+
+    func includeDirectory(_ url: URL?) {
+        guard !isMoving && !isRefreshing else { return }
+        extraDirectory = url
+        refresh()
+    }
+
+    func refresh() {
+        guard !isRefreshing, !isMoving else { return }
+        isRefreshing = true
+        discoveryError = nil
+        let extraDirectory = self.extraDirectory
+        let discover = self.discover
+        refreshTask = Task {
+            defer { isRefreshing = false; refreshTask = nil }
+            do {
+                applications = try await BackgroundWork.run {
+                    let standard = try discover()
+                    guard let extraDirectory else { return standard }
+                    guard FileManager.default.isReadableFile(atPath: extraDirectory.path) else {
+                        throw CocoaError(.fileReadNoPermission)
+                    }
+                    let known = Set(standard.map(\.id))
+                    let extra = try Self.discoverApplications(in: [extraDirectory]).filter { !known.contains($0.id) }
+                    return (standard + extra).sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+                }
+                if let current = applications.first(where: { $0.id == analyzedApplicationID }), hasOtherInstall(current) {
+                    selectedIDs = selectedIDs.intersection(Self.preselect(relatedFiles, multipleInstalls: true))
+                }
+            }
+            catch is CancellationError { }
+            catch { discoveryError = error.localizedDescription }
+        }
+    }
+
+    func analyze(_ application: InstalledApplication) {
+        clearAnalysis()
+        let id = analysisID
+        isAnalyzing = true
+        analyzedApplicationID = application.id
+        let findRelated = self.findRelated
+        analysisTask = Task {
+            do {
+                let (files, skipped) = try await BackgroundWork.run { () -> ([RelatedFile], [String]) in
+                    if let findRelated { return (try findRelated(application), []) }
+                    var skipped = [String]()
+                    let files = try Self.findRelatedFiles(for: application, skipped: &skipped)
+                    return (files, skipped)
+                }
+                guard analysisID == id, !Task.isCancelled else { return }
+                skippedLocations = skipped
+                relatedFiles = files
+                selectedIDs = Self.preselect(files, multipleInstalls: hasOtherInstall(application))
+            } catch is CancellationError { }
+            catch {
+                guard analysisID == id, !Task.isCancelled else { return }
+                errorMessage = error.localizedDescription
+            }
+            guard analysisID == id else { return }
+            isAnalyzing = false
+            analysisTask = nil
+        }
+    }
+
+    func clearAnalysis() {
+        analysisTask?.cancel()
+        analysisTask = nil
+        analysisID = UUID()
+        analyzedApplicationID = nil
+        isAnalyzing = false
+        relatedFiles = []
+        skippedLocations = []
+        selectedIDs = []
+        errorMessage = nil
+    }
+
+    func uninstall(_ application: InstalledApplication, completion: @escaping (Error?) -> Void) {
+        guard analyzedApplicationID == application.id, !isLoading, discoveryError == nil, applications.contains(where: { $0.id == application.id }) else {
+            completion(NSError(domain: "TAIO.Applications", code: 1, userInfo: [
+                NSLocalizedDescriptionKey: "请等待当前应用的关联文件分析完成，再卸载所选项目。"
+            ]))
+            return
+        }
+        let selected = relatedFiles.filter { selectedIDs.contains($0.id) }
+        let id = analysisID
+        guard !selected.isEmpty else { completion(nil); return }
+        guard let original = relatedFiles.first(where: { $0.category == .application && $0.url == application.url }),
+              let originalSnapshot = original.snapshot, FileSnapshot(application.url) == originalSnapshot,
+              selected.allSatisfy({ $0.snapshot != nil && FileSnapshot($0.url) == $0.snapshot }),
+              !selected.contains(where: { $0.category == .application && $0.url != application.url }) else {
+            completion(NSError(domain: "TAIO.Applications", code: 2, userInfo: [
+                NSLocalizedDescriptionKey: "应用或选中文件已经变化。请重新分析后再操作。"
+            ]))
+            return
+        }
+        isMoving = true
+        NSWorkspace.shared.recycle(selected.map(\.url)) { moved, error in
+            Task { @MainActor in
+                self.isMoving = false
+                let paths = Set(moved.keys.map { $0.standardizedFileURL.path })
+                let removedIDs = Set(selected.filter { paths.contains($0.url.standardizedFileURL.path) }.map(\.id))
+                if self.analysisID == id {
+                    self.relatedFiles.removeAll { removedIDs.contains($0.id) }
+                    self.selectedIDs.subtract(removedIDs)
+                }
+                if paths.contains(application.url.standardizedFileURL.path) {
+                    self.applications.removeAll { $0.id == application.id }
+                }
+                if let error { completion(error) }
+                else if removedIDs.count < selected.count {
+                    completion(NSError(domain: "TAIO.Applications", code: 3, userInfo: [
+                        NSLocalizedDescriptionKey: "已移走 \(removedIDs.count) 项，其余项目未移走，请重新分析。"
+                    ]))
+                } else { completion(nil) }
+            }
+        }
+    }
+
+    nonisolated static func discoverApplications() throws -> [InstalledApplication] {
+        let fm = FileManager.default
+        let roots = [
+            URL(fileURLWithPath: "/Applications", isDirectory: true),
+            fm.homeDirectoryForCurrentUser.appending(path: "Applications", directoryHint: .isDirectory),
+            URL(fileURLWithPath: "/System/Applications", isDirectory: true)
+        ]
+        return try discoverApplications(in: roots)
+    }
+
+    nonisolated static func discoverApplications(in roots: [URL]) throws -> [InstalledApplication] {
+        let fm = FileManager.default
+        var result: [InstalledApplication] = []
+        var seen = Set<String>()
+        for root in roots {
+            try Task.checkCancellation()
+            guard let enumerator = fm.enumerator(at: root, includingPropertiesForKeys: [.isApplicationKey], options: [.skipsHiddenFiles, .skipsPackageDescendants]) else { continue }
+            for case let url as URL in enumerator where url.pathExtension.lowercased() == "app" {
+                try Task.checkCancellation()
+                guard let bundle = Bundle(url: url) else { continue }
+                let identifier = bundle.bundleIdentifier ?? url.path
+                let installation = url.resolvingSymlinksInPath().standardizedFileURL.path
+                guard seen.insert(installation).inserted else { continue }
+                let name = (bundle.object(forInfoDictionaryKey: "CFBundleDisplayName") as? String)
+                    ?? (bundle.object(forInfoDictionaryKey: "CFBundleName") as? String)
+                    ?? url.deletingPathExtension().lastPathComponent
+                let version = (bundle.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String) ?? "—"
+                result.append(InstalledApplication(id: installation, name: name, url: url, version: version, bundleIdentifier: identifier))
+            }
+        }
+        return result.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+    }
+
+    nonisolated static func findRelatedFiles(for application: InstalledApplication, skipped: inout [String]) throws -> [RelatedFile] {
+        let home = FileManager.default.homeDirectoryForCurrentUser
+        let library = home.appending(path: "Library", directoryHint: .isDirectory)
+        let locations: [(String, RelatedFileCategory)] = [
+            ("Containers", .container), ("Group Containers", .container),
+            ("Application Support", .support), ("Preferences", .preferences),
+            ("Caches", .caches), ("Logs", .logs),
+            ("Saved Application State", .savedState), ("LaunchAgents", .launchAgent)
+        ]
+        let normalizedName = application.name.lowercased().replacingOccurrences(of: " ", with: "")
+        let identifier = application.bundleIdentifier.lowercased()
+        var results = [RelatedFile(
+            url: application.url, category: .application,
+            size: try allocatedSize(of: application.url), confidence: 100
+        )]
+        for (relative, category) in locations {
+            try Task.checkCancellation()
+            let root = library.appending(path: relative, directoryHint: .isDirectory)
+            let contents: [URL]
+            do {
+                contents = try FileManager.default.contentsOfDirectory(at: root, includingPropertiesForKeys: nil, options: [.skipsHiddenFiles])
+            } catch let error as CocoaError where error.code == .fileReadNoSuchFile || error.code == .fileNoSuchFile {
+                continue
+            } catch {
+                skipped.append(relative)
+                continue
+            }
+            for url in contents {
+                try Task.checkCancellation()
+                guard let confidence = associationConfidence(
+                    candidate: url.lastPathComponent,
+                    bundleIdentifier: identifier,
+                    normalizedAppName: normalizedName,
+                    sharedContainer: relative == "Group Containers"
+                ) else { continue }
+                results.append(RelatedFile(url: url, category: category, size: try allocatedSize(of: url), confidence: confidence))
+            }
+        }
+        return results.sorted {
+            if $0.category == $1.category { return $0.size > $1.size }
+            return $0.category.rawValue < $1.category.rawValue
+        }
+    }
+
+    nonisolated static func associationConfidence(candidate: String, bundleIdentifier: String, normalizedAppName: String,
+                                                 sharedContainer: Bool = false) -> Int? {
+        let candidate = candidate.lowercased()
+        let identifier = bundleIdentifier.lowercased()
+        let name = normalizedAppName.lowercased().replacingOccurrences(of: " ", with: "")
+        if !identifier.isEmpty {
+            if candidate == identifier || candidate == identifier + ".plist" || candidate == identifier + ".savedstate" {
+                return sharedContainer ? 70 : 100
+            }
+            // A sibling app or helper can share a prefix. Never preselect it.
+            if candidate.hasPrefix(identifier + ".") { return 70 }
+        }
+        if name.count >= 4, candidate.replacingOccurrences(of: " ", with: "").contains(name) { return 70 }
+        return nil
+    }
+
+    nonisolated private static func allocatedSize(of url: URL) throws -> Int64 {
+        try Task.checkCancellation()
+        let keys: Set<URLResourceKey> = [.isDirectoryKey, .fileAllocatedSizeKey, .totalFileAllocatedSizeKey]
+        guard let values = try? url.resourceValues(forKeys: keys) else { return 0 }
+        if values.isDirectory != true { return Int64(values.fileAllocatedSize ?? values.totalFileAllocatedSize ?? 0) }
+        guard let enumerator = FileManager.default.enumerator(at: url, includingPropertiesForKeys: Array(keys), options: [.skipsHiddenFiles]) else { return 0 }
+        var total: Int64 = 0
+        for case let child as URL in enumerator {
+            try Task.checkCancellation()
+            if let value = try? child.resourceValues(forKeys: keys), value.isDirectory != true {
+                total += Int64(value.fileAllocatedSize ?? value.totalFileAllocatedSize ?? 0)
+            }
+        }
+        return total
+    }
+}

@@ -1,0 +1,227 @@
+import AppKit
+import AudioToolbox
+import CoreAudio
+
+enum SoundRole: String, CaseIterable, Identifiable {
+    case output = "输出", input = "输入", alerts = "提示音"
+    var id: Self { self }
+    var scope: AudioObjectPropertyScope {
+        self == .input ? kAudioObjectPropertyScopeInput : kAudioObjectPropertyScopeOutput
+    }
+    var selector: AudioObjectPropertySelector {
+        switch self {
+        case .output: kAudioHardwarePropertyDefaultOutputDevice
+        case .input: kAudioHardwarePropertyDefaultInputDevice
+        case .alerts: kAudioHardwarePropertyDefaultSystemOutputDevice
+        }
+    }
+}
+
+struct SoundDevice: Identifiable, Equatable {
+    let id: AudioDeviceID
+    let uid: String
+    let name: String
+    let roles: Set<SoundRole>
+}
+
+struct SoundLevel: Equatable {
+    var volume: Float?
+    var mute: Bool?
+    var balance: Float?
+
+    var atUnmutedMinimum: Bool { volume == 0 && mute != true }
+    var silencesMix: Bool { volume == 0 || mute == true }
+}
+
+/// Only an explicit slider gesture may change the device mute bit.
+/// Some devices still pass a signal at the bottom of their volume range.
+enum PlaybackVolume {
+    enum Change: Equatable {
+        case volume(Float)
+        case mute(Bool)
+    }
+
+    static func sliderValue(_ value: Float) -> Float {
+        // Match the whole-percent display. Never round a live signal down to "0%".
+        value < 0.005 ? 0 : min(1, value)
+    }
+
+    static func apply(_ value: Float, role: SoundRole, current: SoundLevel,
+                      write: (Change) throws -> Void) throws {
+        guard value.isFinite else { return }
+        guard role != .input else {
+            try write(.volume(min(1, max(0, value))))
+            return
+        }
+        let target = sliderValue(value)
+        if target == 0 {
+            // Lower the volume even when a driver rejects the mute write.
+            var muteRejected = false
+            if current.mute == false {
+                do { try write(.mute(true)) } catch { muteRejected = true }
+            }
+            try write(.volume(0))
+            if muteRejected { throw SoundFailure("已调至最低音量，但设备静音失败，仍可能出声。") }
+        } else {
+            // Never release mute at the previous (possibly loud) volume.
+            try write(.volume(target))
+            if current.mute == true && current.volume == 0 { try write(.mute(false)) }
+        }
+    }
+}
+
+struct SoundProcess: Identifiable, Equatable {
+    let id: AudioObjectID
+    let pid: pid_t
+    let name: String
+    let running: Bool
+    var bundleID: String? = nil
+    var isApplication = true
+
+    // Chromium audio services use a different PID and HAL object for every
+    // relaunch. Settings and rows belong to the parent, taps to each stream.
+    static func applicationKey(_ bundle: String) -> String {
+        guard let end = bundle.range(of: ".helper", options: [.caseInsensitive, .backwards]),
+              end.lowerBound != bundle.startIndex,
+              end.upperBound == bundle.endIndex || bundle[end.upperBound] == "." else { return bundle }
+        return String(bundle[..<end.lowerBound])
+    }
+}
+
+struct SoundFailure: LocalizedError {
+    let message: String
+    var errorDescription: String? { message }
+    init(_ message: String) { self.message = message }
+    static func check(_ status: OSStatus, _ operation: String) throws {
+        if status != noErr { throw SoundFailure("\(operation)失败（\(status)）") }
+    }
+}
+
+enum SoundHardware {
+    static let system = AudioObjectID(kAudioObjectSystemObject)
+    static let volume = kAudioHardwareServiceDeviceProperty_VirtualMainVolume
+    static let balance = kAudioHardwareServiceDeviceProperty_VirtualMainBalance
+    static let mute = kAudioDevicePropertyMute
+    static let global = kAudioObjectPropertyScopeGlobal
+
+    static func address(_ key: AudioObjectPropertySelector, _ scope: AudioObjectPropertyScope = global) -> AudioObjectPropertyAddress {
+        .init(mSelector: key, mScope: scope, mElement: kAudioObjectPropertyElementMain)
+    }
+
+    static func read<T>(_ id: AudioObjectID, _ key: AudioObjectPropertySelector,
+                        _ scope: AudioObjectPropertyScope = global, initial: T) -> T? {
+        var property = address(key, scope)
+        var size = UInt32(MemoryLayout<T>.size)
+        var value = initial
+        let status = withUnsafeMutablePointer(to: &value) {
+            AudioObjectGetPropertyData(id, &property, 0, nil, &size, $0)
+        }
+        return status == noErr && size == MemoryLayout<T>.size ? value : nil
+    }
+
+    static func number(_ id: AudioObjectID, _ key: AudioObjectPropertySelector,
+                       _ scope: AudioObjectPropertyScope = global) -> UInt32? {
+        read(id, key, scope, initial: UInt32(0))
+    }
+
+    static func string(_ id: AudioObjectID, _ key: AudioObjectPropertySelector) -> String? {
+        guard let raw = read(id, key, initial: Optional<Unmanaged<CFString>>.none) ?? nil else { return nil }
+        return raw.takeRetainedValue() as String
+    }
+
+    static func ids(_ id: AudioObjectID, _ key: AudioObjectPropertySelector,
+                    _ scope: AudioObjectPropertyScope = global) -> [AudioObjectID] {
+        var prop = address(key, scope)
+        var size: UInt32 = 0
+        guard AudioObjectGetPropertyDataSize(id, &prop, 0, nil, &size) == noErr,
+              size > 0, size.isMultiple(of: 4), size <= 1_048_576 else { return [] }
+        var result = [UInt32](repeating: 0, count: Int(size / 4))
+        let status = result.withUnsafeMutableBytes { AudioObjectGetPropertyData(id, &prop, 0, nil, &size, $0.baseAddress!) }
+        guard status == noErr else { return [] }
+        return Array(result.prefix(Int(size / 4))).filter { $0 != kAudioObjectUnknown }
+    }
+
+    static func settable(_ id: AudioObjectID, _ key: AudioObjectPropertySelector, _ scope: AudioObjectPropertyScope) -> Bool {
+        var property = address(key, scope)
+        var result = DarwinBoolean(false)
+        return AudioObjectHasProperty(id, &property) &&
+            AudioObjectIsPropertySettable(id, &property, &result) == noErr && result.boolValue
+    }
+
+    static func write<T>(_ id: AudioObjectID, key: AudioObjectPropertySelector,
+                         scope: AudioObjectPropertyScope = global, value: T) throws {
+        guard settable(id, key, scope) else { throw SoundFailure("当前设备不支持此操作。") }
+        var property = address(key, scope)
+        let status = withUnsafePointer(to: value) {
+            AudioObjectSetPropertyData(id, &property, 0, nil, UInt32(MemoryLayout<T>.size), $0)
+        }
+        try SoundFailure.check(status, "更改音频设置")
+    }
+
+    static func devices() -> [SoundDevice] {
+        ids(system, kAudioHardwarePropertyDevices).compactMap { id in
+            guard let uid = string(id, kAudioDevicePropertyDeviceUID), !uid.hasPrefix("com.darkside.TAIO.mix."),
+                  number(id, kAudioDevicePropertyDeviceIsAlive) != 0 else { return nil }
+            let roles = SoundRole.allCases.filter { role in
+                let key = role == .alerts ? kAudioDevicePropertyDeviceCanBeDefaultSystemDevice : kAudioDevicePropertyDeviceCanBeDefaultDevice
+                return number(id, key, role.scope) == 1 && !ids(id, kAudioDevicePropertyStreams, role.scope).isEmpty
+            }
+            guard !roles.isEmpty else { return nil }
+            return SoundDevice(id: id, uid: uid, name: string(id, kAudioObjectPropertyName) ?? uid, roles: Set(roles))
+        }.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+    }
+
+    static func level(_ id: AudioDeviceID, role: SoundRole) -> SoundLevel {
+        func scalar(_ key: AudioObjectPropertySelector) -> Float? {
+            guard settable(id, key, role.scope), let v = read(id, key, role.scope, initial: Float(0)),
+                  v.isFinite && (0...1).contains(v) else { return nil }
+            return v
+        }
+        let muted = settable(id, mute, role.scope) ? number(id, mute, role.scope).map { $0 != 0 } : nil
+        return SoundLevel(volume: scalar(volume), mute: muted, balance: role == .output ? scalar(balance) : nil)
+    }
+
+    static func processes() -> [SoundProcess] {
+        let apps = NSWorkspace.shared.runningApplications
+        let owners = Dictionary(apps.compactMap { app in app.bundleIdentifier.map { ($0, app) } },
+                                uniquingKeysWith: { first, _ in first })
+        return ids(system, kAudioHardwarePropertyProcessObjectList).compactMap { id in
+            guard let raw = number(id, kAudioProcessPropertyPID), raw > 0, raw <= Int32.max else { return nil }
+            let pid = pid_t(raw)
+            guard pid != ProcessInfo.processInfo.processIdentifier else { return nil }
+            let app = NSRunningApplication(processIdentifier: pid)
+            let bundle = app?.bundleIdentifier ?? string(id, kAudioProcessPropertyBundleID) ?? ""
+            var key = SoundProcess.applicationKey(bundle)
+            if bundle == "com.apple.WebKit.GPU", let name = app?.localizedName,
+               let owner = apps.first(where: { $0.activationPolicy == .regular &&
+                   $0.localizedName.map { name == $0 + " Graphics and Media" } == true }) {
+                key = owner.bundleIdentifier ?? key
+            }
+            let owner = owners[key] ?? app
+            let isApp = !key.isEmpty && key != "com.darkside.TAIO" &&
+                (owner?.activationPolicy == .regular ||
+                 (owner?.bundleURL?.pathExtension == "app" && !key.hasPrefix("com.apple.")) ||
+                 (key != bundle && bundle.hasPrefix(key + ".helper")))
+            let name = owner?.localizedName ?? (key.isEmpty ? "进程 \(pid)" : key)
+            return SoundProcess(id: id, pid: pid, name: name, running: number(id, kAudioProcessPropertyIsRunningOutput) == 1,
+                                bundleID: key.isEmpty ? nil : key, isApplication: isApp)
+        }.sorted { $0.name == $1.name ? $0.id < $1.id : $0.name < $1.name }
+    }
+}
+
+/// Property listeners are removed as a group when the last consumer leaves.
+final class SoundListener {
+    private let id: AudioObjectID
+    private var property: AudioObjectPropertyAddress
+    private let block: AudioObjectPropertyListenerBlock
+
+    init?(_ id: AudioObjectID, _ selector: AudioObjectPropertySelector,
+          _ scope: AudioObjectPropertyScope, change: @escaping () -> Void) {
+        self.id = id
+        property = SoundHardware.address(selector, scope)
+        block = { _, _ in change() }
+        guard AudioObjectHasProperty(id, &property),
+              AudioObjectAddPropertyListenerBlock(id, &property, .main, block) == noErr else { return nil }
+    }
+    deinit { AudioObjectRemovePropertyListenerBlock(id, &property, .main, block) }
+}

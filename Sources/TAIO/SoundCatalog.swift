@@ -1,0 +1,82 @@
+import CoreAudio
+import Foundation
+
+/// Only stable application identities are persisted. Empty outputUID follows
+/// the current system output. Older records predate the name and bypass flag.
+struct SavedMix: Codable, Equatable {
+    var level: Float = 1
+    var muted = false
+    var outputUID = ""
+    var name: String?
+    var bypassed: Bool?
+
+    var enabled: Bool { bypassed != true }
+
+    static func decode(_ data: Data?) -> [String: SavedMix] {
+        guard let data, let values = try? JSONDecoder().decode([String: SavedMix].self, from: data) else { return [:] }
+        var result: [String: SavedMix] = [:]
+        for (bundle, var mix) in values where !bundle.isEmpty && (0...1).contains(mix.level) {
+            let key = SoundProcess.applicationKey(bundle)
+            mix.level = PlaybackVolume.sliderValue(mix.level)
+            if key == bundle || result[key] == nil { result[key] = mix }
+        }
+        return result
+    }
+
+    func output(in devices: [SoundDevice], fallback: AudioDeviceID?) -> AudioDeviceID? {
+        let outputs = devices.filter { $0.roles.contains(.output) }
+        return outputs.first { $0.uid == outputUID }?.id ?? outputs.first { $0.id == fallback }?.id
+    }
+}
+
+struct MixerEntry: Identifiable, Equatable {
+    enum Status: String {
+        case signal = "有音频信号", running = "等待接入", silent = "暂无信号", paused = "未播放"
+        case connecting = "正在连接", bypassed = "原声播放", failed = "连接失败", muted = "已静音"
+    }
+
+    let id: String
+    let setting: SavedMix
+    let status: Status
+    let priority: Int
+    var name: String { setting.name ?? id }
+
+    static func ordered(saved: [String: SavedMix], playing: [SoundProcess], connected: Set<AudioObjectID>,
+                        starting: AudioObjectID?, failed: Set<AudioObjectID>, signal: Set<AudioObjectID>,
+                        pinned: Set<String>, automatic: Bool) -> [MixerEntry] {
+        let streams = Dictionary(grouping: playing, by: \.bundleID)
+        return saved.map { key, setting -> MixerEntry in
+            let ids = (streams[key] ?? []).map(\.id)
+            let status: Status
+            let priority: Int
+            if ids.isEmpty {
+                status = .paused
+                priority = 3
+            } else if !automatic || !setting.enabled {
+                status = .bypassed
+                priority = 1
+            } else if !failed.isDisjoint(with: ids) {
+                status = .failed
+                priority = 1
+            } else if let starting, ids.contains(starting) {
+                status = .connecting
+                priority = 1
+            } else if setting.muted || setting.level == 0 {
+                status = .muted
+                priority = 2
+            } else if !signal.isDisjoint(with: ids) {
+                status = .signal
+                priority = 0
+            } else {
+                status = connected.isDisjoint(with: ids) ? .running : .silent
+                priority = 1
+            }
+            return MixerEntry(id: key, setting: setting, status: status, priority: priority)
+        }.sorted { lhs, rhs in
+            if lhs.priority != rhs.priority { return lhs.priority < rhs.priority }
+            if pinned.contains(lhs.id) != pinned.contains(rhs.id) { return pinned.contains(lhs.id) }
+            let order = lhs.name.localizedStandardCompare(rhs.name)
+            return order == .orderedSame ? lhs.id < rhs.id : order == .orderedAscending
+        }
+    }
+}
