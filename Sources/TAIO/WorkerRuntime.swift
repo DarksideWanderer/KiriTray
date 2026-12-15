@@ -3,7 +3,7 @@ import Combine
 import Darwin
 
 enum WorkerRole: String, Codable, CaseIterable, Identifiable, Sendable {
-    case junk, disk, applications, windows, menu, audio
+    case junk, disk, applications, windows, menu, audio, ocr
 
     var id: String { "com.darkside.TAIO." + rawValue }
     var title: String {
@@ -14,6 +14,7 @@ enum WorkerRole: String, Codable, CaseIterable, Identifiable, Sendable {
         case .windows: L10n.tr("worker.windows")
         case .menu: L10n.tr("worker.menu")
         case .audio: L10n.tr("worker.audio")
+        case .ocr: L10n.tr("worker.ocr")
         }
     }
 
@@ -30,7 +31,7 @@ enum WorkerRole: String, Codable, CaseIterable, Identifiable, Sendable {
 }
 
 @objc protocol WorkerRPC {
-    func run(_ ticket: UUID, language: String, payload: Data, reply: @escaping (Data?, String?) -> Void)
+    func run(_ ticket: UUID, language: String, payload: Data, attachment: Data?, reply: @escaping (Data?, String?) -> Void)
 }
 
 @objc protocol WorkerEvents {
@@ -194,7 +195,7 @@ final class WorkerSupervisor: ObservableObject {
         }
     }
 
-    func request(_ role: WorkerRole, data: Data, limit: Duration,
+    func request(_ role: WorkerRole, data: Data, attachment: Data?, limit: Duration,
                  progress: @escaping @Sendable (Data) -> Void) async throws -> Data {
         try Task.checkCancellation()
         let ticket = UUID()
@@ -213,7 +214,7 @@ final class WorkerSupervisor: ObservableObject {
                     }
                 } as? WorkerRPC
                 guard let proxy else { retire(role, error: .disconnected); return }
-                proxy.run(ticket, language: L10n.current.language, payload: data) { [weak self] response, issue in
+                proxy.run(ticket, language: L10n.current.language, payload: data, attachment: attachment) { [weak self] response, issue in
                     Task { @MainActor in
                         let value: Result<Data, Error> = response.map { .success($0) }
                             ?? .failure(WorkerFailure(message: issue ?? WorkerFailure.disconnected.message))

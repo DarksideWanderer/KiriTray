@@ -6,7 +6,7 @@ worker_executable="$2"
 
 # The entry point checks the bundle type before constructing the SwiftUI app.
 # Clone the executable on APFS. Each role has its own launchd lifetime.
-for role in junk disk applications windows menu audio; do
+for role in junk disk applications windows menu audio ocr; do
   service_id="com.darkside.TAIO.$role"
   bundle="$staging_dir/Contents/XPCServices/$service_id.xpc"
   mkdir -p "$bundle/Contents/MacOS" "$bundle/Contents/Resources"

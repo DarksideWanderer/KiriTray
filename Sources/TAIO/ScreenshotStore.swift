@@ -2,7 +2,6 @@ import AppKit
 import Foundation
 import SwiftUI
 import UniformTypeIdentifiers
-import Vision
 
 struct ScreenshotPinItem: Identifiable {
     let id: URL
@@ -34,16 +33,20 @@ final class ScreenshotStore: ObservableObject {
     func finish(_ image: CGImage, saving: Bool, directory: URL?, pasteboard: NSPasteboard = .general) async throws -> URL? {
         acceptInMemory(image)
         let revision = imageRevision
-        let data = try await BackgroundWork.run {
+        let data = try await Self.png(image)
+        let saved = try await ScreenshotExport.deliver(data, saving: saving, directory: directory,
+                                                       prefix: "Screenshot", pasteboard: pasteboard)
+        if imageRevision == revision { latestURL = saved; copied = !saving }
+        return saved
+    }
+
+    private static func png(_ image: CGImage) async throws -> Data {
+        try await BackgroundWork.run {
             guard let png = NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:]) else {
                 throw CaptureError.message(L10n.tr("png.failed.screenshot.kept.in.preview"))
             }
             return png
         }
-        let saved = try await ScreenshotExport.deliver(data, saving: saving, directory: directory,
-                                                       prefix: "Screenshot", pasteboard: pasteboard)
-        if imageRevision == revision { latestURL = saved; copied = !saving }
-        return saved
     }
 
     func acceptInMemory(_ cgImage: CGImage, savedURL: URL? = nil, copied: Bool = false) {
@@ -76,20 +79,8 @@ final class ScreenshotStore: ObservableObject {
         isRecognizing = true
         recognitionTask = Task {
             do {
-                let text = try await BackgroundWork.run {
-                    let request = VNRecognizeTextRequest()
-                    request.recognitionLevel = .accurate
-                    request.usesLanguageCorrection = true
-                    let supported = try request.supportedRecognitionLanguages()
-                    let preferred = ["ja": "ja-JP", "ko": "ko-KR", "en": "en-US"][L10n.current.language]
-                        ?? L10n.current.language
-                    let candidates = [preferred, "zh-Hans", "zh-Hant", "en-US", "ja-JP", "ko-KR"]
-                    var seen = Set<String>()
-                    let languages = candidates.filter { supported.contains($0) && seen.insert($0).inserted }
-                    if !languages.isEmpty { request.recognitionLanguages = languages }
-                    try VNImageRequestHandler(cgImage: cgImage).perform([request])
-                    return request.results?.compactMap { $0.topCandidates(1).first?.string }.joined(separator: "\n") ?? ""
-                }
+                let data = try await Self.png(cgImage)
+                let text: String = try await WorkerRequest.recognize.call(attachment: data)
                 guard imageRevision == revision, !Task.isCancelled else { return }
                 recognizedText = text
             } catch is CancellationError { }

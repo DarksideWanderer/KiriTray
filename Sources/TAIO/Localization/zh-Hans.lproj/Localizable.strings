@@ -1320,6 +1320,7 @@
 "worker.local" = "使用主程序的辅助功能权限";
 "worker.menu" = "iBar 菜单辅助功能读取";
 "worker.modules" = "模块管理";
+"worker.ocr" = "截图文字识别";
 "worker.restart" = "重启";
 "worker.restarting" = "正在重启…";
 "worker.services" = "独立服务";

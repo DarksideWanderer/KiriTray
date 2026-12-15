@@ -1320,6 +1320,7 @@
 "worker.local" = "Using the app’s Accessibility permission";
 "worker.menu" = "iBar menu accessibility";
 "worker.modules" = "Modules";
+"worker.ocr" = "Screenshot text recognition";
 "worker.restart" = "Restart";
 "worker.restarting" = "Restarting…";
 "worker.services" = "Services";

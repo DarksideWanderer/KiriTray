@@ -38,7 +38,7 @@ final class WorkerService: NSObject, NSXPCListenerDelegate, WorkerRPC {
         return true
     }
 
-    func run(_ ticket: UUID, language: String, payload: Data, reply: @escaping (Data?, String?) -> Void) {
+    func run(_ ticket: UUID, language: String, payload: Data, attachment: Data?, reply: @escaping (Data?, String?) -> Void) {
         guard let events = peer?.remoteObjectProxy as? WorkerEvents else { reply(nil, nil); return }
         events.progress(ticket, payload: Data())
         work.async { [role] in
@@ -47,7 +47,7 @@ final class WorkerService: NSObject, NSXPCListenerDelegate, WorkerRPC {
                     UserDefaults.standard.register(defaults: [L10n.preference: language])
                     let request = try JSONDecoder().decode(WorkerRequest.self, from: payload)
                     guard request.role == role else { throw CocoaError(.fileReadNoPermission) }
-                    reply(try request.perform { events.progress(ticket, payload: $0) }, nil)
+                    reply(try request.perform(attachment: attachment) { events.progress(ticket, payload: $0) }, nil)
                 } catch { reply(nil, error.localizedDescription) }
             }
         }

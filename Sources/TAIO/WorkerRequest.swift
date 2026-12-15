@@ -11,6 +11,7 @@ enum WorkerRequest: Codable, Sendable {
     case menuEdge(pid_t)
     case menuItems([MenuBarAccessibilityReader.Application])
     case audio(Bool, pid_t)
+    case recognize
     case ping(WorkerRole)
 
     static var usesServices: Bool {
@@ -29,25 +30,26 @@ enum WorkerRequest: Codable, Sendable {
         case .dock, .tab: .windows
         case .menuEdge, .menuItems: .menu
         case .audio: .audio
+        case .recognize: .ocr
         case .ping(let role): role
         }
     }
 
-    func call<T: Decodable & Sendable>(limit: Duration = .seconds(60),
+    func call<T: Decodable & Sendable>(attachment: Data? = nil, limit: Duration = .seconds(60),
                                        progress: @escaping @Sendable (Data) -> Void = { _ in }) async throws -> T {
         let data: Data
         if Self.usesServices {
             let payload = try JSONEncoder().encode(self)
-            data = try await WorkerSupervisor.shared.request(role, data: payload, limit: limit, progress: progress)
+            data = try await WorkerSupervisor.shared.request(role, data: payload, attachment: attachment, limit: limit, progress: progress)
         } else {
             // Unbundled swift run and unit tests have no embedded XPC services.
-            data = try await BackgroundWork.run { try perform(progress) }
+            data = try await BackgroundWork.run { try perform(attachment: attachment, progress) }
         }
         try Task.checkCancellation()
         return try JSONDecoder().decode(T.self, from: data)
     }
 
-    func perform(_ progress: @escaping @Sendable (Data) -> Void) throws -> Data {
+    func perform(attachment: Data? = nil, _ progress: @escaping @Sendable (Data) -> Void) throws -> Data {
         let encoder = JSONEncoder()
         func read<T: Codable & Sendable>(_ operation: () throws -> T?) throws -> Data {
             let allowed = AXIsProcessTrusted()
@@ -65,6 +67,10 @@ enum WorkerRequest: Codable, Sendable {
             return try read { try MenuBarAccessibilityReader.items(in: apps) }
         case .audio(let mixer, let host):
             return try encoder.encode(AudioInventory.read(mixer: mixer, host: host))
+        case .recognize:
+            // The original pixels never enter JSON, a temporary file, or argv.
+            guard let attachment else { throw CocoaError(.fileReadCorruptFile) }
+            return try encoder.encode(TextRecognition.recognize(attachment))
         case .ping: return try encoder.encode(getpid())
         case .junk(let request, let scratch):
             let plan = try request.folder.map { JunkLocations.Plan(roots: [.init(url: $0, kind: nil)]) }

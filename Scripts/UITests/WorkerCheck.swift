@@ -1,4 +1,5 @@
-import Foundation
+import AppKit
+import CoreText
 @testable import TAIO
 
 /// Run only inside the disposable app created by check-workers.sh. Never
@@ -31,6 +32,18 @@ import Foundation
         try check(Set(audio.devices.map(\.uid)) == Set(local.devices.map(\.uid)), "Audio device mismatch")
         try check(audio.processes.allSatisfy { $0.pid != getpid() }, "Host audio included")
         print("Audio enumeration only", audio.devices.count, "devices")
+        let context = CGContext(data: nil, width: 640, height: 160, bitsPerComponent: 8, bytesPerRow: 0,
+                                space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+        context.setFillColor(CGColor(gray: 1, alpha: 1))
+        context.fill(CGRect(x: 0, y: 0, width: 640, height: 160))
+        context.setFillColor(CGColor(gray: 0, alpha: 1))
+        context.textPosition = CGPoint(x: 20, y: 50)
+        let text = NSAttributedString(string: "Worker 12345", attributes: [.font: NSFont.systemFont(ofSize: 72)])
+        CTLineDraw(CTLineCreateWithAttributedString(text), context)
+        let png = NSBitmapImageRep(cgImage: context.makeImage()!).representation(using: .png, properties: [:])!
+        let result: String = try await WorkerRequest.recognize.call(attachment: png)
+        try check(result.contains("12345"), "OCR result missing")
+        print("OCR sample recognized")
         let request = JunkScanRequest(locations: JunkLocations(), folder: folder, cutoff: .distantFuture,
                                       minimum: 0, kinds: [.log])
         let junk = try await FileWorkers.junk(request) { _ in }

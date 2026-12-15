@@ -1320,6 +1320,7 @@
 "worker.local" = "アプリのアクセシビリティ権限を使用中";
 "worker.menu" = "iBar メニューの読み取り";
 "worker.modules" = "モジュール";
+"worker.ocr" = "スクリーンショットの文字認識";
 "worker.restart" = "再起動";
 "worker.restarting" = "再起動中…";
 "worker.services" = "サービス";
