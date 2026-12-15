@@ -3,7 +3,7 @@ import ApplicationServices
 import ScreenCaptureKit
 import SwiftUI
 
-struct ManagedWindow: Identifiable, Hashable {
+struct ManagedWindow: Identifiable, Hashable, Codable, Sendable {
     let id: CGWindowID
     let applicationPID: pid_t
     let applicationName: String
@@ -119,28 +119,20 @@ final class WindowManagerStore: ObservableObject {
                 bundleIdentifier: Bundle.main.bundleIdentifier, title: $0.title, frame: $0.frame, isOnScreen: $0.isVisible)
         }
         let targetPID = isPanelVisible ? selectedApplicationPID : nil
-        let scanned: [ManagedWindow] = await withCheckedContinuation { continuation in
-            catalogQueue.async { [catalogScanner] in
-                func attribute(_ e: AXUIElement, _ key: String) -> CFTypeRef? {
-                    var value: CFTypeRef?
-                    guard AXUIElementCopyAttributeValue(e, key as CFString, &value) == .success else { return nil }
-                    return value
-                }
-                let records = catalogScanner.scan(only: targetPID).compactMap { item -> ManagedWindow? in
-                    guard let id = item.number else { return nil }
-                    var point = CGPoint.zero, size = CGSize(width: 480, height: 300)
-                    if let value = attribute(item.element, kAXPositionAttribute), CFGetTypeID(value) == AXValueGetTypeID() {
-                        AXValueGetValue(unsafeBitCast(value, to: AXValue.self), .cgPoint, &point)
+        let scanned: [ManagedWindow]
+        do {
+            if let records: [ManagedWindow] = try await AXWorker.read(.dock(targetPID, getpid())) {
+                scanned = records
+            } else {
+                scanned = await withCheckedContinuation { continuation in
+                    catalogQueue.async { [catalogScanner] in
+                        continuation.resume(returning: WindowInventory.dock(targetPID, host: getpid(), scanner: catalogScanner))
                     }
-                    if let value = attribute(item.element, kAXSizeAttribute), CFGetTypeID(value) == AXValueGetTypeID() {
-                        AXValueGetValue(unsafeBitCast(value, to: AXValue.self), .cgSize, &size)
-                    }
-                    return ManagedWindow(id: id, applicationPID: item.pid, applicationName: item.app,
-                        bundleIdentifier: NSRunningApplication(processIdentifier: item.pid)?.bundleIdentifier,
-                        title: item.title, frame: CGRect(origin: point, size: size), isOnScreen: false)
                 }
-                continuation.resume(returning: records)
             }
+        } catch {
+            if generation == catalogGeneration && !Task.isCancelled { errorMessage = error.localizedDescription }
+            return
         }
         guard generation == catalogGeneration, !Task.isCancelled else { return }
         let visible = WindowDesktopScope.visibleIDs()

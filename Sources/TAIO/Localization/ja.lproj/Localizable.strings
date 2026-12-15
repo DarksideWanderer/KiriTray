@@ -1316,6 +1316,8 @@
 "worker.dormant" = "必要時に起動";
 "worker.features" = "バックグラウンド機能";
 "worker.features.hint" = "各ツールと設定を共有します。他の機能は動作を続けます。";
+"worker.local" = "アプリのアクセシビリティ権限を使用中";
+"worker.menu" = "iBar メニューの読み取り";
 "worker.modules" = "モジュール";
 "worker.restart" = "再起動";
 "worker.restarting" = "再起動中…";
@@ -1323,6 +1325,7 @@
 "worker.services.hint" = "必要なときに起動し、待機後に終了します。停止・再起動すると現在のタスクはキャンセルされます。再起動には数秒かかり、タスクは再実行されません。";
 "worker.stopped" = "サービスを停止しました。";
 "worker.timeout" = "サービスが応答しないため停止しました。再試行してください。";
+"worker.windows" = "iDock・iTab ウインドウ一覧";
 "worker.working" = "処理中";
 "works.on.ac.or.battery.and.stays.active" = "電源・バッテリーの両方で動作しメイン画面を閉じても有効です。オフまたは TAIO 終了で復旧。管理者の許可が必要です。";
 "writable.provider.manages.cloud.sync" = "書込可能 · 同期は提供元が管理";

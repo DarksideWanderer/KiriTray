@@ -1,17 +1,32 @@
 import Foundation
+import ApplicationServices
 
 enum WorkerRequest: Codable, Sendable {
     case junk(JunkScanRequest, WorkerScratch)
     case disk(URL, [Data], WorkerScratch)
     case discover(URL?)
     case related(InstalledApplication)
+    case dock(pid_t?, pid_t)
+    case tab(pid_t)
+    case menuEdge(pid_t)
+    case menuItems([MenuBarAccessibilityReader.Application])
     case ping(WorkerRole)
+
+    static var usesServices: Bool {
+        #if TAIO_CAPTURE_ISOLATION
+        return false
+        #else
+        return Bundle.main.bundleURL.pathExtension == "app"
+        #endif
+    }
 
     var role: WorkerRole {
         switch self {
         case .junk: .junk
         case .disk: .disk
         case .discover, .related: .applications
+        case .dock, .tab: .windows
+        case .menuEdge, .menuItems: .menu
         case .ping(let role): role
         }
     }
@@ -19,7 +34,7 @@ enum WorkerRequest: Codable, Sendable {
     func call<T: Decodable & Sendable>(limit: Duration = .seconds(60),
                                        progress: @escaping @Sendable (Data) -> Void = { _ in }) async throws -> T {
         let data: Data
-        if Bundle.main.bundleURL.pathExtension == "app" {
+        if Self.usesServices {
             let payload = try JSONEncoder().encode(self)
             data = try await WorkerSupervisor.shared.request(role, data: payload, limit: limit, progress: progress)
         } else {
@@ -32,7 +47,20 @@ enum WorkerRequest: Codable, Sendable {
 
     func perform(_ progress: @escaping @Sendable (Data) -> Void) throws -> Data {
         let encoder = JSONEncoder()
+        func read<T: Codable & Sendable>(_ operation: () throws -> T?) throws -> Data {
+            let allowed = AXIsProcessTrusted()
+            let value = allowed ? try operation() : nil
+            return try encoder.encode(AXWorker.Reply<T>(authorized: allowed, value: value))
+        }
         switch self {
+        case .dock(let pid, let host):
+            return try read { WindowInventory.dock(pid, host: host, scanner: ITabScanner()) }
+        case .tab(let host):
+            return try read { WindowInventory.tab(host: host) }
+        case .menuEdge(let pid):
+            return try read { MenuBarAccessibilityReader.menuRightEdge(pid: pid).map { [$0] } ?? [] }
+        case .menuItems(let apps):
+            return try read { try MenuBarAccessibilityReader.items(in: apps) }
         case .ping: return try encoder.encode(getpid())
         case .junk(let request, let scratch):
             let plan = try request.folder.map { JunkLocations.Plan(roots: [.init(url: $0, kind: nil)]) }

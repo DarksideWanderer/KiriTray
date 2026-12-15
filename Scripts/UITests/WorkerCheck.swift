@@ -23,6 +23,9 @@ import Foundation
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: false)
         defer { try? FileManager.default.removeItem(at: folder) }
         try Data(repeating: 9, count: 8192).write(to: folder.appending(path: "sample.log"))
+        let menu: AXWorker.Reply<[MenuBarAccessibilityReader.Item]> = try await WorkerRequest.menuItems([]).call()
+        let windows: AXWorker.Reply<[ManagedWindow]> = try await WorkerRequest.dock(getpid(), getpid()).call()
+        print("Accessibility in isolated test only", menu.authorized, windows.authorized)
         let request = JunkScanRequest(locations: JunkLocations(), folder: folder, cutoff: .distantFuture,
                                       minimum: 0, kinds: [.log])
         let junk = try await FileWorkers.junk(request) { _ in }

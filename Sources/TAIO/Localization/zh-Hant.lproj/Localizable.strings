@@ -1316,6 +1316,8 @@
 "worker.dormant" = "按需啟動";
 "worker.features" = "背景功能";
 "worker.features.hint" = "這裡的開關與各工具頁同步。關閉某一功能不影響其他功能。";
+"worker.local" = "使用主程式的輔助使用權限";
+"worker.menu" = "iBar 選單輔助使用讀取";
 "worker.modules" = "模組管理";
 "worker.restart" = "重新啟動";
 "worker.restarting" = "正在重新啟動…";
@@ -1323,6 +1325,7 @@
 "worker.services.hint" = "服務按需啟動，閒置後退出。停止或重新啟動會取消目前的工作。重新啟動可能需要幾秒，請手動重試。";
 "worker.stopped" = "服務已停止。";
 "worker.timeout" = "服務沒有回應，已停止。請重試。";
+"worker.windows" = "iDock 與 iTab 視窗列表";
 "worker.working" = "執行中";
 "works.on.ac.or.battery.and.stays.active" = "接電和電池供電均可手動開啓。關閉主視窗後繼續生效；關閉開關或退出 TAIO 後恢復睡眠。需要管理員授權。";
 "writable.provider.manages.cloud.sync" = "目錄可寫（雲端同步狀態由提供商管理）";

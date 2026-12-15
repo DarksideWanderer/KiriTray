@@ -32,19 +32,19 @@ struct ITabWindow {
     let app: String
     let title: String
     let number: CGWindowID?
-    let element: AXUIElement
+    let element: AXUIElement?
 }
 
 // All accessibility IPC runs on a serial worker, never in the keyboard event tap.
 final class ITabScanner: @unchecked Sendable {
     private var previous: [ITabWindow] = []
     func reset() { previous.removeAll() }
-    func scan(only pid: pid_t? = nil) -> [ITabWindow] {
+    func scan(only pid: pid_t? = nil, excluding host: pid_t = getpid()) -> [ITabWindow] {
         var result: [ITabWindow] = []
         let apps: [NSRunningApplication]
         if let pid { apps = NSRunningApplication(processIdentifier: pid).map { [$0] } ?? [] }
         else { apps = NSWorkspace.shared.runningApplications }
-        for app in apps where app.activationPolicy == .regular && !app.isTerminated && app.processIdentifier != getpid() {
+        for app in apps where app.activationPolicy == .regular && !app.isTerminated && app.processIdentifier != getpid() && app.processIdentifier != host {
             let root = AXUIElementCreateApplication(app.processIdentifier)
             AXUIElementSetMessagingTimeout(root, 0.08)
             guard let windows = iTabValue(root, kAXWindowsAttribute) as? [AXUIElement] else { continue }
@@ -54,7 +54,7 @@ final class ITabScanner: @unchecked Sendable {
                       let subrole = iTabValue(element, kAXSubroleAttribute) as? String,
                       [kAXStandardWindowSubrole, kAXDialogSubrole].contains(subrole) else { continue }
                 let number = ITabWindowID.get(element)
-                let old = previous.first { $0.pid == app.processIdentifier && (number != nil ? $0.number == number : CFEqual($0.element, element)) }
+                let old = previous.first { $0.pid == app.processIdentifier && (number != nil ? $0.number == number : ($0.element.map { CFEqual($0, element) } ?? false)) }
                 let id = old?.id ?? UUID().uuidString
                 result.append(ITabWindow(id: id, pid: app.processIdentifier,
                     app: app.localizedName ?? L10n.tr("apps"), title: (iTabValue(element, kAXTitleAttribute) as? String).flatMap { $0.isEmpty ? nil : $0 } ?? L10n.tr("untitled.window"),
@@ -212,8 +212,30 @@ final class ITabController: ObservableObject {
                   !(window is NSPanel), window.level == .normal else { return nil }
             return ITabWindow(id: "self:\(number)", pid: getpid(), app: "TAIO", title: window.title, number: number, element: element)
         } : nil
+        Task { [weak self] in
+            guard let self else { return }
+            let snapshot: [WindowInventory]?
+            do {
+                if full { snapshot = try await AXWorker.read(.tab(getpid())) }
+                else { snapshot = nil }
+            } catch {
+                self.scanning = false
+                if self.enabled && self.sessionGeneration == generation {
+                    self.status = error.localizedDescription
+                    self.needsFullRefresh = true
+                }
+                return
+            }
+            self.finishRefresh(full: full, snapshot: snapshot, ownWindows: ownWindows,
+                               observedPID: observedPID, generation: generation)
+        }
+    }
+
+    private func finishRefresh(full: Bool, snapshot: [WindowInventory]?, ownWindows: [ITabWindow]?,
+                               observedPID: pid_t?, generation: Int) {
+        guard enabled, !visible, generation == sessionGeneration else { scanning = false; return }
         queue.async { [weak self, scanner] in
-            let windows = full ? scanner.scan() : nil
+            let windows = full ? (snapshot?.map(\.window) ?? scanner.scan()) : nil
             let focus = scanner.focused()
             let focusNumber = focus.1.flatMap(ITabWindowID.get)
             var observation: WindowFocusObservation?
@@ -236,7 +258,7 @@ final class ITabController: ObservableObject {
                 let previousPID = self.currentPID
                 self.currentPID = focus.0
                 self.currentID = self.inventory.first { window in
-                    window.pid == focus.0 && (focusNumber != nil ? window.number == focusNumber : focus.1.map { CFEqual(window.element, $0) } == true)
+                    window.pid == focus.0 && (focusNumber != nil ? window.number == focusNumber : focus.1.flatMap { focused in window.element.map { CFEqual($0, focused) } } == true)
                 }?.id
                 if focus.0 == getpid(), let window = NSApp.keyWindow ?? NSApp.mainWindow {
                     self.currentID = self.inventory.first { $0.pid == getpid() && $0.number == CGWindowID(window.windowNumber) }?.id
@@ -393,7 +415,8 @@ final class ITabController: ObservableObject {
         guard WindowDesktopScope.allows(number, currentDesktopOnly: currentDesktopOnly, visibleIDs: WindowDesktopScope.visibleIDs()) else {
             status = L10n.tr("window.left.this.desktop.switch.cancelled"); return
         }
-        if let target = inventory.first(where: { $0.pid == pid && $0.number == number }) {
+        let match = inventory.first(where: { $0.pid == pid && $0.number == number })
+        if let target = match, target.element != nil {
             activate(target, currentDesktopOnly: currentDesktopOnly); return
         }
         // iDock remains usable when the iTab shortcut is disabled or its catalog
@@ -410,6 +433,7 @@ final class ITabController: ObservableObject {
             return
         }
         let worker = activationQueue
+        let identity = match?.id ?? "resolved:\(pid):\(number)"
         activationTask = Task { [weak self] in
             let target: ITabWindow? = await withCheckedContinuation { continuation in
                 worker.async {
@@ -418,7 +442,7 @@ final class ITabController: ObservableObject {
                     guard let element = (iTabValue(root, kAXWindowsAttribute) as? [AXUIElement])?.first(where: { ITabWindowID.get($0) == number }) else {
                         continuation.resume(returning: nil); return
                     }
-                    continuation.resume(returning: ITabWindow(id: "resolved:\(pid):\(number)", pid: pid, app: name,
+                    continuation.resume(returning: ITabWindow(id: identity, pid: pid, app: name,
                         title: iTabValue(element, kAXTitleAttribute) as? String ?? L10n.tr("windows"), number: number, element: element))
                 }
             }
@@ -428,6 +452,12 @@ final class ITabController: ObservableObject {
         }
     }
     private func activate(_ target: ITabWindow, currentDesktopOnly: Bool) {
+        guard target.element != nil else {
+            if let number = target.number {
+                activateWindow(number: number, pid: target.pid, currentDesktopOnly: currentDesktopOnly)
+            } else { cancel() }
+            return
+        }
         cancel()
         guard WindowDesktopScope.allows(target.number, currentDesktopOnly: currentDesktopOnly, visibleIDs: WindowDesktopScope.visibleIDs()) else {
             status = L10n.tr("window.left.this.desktop.switch.cancelled"); return
@@ -461,11 +491,11 @@ final class ITabController: ObservableObject {
                     // can restore another Space's main window.
                     let prepared = await withCheckedContinuation { continuation in
                         worker.async {
-                            guard WindowDesktopScope.allows(target.number, currentDesktopOnly: true, visibleIDs: WindowDesktopScope.visibleIDs()) else {
+                            guard let element = target.element, WindowDesktopScope.allows(target.number, currentDesktopOnly: true, visibleIDs: WindowDesktopScope.visibleIDs()) else {
                                 continuation.resume(returning: false); return
                             }
-                            AXUIElementSetAttributeValue(target.element, kAXMainAttribute as CFString, kCFBooleanTrue)
-                            _ = AXUIElementPerformAction(target.element, kAXRaiseAction as CFString)
+                            AXUIElementSetAttributeValue(element, kAXMainAttribute as CFString, kCFBooleanTrue)
+                            _ = AXUIElementPerformAction(element, kAXRaiseAction as CFString)
                             let root = AXUIElementCreateApplication(target.pid)
                             let main = iTabValue(root, kAXMainWindowAttribute)
                             let matches = main.map { value in
@@ -486,25 +516,26 @@ final class ITabController: ObservableObject {
                 guard !Task.isCancelled else { return }
                 let raised = await withCheckedContinuation { continuation in
                     worker.async {
-                        guard (iTabValue(target.element, kAXRoleAttribute) as? String) == kAXWindowRole else {
+                        guard let element = target.element, (iTabValue(element, kAXRoleAttribute) as? String) == kAXWindowRole else {
                             continuation.resume(returning: false); return
                         }
                         let root = AXUIElementCreateApplication(target.pid)
                         AXUIElementSetMessagingTimeout(root, 0.1)
-                        AXUIElementSetAttributeValue(target.element, kAXMinimizedAttribute as CFString, kCFBooleanFalse)
+                        AXUIElementSetAttributeValue(element, kAXMinimizedAttribute as CFString, kCFBooleanFalse)
                         AXUIElementSetAttributeValue(root, kAXFrontmostAttribute as CFString, kCFBooleanTrue)
-                        AXUIElementSetAttributeValue(target.element, kAXMainAttribute as CFString, kCFBooleanTrue)
-                        AXUIElementSetAttributeValue(root, kAXFocusedWindowAttribute as CFString, target.element)
-                        continuation.resume(returning: AXUIElementPerformAction(target.element, kAXRaiseAction as CFString) == .success)
+                        AXUIElementSetAttributeValue(element, kAXMainAttribute as CFString, kCFBooleanTrue)
+                        AXUIElementSetAttributeValue(root, kAXFocusedWindowAttribute as CFString, element)
+                        continuation.resume(returning: AXUIElementPerformAction(element, kAXRaiseAction as CFString) == .success)
                     }
                 }
                 do { try await Task.sleep(for: .milliseconds(60)) } catch { return }
                 guard !Task.isCancelled else { return }
                 let verified = await withCheckedContinuation { continuation in
                     worker.async {
+                        guard let element = target.element else { continuation.resume(returning: false); return }
                         let focus = ITabScanner().focused()
                         let focused = focus.0 == target.pid && focus.1.map {
-                            target.number != nil ? ITabWindowID.get($0) == target.number : CFEqual($0, target.element)
+                            target.number != nil ? ITabWindowID.get($0) == target.number : CFEqual($0, element)
                         } == true
                         let windows = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] ?? []
                         let normal = windows.filter { ($0[kCGWindowLayer as String] as? Int) == 0 }

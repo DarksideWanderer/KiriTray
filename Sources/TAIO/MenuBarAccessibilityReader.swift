@@ -3,11 +3,11 @@ import ApplicationServices
 
 /// Only value snapshots cross back to the main actor; AX IPC stays on a worker.
 enum MenuBarAccessibilityReader {
-    struct Application: Sendable {
+    struct Application: Sendable, Codable {
         let pid: pid_t
         let name: String
     }
-    struct Item: Sendable {
+    struct Item: Sendable, Codable {
         let pid: pid_t
         let applicationName: String
         let title: String

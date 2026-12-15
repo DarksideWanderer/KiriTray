@@ -3,7 +3,7 @@ import Combine
 import Darwin
 
 enum WorkerRole: String, Codable, CaseIterable, Identifiable, Sendable {
-    case junk, disk, applications
+    case junk, disk, applications, windows, menu
 
     var id: String { "com.darkside.TAIO." + rawValue }
     var title: String {
@@ -11,6 +11,8 @@ enum WorkerRole: String, Codable, CaseIterable, Identifiable, Sendable {
         case .junk: AppSection.junk.title
         case .disk: AppSection.disk.title
         case .applications: AppSection.applications.title
+        case .windows: L10n.tr("worker.windows")
+        case .menu: L10n.tr("worker.menu")
         }
     }
 
@@ -58,6 +60,7 @@ final class WorkerSupervisor: ObservableObject {
         var pid: pid_t?
         var active = 0
         var issue: String?
+        var hosted = false
     }
 
     private final class Channel {
@@ -112,6 +115,11 @@ final class WorkerSupervisor: ObservableObject {
         if status[role]?.active != channel.calls.count || status[role]?.pid != (pid > 0 ? pid : nil) {
             status[role] = Status(pid: pid > 0 ? pid : nil, active: channel.calls.count)
         }
+    }
+
+    func useHost(_ role: WorkerRole) {
+        retire(role, error: nil)
+        status[role] = Status(issue: L10n.tr("worker.local"), hosted: true)
     }
 
     func stop(_ role: WorkerRole) { retire(role, error: .stopped, force: true) }

@@ -1316,6 +1316,8 @@
 "worker.dormant" = "On demand";
 "worker.features" = "Background features";
 "worker.features.hint" = "These switches share the settings of each tool. Turning off one feature leaves the others running.";
+"worker.local" = "Using the app’s Accessibility permission";
+"worker.menu" = "iBar menu accessibility";
 "worker.modules" = "Modules";
 "worker.restart" = "Restart";
 "worker.restarting" = "Restarting…";
@@ -1323,6 +1325,7 @@
 "worker.services.hint" = "Services start on demand and exit when idle. Stopping or restarting cancels current tasks. Restarting may take a few seconds and does not repeat the task.";
 "worker.stopped" = "Service stopped.";
 "worker.timeout" = "The service stopped responding. Try again.";
+"worker.windows" = "iDock and iTab window list";
 "worker.working" = "Working";
 "works.on.ac.or.battery.and.stays.active" = "Works on AC or battery and stays active with the main window closed. Disable or quit TAIO to restore sleep. Requires administrator approval.";
 "writable.provider.manages.cloud.sync" = "Writable · Provider manages cloud sync";

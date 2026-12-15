@@ -1163,7 +1163,11 @@ final class MenuBarManagerStore: NSObject, ObservableObject {
         }
         if menuEdgeTask == nil {
             menuEdgeTask = Task { [weak self] in
-                let edge = try? await BackgroundWork.run { MenuBarAccessibilityReader.menuRightEdge(pid: pid) }
+                let edge: CGFloat?
+                do {
+                    if let value: [CGFloat] = try await AXWorker.read(.menuEdge(pid)) { edge = value.first }
+                    else { edge = try await BackgroundWork.run { MenuBarAccessibilityReader.menuRightEdge(pid: pid) } }
+                } catch { edge = nil }
                 guard let self, !Task.isCancelled else { return }
                 self.cachedMenuEdge = (pid, edge, Date())
                 self.menuEdgeTask = nil
@@ -1227,7 +1231,12 @@ final class MenuBarManagerStore: NSObject, ObservableObject {
                 .filter { $0.activationPolicy != .prohibited }
                 .map { MenuBarAccessibilityReader.Application(pid: $0.processIdentifier, name: $0.localizedName ?? $0.bundleIdentifier ?? "PID \($0.processIdentifier)") }
             accessibilityTask = Task { [weak self] in
-                let result = try? await BackgroundWork.run { try MenuBarAccessibilityReader.items(in: applications) }
+                let result: [MenuBarAccessibilityReader.Item]?
+                do {
+                    if let items: [MenuBarAccessibilityReader.Item] = try await AXWorker.read(.menuItems(applications)) {
+                        result = items
+                    } else { result = try await BackgroundWork.run { try MenuBarAccessibilityReader.items(in: applications) } }
+                } catch { result = nil }
                 guard let self, !Task.isCancelled else { return }
                 self.accessibilityItems = result ?? []
                 self.accessibilityTask = nil

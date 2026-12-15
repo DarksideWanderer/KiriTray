@@ -91,7 +91,7 @@ private struct WorkerRow: View {
                     await WorkerSupervisor.shared.restart(role)
                     restarting = false
                 }
-            }.disabled(restarting || (status.pid == nil && status.issue == nil))
+            }.disabled(status.hosted || restarting || (status.pid == nil && status.issue == nil))
         }.padding(.vertical, 3)
         .task(id: status.pid) {
             usage = ""
