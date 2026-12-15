@@ -196,14 +196,23 @@ final class SoundStore: ObservableObject {
                 let interval = self?.mixerConsumers.isEmpty == true ? 5 : 2
                 do { try await Task.sleep(for: .seconds(interval)) } catch { return }
                 guard let self, self.starting == nil, self.plan?.processes != nil else { continue }
-                let current = SoundHardware.ids(SoundHardware.system, kAudioHardwarePropertyProcessObjectList)
-                if Set(current) != self.knownIDs || self.observed.contains(where: {
-                    (SoundHardware.number($0.id, kAudioProcessPropertyIsRunningOutput) == 1) != $0.running
-                }) { self.refresh() }
+                let known = self.knownIDs, observed = self.observed
+                let changed = try? await BackgroundWork.run {
+                    let current = SoundHardware.ids(SoundHardware.system, kAudioHardwarePropertyProcessObjectList)
+                    return Set(current) != known || observed.contains {
+                        (SoundHardware.number($0.id, kAudioProcessPropertyIsRunningOutput) == 1) != $0.running
+                    }
+                }
+                if changed == true && !Task.isCancelled { self.refresh() }
             }
         }
     }
 
+    // Injected by the bundled application. Standalone audio checks can use
+    // the same reconciliation logic without launching an XPC service.
+    var readInventory: (@Sendable (Bool) async throws -> AudioInventory)?
+    private var inventoryTask: Task<Void, Never>?
+    private var inventoryRevision = 0
     private var observed = [SoundProcess]()
     private var knownIDs = Set<AudioObjectID>()
 
@@ -227,7 +236,9 @@ final class SoundStore: ObservableObject {
     func refresh() {
         guard starting == nil else { return }
         reconcileDiscovery()
+        inventoryRevision &+= 1
         guard observing else {
+            inventoryTask?.cancel(); inventoryTask = nil
             pending?.cancel(); pending = nil
             listeners.removeAll()
             plan = nil
@@ -238,7 +249,33 @@ final class SoundStore: ObservableObject {
             defaults = [:]
             return
         }
-        let updatedDevices = SoundHardware.devices()
+        guard let readInventory else {
+            applyInventory(.read(mixer: needsMixer, host: getpid()))
+            return
+        }
+        // Coalesce device notifications while the worker is reading. A
+        // previous snapshot cannot bring back audio after shutdown or sleep.
+        guard inventoryTask == nil else { return }
+        let revision = inventoryRevision, mixer = needsMixer
+        inventoryTask = Task { [weak self] in
+            let result: Result<AudioInventory, Error>
+            do { result = .success(try await readInventory(mixer)) }
+            catch { result = .failure(error) }
+            guard let self, !Task.isCancelled else { return }
+            self.inventoryTask = nil
+            guard self.observing, self.starting == nil else { return }
+            if revision != self.inventoryRevision { self.refresh(); return }
+            switch result {
+            case .success(let inventory): self.applyInventory(inventory)
+            case .failure(let error): self.message = error.localizedDescription
+            }
+        }
+    }
+
+    private func applyInventory(_ inventory: AudioInventory) {
+        let updatedDevices = inventory.devices
+        // Always read the current output/mute state in the host immediately
+        // before updating gains. Never apply a volume from an old snapshot.
         var newDefaults = [SoundRole: AudioDeviceID]()
         var newLevels = [SoundRole: SoundLevel]()
         for role in SoundRole.allCases {
@@ -246,8 +283,8 @@ final class SoundStore: ObservableObject {
             newDefaults[role] = id
             newLevels[role] = SoundHardware.level(id, role: role)
         }
-        knownIDs = needsMixer ? Set(SoundHardware.ids(SoundHardware.system, kAudioHardwarePropertyProcessObjectList)) : []
-        let processes = needsMixer ? SoundHardware.processes() : []
+        knownIDs = inventory.ids
+        let processes = inventory.processes
         let apps = applications(processes).filter { $0.bundleID?.isEmpty == false }
         observed = apps
         remember(apps)

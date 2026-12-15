@@ -2,7 +2,7 @@ import AppKit
 import AudioToolbox
 import CoreAudio
 
-enum SoundRole: String, CaseIterable, Identifiable {
+enum SoundRole: String, CaseIterable, Identifiable, Codable, Sendable {
     case output, input, alerts
 
     var title: String {
@@ -25,7 +25,7 @@ enum SoundRole: String, CaseIterable, Identifiable {
     }
 }
 
-struct SoundDevice: Identifiable, Equatable {
+struct SoundDevice: Identifiable, Equatable, Codable, Sendable {
     let id: AudioDeviceID
     let uid: String
     let name: String
@@ -78,7 +78,7 @@ enum PlaybackVolume {
     }
 }
 
-struct SoundProcess: Identifiable, Equatable {
+struct SoundProcess: Identifiable, Equatable, Codable, Sendable {
     let id: AudioObjectID
     let pid: pid_t
     let name: String
@@ -102,6 +102,20 @@ struct SoundFailure: LocalizedError {
     init(_ message: String) { self.message = message }
     static func check(_ status: OSStatus, _ operation: String) throws {
         if status != noErr { throw SoundFailure(L10n.tr("failed", "\(operation)", "\(status)")) }
+    }
+}
+
+struct AudioInventory: Codable, Sendable {
+    let devices: [SoundDevice]
+    let ids: Set<AudioObjectID>
+    let processes: [SoundProcess]
+
+    static func read(mixer: Bool, host: pid_t) -> AudioInventory {
+        let devices = SoundHardware.devices()
+        guard mixer else { return AudioInventory(devices: devices, ids: [], processes: []) }
+        let ids = Set(SoundHardware.ids(SoundHardware.system, kAudioHardwarePropertyProcessObjectList))
+        let processes = SoundHardware.processes().filter { $0.pid != host }
+        return AudioInventory(devices: devices, ids: ids, processes: processes)
     }
 }
 

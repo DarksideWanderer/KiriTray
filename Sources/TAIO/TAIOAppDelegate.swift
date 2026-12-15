@@ -20,6 +20,9 @@ final class TAIOAppDelegate: NSObject, NSApplicationDelegate {
         // Let SwiftUI allocate the existing dashboard first. Its persisted
         // Item-N identity depends on the order in which status items are made.
         DispatchQueue.main.async {
+            SoundStore.shared.readInventory = { mixer in
+                try await WorkerRequest.audio(mixer, getpid()).call(limit: .seconds(16))
+            }
             SoundStore.shared.activate()
             MixerStatusItem.shared.setVisible(UserDefaults.standard.object(forKey: MixerStatusItem.preferenceKey) as? Bool ?? true)
         }

@@ -26,6 +26,11 @@ import Foundation
         let menu: AXWorker.Reply<[MenuBarAccessibilityReader.Item]> = try await WorkerRequest.menuItems([]).call()
         let windows: AXWorker.Reply<[ManagedWindow]> = try await WorkerRequest.dock(getpid(), getpid()).call()
         print("Accessibility in isolated test only", menu.authorized, windows.authorized)
+        let audio: AudioInventory = try await WorkerRequest.audio(true, getpid()).call()
+        let local = AudioInventory.read(mixer: true, host: getpid())
+        try check(Set(audio.devices.map(\.uid)) == Set(local.devices.map(\.uid)), "Audio device mismatch")
+        try check(audio.processes.allSatisfy { $0.pid != getpid() }, "Host audio included")
+        print("Audio enumeration only", audio.devices.count, "devices")
         let request = JunkScanRequest(locations: JunkLocations(), folder: folder, cutoff: .distantFuture,
                                       minimum: 0, kinds: [.log])
         let junk = try await FileWorkers.junk(request) { _ in }

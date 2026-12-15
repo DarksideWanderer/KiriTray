@@ -3,7 +3,7 @@ import Combine
 import Darwin
 
 enum WorkerRole: String, Codable, CaseIterable, Identifiable, Sendable {
-    case junk, disk, applications, windows, menu
+    case junk, disk, applications, windows, menu, audio
 
     var id: String { "com.darkside.TAIO." + rawValue }
     var title: String {
@@ -13,6 +13,7 @@ enum WorkerRole: String, Codable, CaseIterable, Identifiable, Sendable {
         case .applications: AppSection.applications.title
         case .windows: L10n.tr("worker.windows")
         case .menu: L10n.tr("worker.menu")
+        case .audio: L10n.tr("worker.audio")
         }
     }
 

@@ -1312,6 +1312,7 @@
 "windows.multiple.per.app" = "윈도우별(앱마다 여러 개)";
 "wired" = "와이어드";
 "without.access.taio.still.shows.apps.and.memory" = "권한이 없어도 앱과 메모리는 표시되며 윈도우가 없을 때 종료하는 규칙은 일시 정지됩니다.";
+"worker.audio" = "오디오 기기 및 앱 목록";
 "worker.disconnected" = "서비스 연결이 끊겼습니다. 다시 시도하세요.";
 "worker.dormant" = "필요 시 시작";
 "worker.features" = "백그라운드 기능";

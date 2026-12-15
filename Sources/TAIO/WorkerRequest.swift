@@ -10,6 +10,7 @@ enum WorkerRequest: Codable, Sendable {
     case tab(pid_t)
     case menuEdge(pid_t)
     case menuItems([MenuBarAccessibilityReader.Application])
+    case audio(Bool, pid_t)
     case ping(WorkerRole)
 
     static var usesServices: Bool {
@@ -27,6 +28,7 @@ enum WorkerRequest: Codable, Sendable {
         case .discover, .related: .applications
         case .dock, .tab: .windows
         case .menuEdge, .menuItems: .menu
+        case .audio: .audio
         case .ping(let role): role
         }
     }
@@ -61,6 +63,8 @@ enum WorkerRequest: Codable, Sendable {
             return try read { MenuBarAccessibilityReader.menuRightEdge(pid: pid).map { [$0] } ?? [] }
         case .menuItems(let apps):
             return try read { try MenuBarAccessibilityReader.items(in: apps) }
+        case .audio(let mixer, let host):
+            return try encoder.encode(AudioInventory.read(mixer: mixer, host: host))
         case .ping: return try encoder.encode(getpid())
         case .junk(let request, let scratch):
             let plan = try request.folder.map { JunkLocations.Plan(roots: [.init(url: $0, kind: nil)]) }
