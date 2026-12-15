@@ -31,7 +31,7 @@ TAIO follows the preferred languages in macOS. Choose **TAIO → Settings → Ge
 | iBar | Arrange icons and assign visibility groups. Auto-arrange restores saved positions after manual changes. |
 | Audio | Click the menu bar speaker. Compatible apps join the mixer during playback and keep their settings afterward. Disable individual apps or the entire mixer. |
 | Finder | Right-click to create a file, copy a path or compress a selection. Try ⇧ + right-click in iCloud Drive or network folders if the native menu is missing. |
-| Files and apps | Explore disk usage, filter old caches and inspect files associated with an app. Review the selection before moving anything to the Trash. |
+| Files and apps | Explore disk usage and inspect files associated with an app. Browse caches, logs and temporary files by category and app. Review recommendations separately from protected files before confirming a move to the Trash. |
 | System | Check resource usage, configure quit rules and manage permissions and power settings. |
 
 ## Archives

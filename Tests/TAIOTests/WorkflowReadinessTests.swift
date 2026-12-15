@@ -97,10 +97,12 @@ struct WorkflowReadinessTests {
         for name in ["com.test.unknown", "com.test.installed"] {
             let folder = root.appending(path: name)
             try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: false)
-            try Data(repeating: 31, count: 16384).write(to: folder.appending(path: "entry"))
+            let entry = folder.appending(path: "entry")
+            try Data(repeating: 31, count: 16384).write(to: entry)
+            try FileManager.default.setAttributes([.modificationDate: Date(timeIntervalSince1970: 1_000)], ofItemAtPath: entry.path)
         }
         var result = try JunkScanner.scan(roots: [.init(url: root, kind: .cache)], cutoff: Date().addingTimeInterval(10),
-                                          installed: { $0 == "com.test.installed" })
+                                          installed: { $0 == "com.test.installed" }, running: [])
         #expect(result.matches == 2)
         let safe = JunkReport.bulkIDs(result.items)
         #expect(safe.count == 1)

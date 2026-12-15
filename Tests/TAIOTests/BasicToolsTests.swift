@@ -41,10 +41,10 @@ struct BasicToolsTests {
         let first = try writeOld("a.tmp", in: root)
         let second = try writeOld("b.log", in: root)
         _ = try writeOld("c.log", in: root)
-        let report = try JunkScanner.scan(roots: [.init(url: root, kind: nil)], cutoff: Date())
+        let report = try JunkScanner.scan(roots: [.init(url: root, kind: nil)], cutoff: Date(), running: [])
         try Data("replacement".utf8).write(to: first, options: .atomic)
         var acted: [URL] = []
-        let result = JunkScanner.moveToTrash(report.items) { url in
+        let result = JunkScanner.moveToTrash(report.items, running: []) { url in
             if url.standardizedFileURL.path == second.standardizedFileURL.path { throw CocoaError(.fileWriteNoPermission) }
             acted.append(url)
         }
