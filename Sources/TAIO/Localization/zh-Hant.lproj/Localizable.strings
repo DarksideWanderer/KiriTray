@@ -1321,6 +1321,7 @@
 "worker.menu" = "iBar 選單輔助使用讀取";
 "worker.modules" = "模組管理";
 "worker.ocr" = "截圖文字辨識";
+"worker.paused" = "已暫停";
 "worker.restart" = "重新啟動";
 "worker.restarting" = "正在重新啟動…";
 "worker.services" = "獨立服務";

@@ -1321,6 +1321,7 @@
 "worker.menu" = "iBar 菜单辅助功能读取";
 "worker.modules" = "模块管理";
 "worker.ocr" = "截图文字识别";
+"worker.paused" = "已暂停";
 "worker.restart" = "重启";
 "worker.restarting" = "正在重启…";
 "worker.services" = "独立服务";

@@ -1321,6 +1321,7 @@
 "worker.menu" = "iBar menu accessibility";
 "worker.modules" = "Modules";
 "worker.ocr" = "Screenshot text recognition";
+"worker.paused" = "Paused";
 "worker.restart" = "Restart";
 "worker.restarting" = "Restarting…";
 "worker.services" = "Services";

@@ -1321,6 +1321,7 @@
 "worker.menu" = "iBar 메뉴 읽기";
 "worker.modules" = "모듈 관리";
 "worker.ocr" = "스크린샷 텍스트 인식";
+"worker.paused" = "일시 정지됨";
 "worker.restart" = "다시 시작";
 "worker.restarting" = "다시 시작하는 중…";
 "worker.services" = "서비스";

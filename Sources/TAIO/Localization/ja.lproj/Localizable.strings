@@ -1321,6 +1321,7 @@
 "worker.menu" = "iBar メニューの読み取り";
 "worker.modules" = "モジュール";
 "worker.ocr" = "スクリーンショットの文字認識";
+"worker.paused" = "一時停止中";
 "worker.restart" = "再起動";
 "worker.restarting" = "再起動中…";
 "worker.services" = "サービス";

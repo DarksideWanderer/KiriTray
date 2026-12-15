@@ -47,15 +47,19 @@ private struct ServiceControls: View {
     @ObservedObject var supervisor = WorkerSupervisor.shared
 
     var body: some View {
-        Form {
-            Section {
-                ForEach(WorkerRole.allCases) { role in
-                    WorkerRow(role: role, status: supervisor.status[role] ?? .init())
-                }
-            } footer: {
-                Text(L10n.tr("worker.services.hint")).font(.callout).foregroundStyle(.secondary)
-            }
-        }.toolForm()
+        ScrollView {
+            VStack(alignment: .leading, spacing: 10) {
+                VStack(spacing: 0) {
+                    ForEach(WorkerRole.allCases) { role in
+                        if role != WorkerRole.allCases.first { Divider().padding(.leading, 30) }
+                        WorkerRow(role: role, status: supervisor.status[role] ?? .init())
+                            .padding(.horizontal, 14).frame(minHeight: 46)
+                    }
+                }.toolSurface()
+                Text(L10n.tr("worker.services.hint"))
+                    .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            }.padding(.horizontal, ToolStyle.inset).padding(.bottom, 14)
+        }
     }
 }
 
@@ -67,6 +71,7 @@ private struct WorkerRow: View {
 
     private var description: String {
         if restarting { return L10n.tr("worker.restarting") }
+        if status.paused { return L10n.tr("worker.paused") }
         if let issue = status.issue { return issue }
         guard let pid = status.pid else {
             return status.active > 0 ? L10n.tr("starting") : L10n.tr("worker.dormant")
@@ -83,15 +88,22 @@ private struct WorkerRow: View {
                 Text(description).monospacedDigit().font(.caption).foregroundStyle(.secondary)
             }
             Spacer(minLength: 4)
-            Button(L10n.tr("stop")) { WorkerSupervisor.shared.stop(role) }
-                .disabled(status.pid == nil && status.active == 0)
-            Button(L10n.tr("worker.restart")) {
-                restarting = true
-                Task {
-                    await WorkerSupervisor.shared.restart(role)
-                    restarting = false
+            if !status.hosted && !restarting {
+                if !status.paused {
+                    Button(status.active > 0 || status.pid != nil ? L10n.tr("stop") : L10n.tr("pause")) {
+                        WorkerSupervisor.shared.stop(role)
+                    }
                 }
-            }.disabled(status.hosted || restarting || (status.pid == nil && status.issue == nil))
+                if status.pid != nil || status.issue != nil {
+                    Button(L10n.tr("worker.restart")) {
+                        restarting = true
+                        Task {
+                            await WorkerSupervisor.shared.restart(role)
+                            restarting = false
+                        }
+                    }
+                }
+            }
         }.padding(.vertical, 3)
         .task(id: status.pid) {
             usage = ""
