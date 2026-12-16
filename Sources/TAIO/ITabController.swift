@@ -19,7 +19,9 @@ enum ITabWindowID {
         return unsafeBitCast(symbol, to: Function.self)
     }()
     static func get(_ element: AXUIElement) -> CGWindowID? {
-        if let id = iTabValue(element, "AXWindowNumber") as? NSNumber { return id.uint32Value }
+        if let id = iTabValue(element, "AXWindowNumber") as? NSNumber, id.uint32Value != kCGNullWindowID {
+            return id.uint32Value
+        }
         var id: CGWindowID = 0
         guard function?(element, &id) == .success, id != 0 else { return nil }
         return id
@@ -48,6 +50,7 @@ final class ITabScanner: @unchecked Sendable {
             let root = AXUIElementCreateApplication(app.processIdentifier)
             AXUIElementSetMessagingTimeout(root, 0.08)
             guard let windows = iTabValue(root, kAXWindowsAttribute) as? [AXUIElement] else { continue }
+            var entries: [SwitchableWindows.Entry] = []
             for element in windows {
                 AXUIElementSetMessagingTimeout(element, 0.08)
                 guard (iTabValue(element, kAXRoleAttribute) as? String) == kAXWindowRole,
@@ -56,10 +59,12 @@ final class ITabScanner: @unchecked Sendable {
                 let number = ITabWindowID.get(element)
                 let old = previous.first { $0.pid == app.processIdentifier && (number != nil ? $0.number == number : ($0.element.map { CFEqual($0, element) } ?? false)) }
                 let id = old?.id ?? UUID().uuidString
-                result.append(ITabWindow(id: id, pid: app.processIdentifier,
+                let window = ITabWindow(id: id, pid: app.processIdentifier,
                     app: app.localizedName ?? L10n.tr("apps"), title: (iTabValue(element, kAXTitleAttribute) as? String).flatMap { $0.isEmpty ? nil : $0 } ?? L10n.tr("untitled.window"),
-                    number: number, element: element))
+                    number: number, element: element)
+                entries.append((window, subrole == kAXDialogSubrole))
             }
+            result.append(contentsOf: SwitchableWindows.forApplication(entries))
         }
         previous = result
         return result

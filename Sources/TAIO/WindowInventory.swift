@@ -1,6 +1,51 @@
 import AppKit
 import ApplicationServices
 
+/// iTab and iDock share the same list, before sorting, counting or requesting thumbnails.
+enum SwitchableWindows {
+    typealias Entry = (window: ITabWindow, isDialog: Bool)
+
+    static func forApplication(_ entries: [Entry],
+                               size: (pid_t, CGWindowID) -> CGSize? = windowSize) -> [ITabWindow] {
+        guard entries.count > 1 else { return entries.map(\.window) }
+        var indexByNumber: [CGWindowID: Int] = [:]
+        var unique: [Entry] = []
+        for entry in entries {
+            if let number = entry.window.number {
+                if let index = indexByNumber[number] {
+                    // AX can expose a generic alias before the titled document.
+                    if unique[index].window.title == "Window", entry.window.title != "Window" {
+                        unique[index] = entry
+                    }
+                    continue
+                }
+                indexByNumber[number] = unique.count
+            }
+            unique.append(entry)
+        }
+        guard unique.count > 1 else { return unique.map(\.window) }
+        // Electron can expose the title-bar controls as a separate standard
+        // window (52 × 20 pt in Code). Its preview can include the editor.
+        // Check only ambiguous entries and never infer identity from a title.
+        let candidates = unique.compactMap { entry -> ITabWindow? in
+            let item = entry.window
+            guard !entry.isDialog, item.title == "Window", let number = item.number,
+                  let bounds = size(item.pid, number),
+                  bounds.width > 0, bounds.width <= 96, bounds.height > 0, bounds.height <= 32
+            else { return item }
+            return nil
+        }
+        return candidates.isEmpty ? unique.map(\.window) : candidates
+    }
+
+    private static func windowSize(pid: pid_t, number: CGWindowID) -> CGSize? {
+        guard let rows = CGWindowListCopyWindowInfo(.optionIncludingWindow, number) as? [[String: Any]],
+              let row = rows.first, row[kCGWindowOwnerPID as String] as? pid_t == pid,
+              let bounds = row[kCGWindowBounds as String] as? NSDictionary else { return nil }
+        return CGRect(dictionaryRepresentation: bounds)?.size
+    }
+}
+
 /// AX references belong to one process. Return stable window numbers and
 /// resolve a fresh element in the host only when the user activates a window.
 struct WindowInventory: Codable, Sendable {
