@@ -1,10 +1,12 @@
 # KiriTray for macOS
 
-[English](README.md) · 简体中文
+[English](README.md) · 简体中文 · [从源码运行](#从源码运行) · [常用操作](#常用操作) · [反馈问题](https://github.com/DarksideWanderer/KiriTray/issues)
 
-KiriTray 是一款原生 macOS 菜单栏工具箱，集成截图录屏、窗口切换、Finder 右键菜单、剪贴板历史和应用混音。可以从菜单栏、Dock、Finder 或快捷键直接调用。
+KiriTray 把常用的 Mac 工具放在菜单栏、Finder 和 Dock 里。右键新建文件，按 ⌥Tab 在窗口间切换，或按 ⌃⌥A 选区截图。按回车复制，按空格保存。
 
-**从 TAIO（ToolsAllInOne）升级**时，请先退出旧版，再打开 KiriTray。两者共用应用标识和设置，建议只保留一份安装。自选保存目录不变。图片或影片目录下如果已有 `TAIO` 文件夹，且没有 `KiriTray` 文件夹，默认继续保存到原目录。
+![KiriTray 的 Finder 右键菜单与菜单栏面板，使用示例数据](docs/preview-zh.png)
+
+**Apple Silicon · macOS 15+ · Apache-2.0**　目前提供源码，需在本机编译。
 
 ## 从源码运行
 
@@ -16,6 +18,8 @@ open .build/preview/KiriTray.app
 ```
 
 预览构建使用本地临时签名，不注册 Finder 扩展。需要原生右键菜单时，先退出预览版，再运行 `Scripts/build-app.sh` 和 `open dist/KiriTray.app`。脚本会替换该输出目录中的旧应用，向系统注册 Finder 扩展。请在系统设置中确认扩展已启用。两份应用共用同一标识符。
+
+**从 TAIO（ToolsAllInOne）升级**时，请先退出旧版，再打开 KiriTray。两者共用应用标识和设置，建议只保留一份安装。自选保存目录不变。图片或影片目录下如果已有 `TAIO` 文件夹，且没有 `KiriTray` 文件夹，默认继续保存到原目录。
 
 ## 模块管理
 

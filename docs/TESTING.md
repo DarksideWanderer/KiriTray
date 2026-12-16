@@ -10,6 +10,20 @@ codesign --verify --deep --strict --verbose .build/preview/KiriTray.app
 
 没有安装 7-Zip 时，依赖它的测试会跳过。需要完整归档覆盖时先确认 `7zz` 或 `7z` 可用，再运行 `swift test --filter SevenZipTests`。macOS 的权限、硬件状态和第三方应用会影响实机结果，不能用单测数量推算可用率。
 
+## 项目首页预览
+
+在项目根目录先完成 `Scripts/build-app.sh --preview` 生成图标，再运行以下命令。脚本使用预设的剪贴板和监测数据，离屏渲染菜单和面板。发布前检查两张 `preview.png` 的文字、原生控件和数据，再分别复制到 `docs/preview-zh.png` 与 `docs/preview-en.png`。
+
+```sh
+swift build
+mkdir -p .build/screens/zh .build/screens/en
+xcrun swiftc -parse-as-library -I .build/debug/Modules -I Sources/CArchive \
+  Scripts/UITests/DashboardPreview.swift -Xlinker -filelist \
+  -Xlinker .build/debug/KiriTray.product/Objects.LinkFileList -o .build/screens/dashboard
+.build/screens/dashboard .build/screens/zh --cover -TAIO.interfaceLanguage zh-Hans
+.build/screens/dashboard .build/screens/en --cover -TAIO.interfaceLanguage en
+```
+
 ## 服务隔离检查
 
 先运行 `swift build`，再运行 `zsh Scripts/UITests/check-workers.sh`。脚本使用当前调试产物创建一次性宿主。只对这个宿主包内且已核验路径的测试进程发送挂起和终止信号。测试覆盖独立进程编号、超时、已完成索引在服务崩溃后继续使用、按需恢复、手动停止、重启、采样、只读音频枚举和生成图片的文字识别。系统可能推迟服务重启约 10 秒。

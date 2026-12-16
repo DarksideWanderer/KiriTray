@@ -88,3 +88,7 @@ __pycache__/
 !/Tests/TAIOTests/Fixtures/LongScreenshot/at-25.png
 !/Tests/TAIOTests/Fixtures/LongScreenshot/at-125.png
 !/Tests/TAIOTests/Fixtures/LongScreenshot/chrome-math.png
+
+# Only the two README previews rendered from the built-in sample data.
+!/docs/preview-en.png
+!/docs/preview-zh.png

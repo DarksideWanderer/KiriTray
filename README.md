@@ -1,10 +1,12 @@
 # KiriTray for macOS
 
-English · [简体中文](README.zh-CN.md)
+English · [简体中文](README.zh-CN.md) · [Build](#build-from-source) · [Shortcuts](#quick-reference) · [Report an issue](https://github.com/DarksideWanderer/KiriTray/issues)
 
-KiriTray is a native macOS menu bar toolbox for screen capture, window switching, Finder actions, clipboard history and per-app audio. Open a tool from the menu bar, Dock, Finder or a keyboard shortcut.
+KiriTray brings everyday Mac tools to the menu bar, Finder and the Dock. Right-click to create a file, press ⌥Tab to switch windows, or press ⌃⌥A to capture an area. Return copies the screenshot and Space saves it.
 
-**Upgrading from TAIO (ToolsAllInOne)?** Quit the old app before launching KiriTray. Both builds share settings and the same bundle ID. Keep only one installed copy. Custom capture folders stay unchanged. For default saves, an existing `TAIO` folder in Pictures or Movies stays in use until a `KiriTray` folder exists there.
+![KiriTray Finder actions and menu bar dashboard with sample data](docs/preview-en.png)
+
+**Apple Silicon · macOS 15+ · Apache-2.0** · Build locally from source.
 
 ## Build from source
 
@@ -16,6 +18,8 @@ open .build/preview/KiriTray.app
 ```
 
 Preview builds skip Finder extension registration. To use the native Finder menu, quit the preview, run `Scripts/build-app.sh`, then `open dist/KiriTray.app`. The script replaces the previous app in the output directory and registers the extension. Enable the extension in System Settings. Both builds use the same bundle identifier.
+
+**Upgrading from TAIO (ToolsAllInOne)?** Quit the old app before launching KiriTray. Both builds share settings and the same bundle ID. Keep only one installed copy. Custom capture folders stay unchanged. For default saves, an existing `TAIO` folder in Pictures or Movies stays in use until a `KiriTray` folder exists there.
 
 ## Modules
 
