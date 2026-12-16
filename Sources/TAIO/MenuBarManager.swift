@@ -204,6 +204,7 @@ final class MenuBarManagerStore: NSObject, ObservableObject {
     private var observers: [NSObjectProtocol] = []
     private var temporaryItemID: String?
     private var returnTask: Task<Void, Never>?
+    private var ownerFilter = MenuBarOwnerFilter()
     private var sessionIdentities: [CGWindowID: (pid: pid_t, base: String, id: String)] = [:]
 
     override init() {
@@ -597,6 +598,8 @@ final class MenuBarManagerStore: NSObject, ObservableObject {
     func refresh(captureImages: Bool = true) {
         guard !layoutDragActive, !sessionSuspended, !longCaptureInteraction, !isTerminating else { return }
         currentBoundary = nil
+        ownerFilter.beginRefresh()
+        var sawWindowCandidate = false
         var found: [ManagedMenuBarItem] = []
         let statusLayer = Int(CGWindowLevelForKey(.statusWindow))
         let menuLayer = Int(CGWindowLevelForKey(.mainMenuWindow))
@@ -621,6 +624,8 @@ final class MenuBarManagerStore: NSObject, ObservableObject {
                       ownerName != "Window Server" else { continue }
                 let windowName = entry[kCGWindowName as String] as? String
                 guard windowName != "System Status Item Clone" else { continue }
+                sawWindowCandidate = true
+                guard ownerFilter.includes(owner.int32Value, hasLiveWindow: true) else { continue }
                 let title = windowName?.isEmpty == false ? windowName! : ownerName
                 let known = sessionIdentities[windowNumber.uint32Value]
                 let identifier: String
@@ -646,11 +651,18 @@ final class MenuBarManagerStore: NSObject, ObservableObject {
                 )
             }
         }
-        if found.isEmpty, inspectorVisible || isAggregationPanelVisible {
+        if !sawWindowCandidate, inspectorVisible || isAggregationPanelVisible {
             found = discoverViaAccessibility()
         }
-        guard !found.isEmpty else {
+        if !sawWindowCandidate && found.isEmpty {
+            // Keep known-good rows through a transient WindowServer failure,
+            // but never keep a removed application alive via the last snapshot.
             currentBoundary = nil
+            let remaining = items.filter { ownerFilter.includes($0.ownerPID, hasLiveWindow: false) }
+            if remaining.count != items.count {
+                liveOrder = remaining.map(\.id)
+                publish(remaining, captureImages: captureImages)
+            }
             return
         }
         let live = Dictionary(found.compactMap { item in item.windowID.map { ($0, item.ownerPID) } }, uniquingKeysWith: { first, _ in first })
@@ -678,7 +690,10 @@ final class MenuBarManagerStore: NSObject, ObservableObject {
             if orderedItemIDs != merged { orderedItemIDs = merged }
             liveOrder = merged.filter { foundMap[$0] != nil }
         }
-        let refreshedItems = liveOrder.compactMap { foundMap[$0] }
+        publish(liveOrder.compactMap { foundMap[$0] }, captureImages: captureImages)
+    }
+
+    private func publish(_ refreshedItems: [ManagedMenuBarItem], captureImages: Bool) {
         let unchanged = items.count == refreshedItems.count && zip(items, refreshedItems).allSatisfy { old, new in
             old.id == new.id && old.title == new.title && old.applicationName == new.applicationName &&
             old.help == new.help && old.originalPosition == new.originalPosition && old.size == new.size &&
@@ -1251,8 +1266,9 @@ final class MenuBarManagerStore: NSObject, ObservableObject {
             }
         }
         guard Date().timeIntervalSince(lastAccessibilityRead) <= 10 else { return [] }
-        return accessibilityItems.map { item in
-            ManagedMenuBarItem(
+        return accessibilityItems.compactMap { item in
+            guard ownerFilter.includes(item.pid, hasLiveWindow: false) else { return nil }
+            return ManagedMenuBarItem(
                 id: stableMenuBarIdentifier(ownerPID: item.pid, ownerName: item.applicationName, title: item.identityTitle),
                 title: item.title, applicationName: item.applicationName, help: item.help,
                 originalPosition: item.position, size: item.size, positionSettable: true, ownerPID: item.pid,
