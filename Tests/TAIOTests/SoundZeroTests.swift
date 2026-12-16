@@ -1,9 +1,48 @@
+import AppKit
 import CoreAudio
 import Testing
 @testable import TAIO
 
 struct SoundZeroTests {
     typealias Change = PlaybackVolume.Change
+
+    @Test func menuSpeakerDistinguishesZeroFromHardwareMute() {
+        for mute: Bool? in [nil, false, true] {
+            let icon = OutputIndicator(SoundLevel(volume: 0, mute: mute))
+            #expect(icon.symbol == "speaker.slash")
+            #expect(icon == (mute == true ? .muted : .minimum))
+        }
+        #expect(OutputIndicator.minimum.title != OutputIndicator.muted.title)
+        #expect(OutputIndicator(SoundLevel(volume: 0.75, mute: true)).symbol == "speaker.slash")
+        #expect(OutputIndicator(SoundLevel(mute: true)).symbol == "speaker.slash")
+    }
+
+    @Test func menuSpeakerRecoversAndDoesNotRoundLiveSignalsDownToZero() {
+        let changes: [SoundLevel] = [
+            SoundLevel(volume: 0.5), SoundLevel(volume: 0), SoundLevel(volume: 0.001),
+            SoundLevel(volume: 0.5, mute: true), SoundLevel(volume: 0.5, mute: false),
+            SoundLevel(volume: 0, mute: true), SoundLevel()
+        ]
+        #expect(changes.map(OutputIndicator.init) == [.normal, .minimum, .normal, .muted, .normal, .muted, .normal])
+        #expect(OutputIndicator.normal.symbol == "speaker.wave.2")
+    }
+
+    @Test @MainActor func statusButtonChangesImageAndRestoresItWithoutResizing() throws {
+        let button = NSButton(frame: NSRect(x: 0, y: 0, width: 35, height: 22))
+        let frame = button.frame
+        OutputIndicator.normal.apply(to: button)
+        let normal = try #require(button.image?.tiffRepresentation)
+        OutputIndicator.minimum.apply(to: button)
+        let minimum = try #require(button.image?.tiffRepresentation)
+        #expect(normal != minimum)
+        #expect(button.toolTip == OutputIndicator.minimum.title)
+        OutputIndicator.muted.apply(to: button)
+        #expect(button.image?.tiffRepresentation == minimum)
+        #expect(button.toolTip == OutputIndicator.muted.title)
+        OutputIndicator.normal.apply(to: button)
+        #expect(button.image?.tiffRepresentation == normal)
+        #expect(button.frame == frame)
+    }
 
     private func writes(_ value: Float, _ role: SoundRole = .output,
                         from current: SoundLevel) throws -> [Change] {

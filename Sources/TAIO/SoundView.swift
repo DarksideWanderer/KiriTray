@@ -20,9 +20,10 @@ struct SoundView: View {
 struct QuickSoundButton: View {
     let open: () -> Void
     @State private var presented = false
+    @ObservedObject private var status = MixerStatusItem.shared
     var body: some View {
-        Button(L10n.tr("volume.mixer"), systemImage: "speaker.wave.2") { presented.toggle() }
-            .labelStyle(.iconOnly).buttonStyle(.plain).help(L10n.tr("volume.mixer"))
+        Button(status.indicator.title, systemImage: status.indicator.symbol) { presented.toggle() }
+            .labelStyle(.iconOnly).buttonStyle(.plain).help(status.indicator.title)
             .popover(isPresented: $presented) {
                 QuickSoundPanel { presented = false; open() }
             }

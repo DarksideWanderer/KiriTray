@@ -193,6 +193,17 @@ enum SoundHardware {
         }.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
     }
 
+    // The menu indicator can show read-only devices too. Do not expose a
+    // writable slider for them or mistake a missing property for zero.
+    static func outputIndicatorLevel() -> SoundLevel {
+        guard let id = number(system, SoundRole.output.selector), id != 0 else { return SoundLevel() }
+        let scope = SoundRole.output.scope
+        let scalar = read(id, volume, scope, initial: Float(0))
+            ?? read(id, kAudioDevicePropertyVolumeScalar, scope, initial: Float(0))
+        return SoundLevel(volume: scalar.flatMap { (0...1).contains($0) ? $0 : nil },
+                          mute: number(id, mute, scope).map { $0 != 0 })
+    }
+
     static func level(_ id: AudioDeviceID, role: SoundRole) -> SoundLevel {
         func scalar(_ key: AudioObjectPropertySelector) -> Float? {
             guard settable(id, key, role.scope), let v = read(id, key, role.scope, initial: Float(0)),

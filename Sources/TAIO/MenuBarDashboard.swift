@@ -19,6 +19,8 @@ struct MenuBarDashboard: View {
             screenshot: { capture.begin(record: false) }, record: { capture.toggleRecording() },
             showIcons: showIcons, copy: { clipboard.restore($0) }
         ) { LiveDashboardMetrics() }
+        .onAppear { MixerStatusItem.shared.setDashboardVisible(true) }
+        .onDisappear { MixerStatusItem.shared.setDashboardVisible(false) }
     }
 }
 
