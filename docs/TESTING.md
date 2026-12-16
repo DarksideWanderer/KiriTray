@@ -10,6 +10,27 @@ codesign --verify --deep --strict --verbose .build/preview/KiriTray.app
 
 没有安装 7-Zip 时，依赖它的测试会跳过。需要完整归档覆盖时先确认 `7zz` 或 `7z` 可用，再运行 `swift test --filter SevenZipTests`。macOS 的权限、硬件状态和第三方应用会影响实机结果，不能用单测数量推算可用率。
 
+## 制作发布用 DMG
+
+在 Apple Silicon Mac 上从干净的源码构建。主应用和 Finder 扩展的 `CFBundleShortVersionString` 必须与版本号的数字部分一致，主应用、扩展和 XPC 服务的 `CFBundleVersion` 必须一致。先运行 `swift test`。以下命令只生成本地文件，不发布到 GitHub，不注册 Finder 扩展。
+
+```sh
+Scripts/package-release.sh --ad-hoc 0.1.0-beta.1
+zsh Scripts/UITests/check-workers.sh --distribution
+```
+
+临时签名包的文件名带有 `unnotarized`，仅作为预发布版本。脚本在 `dist/releases` 下生成只读 DMG 和同名的 `.sha256` 文件。它校验架构、版本、签名和挂载后的应用内容。校验值只能用于比对文件，无法证明发布者身份。
+
+正式分发需要先在本机钥匙串安装带私钥的 [Developer ID Application 证书](https://developer.apple.com/help/account/certificates/create-developer-id-certificates/)。用 `security find-identity -v -p codesigning` 查找该证书的 SHA-1 指纹。首次使用 `xcrun notarytool store-credentials KiriTray`，在本地交互输入 Apple 账号、团队 ID 和 App 专用密码。凭据只保存在钥匙串中。
+
+```sh
+export KIRITRAY_SIGNING_IDENTITY='<Developer ID Application 证书的 SHA-1 指纹>'
+export KIRITRAY_NOTARY_PROFILE=KiriTray
+Scripts/package-release.sh --notarize 0.1.0
+```
+
+正式流程从内到外启用 Hardened Runtime、签名并添加可信时间戳，然后签署 DMG，提交 [Apple 公证](https://developer.apple.com/documentation/security/notarizing-macos-software-before-distribution/)。只有返回 `Accepted`、附加公证票据并通过验证后才会输出文件。若被拒绝，使用 `xcrun notarytool log <提交编号> --keychain-profile KiriTray` 检查原因。请在另一台 Mac 上通过浏览器下载并验证首次启动及 Finder 操作，再标为正式版。
+
 ## 项目首页预览
 
 在项目根目录先完成 `Scripts/build-app.sh --preview` 生成图标，再运行以下命令。脚本使用预设的剪贴板和监测数据，离屏渲染菜单和面板。发布前检查两张 `preview.png` 的文字、原生控件和数据，再分别复制到 `docs/preview-zh.png` 与 `docs/preview-en.png`。

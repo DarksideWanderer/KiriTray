@@ -41,7 +41,7 @@ struct L10n {
     private final class Marker: NSObject {}
     private static let resources: [String: Bundle] = {
         var root = Bundle(for: Marker.self)
-        #if SWIFT_PACKAGE
+        #if SWIFT_PACKAGE && !KIRITRAY_DISTRIBUTION
         // The packaging scripts install lproj directories directly in Contents/Resources.
         if !["app", "xpc"].contains(root.bundleURL.pathExtension) { root = Bundle.module }
         #endif

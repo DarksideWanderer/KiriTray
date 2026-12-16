@@ -3,10 +3,29 @@ set -euo pipefail
 
 project_dir="${0:A:h:h}"
 build_dir="$project_dir/.build"
+signing=(--sign -)
+compiler_options=()
+host_requirement=(--requirements '=designated => identifier "com.darkside.TAIO"')
+finder_requirement=(--requirements '=designated => identifier "com.darkside.TAIO.FinderSync"')
+entitlements="$project_dir/Resources/TAIO.entitlements"
 case "${1:-}" in
   "") dist_dir="$project_dir/dist" ;;
   --preview) dist_dir="$build_dir/preview" ;;
-  *) print -u2 "Usage: Scripts/build-app.sh [--preview]"; exit 1 ;;
+  --distribution)
+    dist_dir="$build_dir/distribution"
+    # SwiftPM's Bundle.module embeds an absolute checkout path. Packaged apps
+    # and services read their own lproj directories and need no such fallback.
+    compiler_options=(-Xswiftc -DKIRITRAY_DISTRIBUTION -debug-info-format none --enable-dead-strip)
+    host_requirement=()
+    finder_requirement=()
+    entitlements="$project_dir/Resources/Distribution.entitlements"
+    if [[ -n "${KIRITRAY_SIGNING_IDENTITY:-}" ]]; then
+      signing=(--sign "$KIRITRAY_SIGNING_IDENTITY" --options runtime --timestamp)
+    else
+      signing=(--sign - --options runtime --timestamp=none)
+    fi
+    ;;
+  *) print -u2 "Usage: Scripts/build-app.sh [--preview|--distribution]"; exit 1 ;;
 esac
 app_dir="$dist_dir/KiriTray.app"
 staging_dir="$dist_dir/.KiriTray.app.staging"
@@ -23,13 +42,14 @@ env CLANG_MODULE_CACHE_PATH="$build_dir/ModuleCache" swift build \
   --cache-path "$build_dir/cache" \
   --config-path "$build_dir/config" \
   --security-path "$build_dir/security" \
-  --scratch-path "$build_dir"
+  --scratch-path "$build_dir" "${compiler_options[@]}"
 
 rm -rf "$staging_dir"
 mkdir -p "$staging_dir/Contents/MacOS" "$staging_dir/Contents/Resources"
 cp "$build_dir/$build_configuration/KiriTray" "$staging_dir/Contents/MacOS/KiriTray"
 cp "$build_dir/$build_configuration/TAIOPowerHelper" "$staging_dir/Contents/MacOS/TAIOPowerHelper"
-codesign --force --sign - "$staging_dir/Contents/MacOS/TAIOPowerHelper"
+codesign --force "${signing[@]}" "$staging_dir/Contents/MacOS/TAIOPowerHelper"
+cp "$project_dir/LICENSE" "$project_dir/NOTICE" "$staging_dir/Contents/Resources/"
 cp -R "$project_dir/Sources/TAIO/Localization/"*.lproj "$staging_dir/Contents/Resources/"
 cp -R "$project_dir/Resources/"*.lproj "$staging_dir/Contents/Resources/"
 cp "$project_dir/Resources/Info.plist" "$staging_dir/Contents/Info.plist"
@@ -52,19 +72,19 @@ xcrun swiftc -O -parse-as-library -module-name TAIOFinderSync -target arm64-appl
   -framework FinderSync -framework AppKit -Xlinker -e -Xlinker _NSExtensionMain \
   -o "$extension_dir/Contents/MacOS/TAIOFinderSync"
 cp "$project_dir/Extensions/TAIOFinderSync/Info.plist" "$extension_dir/Contents/Info.plist"
-codesign --force --sign - --entitlements "$project_dir/Extensions/TAIOFinderSync/Extension.entitlements" \
-  --requirements '=designated => identifier "com.darkside.TAIO.FinderSync"' "$extension_dir"
-zsh "$project_dir/Scripts/package-workers.sh" "$staging_dir" "$staging_dir/Contents/MacOS/KiriTray"
-# Keep Accessibility/Input Monitoring TCC grants stable across local rebuilds.
-codesign --force --sign - --entitlements "$project_dir/Resources/TAIO.entitlements" \
-  --requirements '=designated => identifier "com.darkside.TAIO"' \
-  "$staging_dir"
+codesign --force "${signing[@]}" --entitlements "$project_dir/Extensions/TAIOFinderSync/Extension.entitlements" \
+  "${finder_requirement[@]}" "$extension_dir"
+zsh "$project_dir/Scripts/package-workers.sh" "$staging_dir" "$staging_dir/Contents/MacOS/KiriTray" "${signing[@]}"
+# Local builds retain the original TCC requirements. Distributed builds let
+# codesign derive the designated requirement from the actual signature.
+codesign --force "${signing[@]}" --entitlements "$entitlements" "${host_requirement[@]}" "$staging_dir"
+codesign --verify --deep --strict "$staging_dir"
 
 rm -rf "$app_dir"
 mv "$staging_dir" "$app_dir"
 # Atomic bundle replacement invalidates PlugInKit's old extension record.
 # Register the final path; preserve the user's existing enable/disable choice.
-if [[ "${1:-}" != --preview ]]; then
+if [[ -z "${1:-}" ]]; then
   pluginkit -a "$app_dir/Contents/PlugIns/TAIOFinderSync.appex"
 fi
 print "$app_dir"
