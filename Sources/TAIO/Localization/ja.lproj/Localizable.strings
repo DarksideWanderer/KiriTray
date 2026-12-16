@@ -231,9 +231,7 @@
 "clipboard" = "クリップボード";
 "clipboard.shortcut.registration.failed" = "パネルのキー登録失敗（%1$@）";
 "close" = "閉じる";
-"close.after.s" = "%1$@ 秒後に閉じる";
 "close.esc" = "閉じる（Esc）";
-"close.hidden.icons.panel" = "非表示パネルを閉じる";
 "close.window" = "ウインドウを閉じる";
 "closed.lid.mode" = "ふたを閉じても動作 · %1$@";
 "cloud.download.incomplete.check.your.connection.and.download" = "ダウンロード未完了です。接続を確認し Finder で取得してください。";
@@ -819,6 +817,8 @@
 "page" = "ページ";
 "page.still.moving.auto.scroll.paused.resume.later" = "移動中のため自動停止。後で再開できます。";
 "paired.devices.and.connection.status" = "ペアリング済みデバイスと接続状態";
+"panel.hover.dismissal" = "ポインタがパネル内にある間は開いたままで、離れると閉じます。外側をクリックするか Esc キーを押すとすぐに閉じます。";
+"panel.manual.dismissal" = "パネルの外側をクリックするか Esc キーを押すと閉じます。";
 "part.size" = "分割サイズ";
 "part.size.in.mb" = "分割サイズ（MB）";
 "part.size.must.be.0.102400.mb.use" = "分割サイズは 0〜102400 MB です。0 は分割なしです。";
@@ -1114,7 +1114,6 @@
 "status" = "状態";
 "status.permissions" = "状態と権限";
 "stay.here.a.few.seconds.to.see.trends" = "数秒後に推移が表示されます。自動実行時はこの画面を離れても計測を続けます。";
-"stays.open.while.hovering.the.menu.bar.button" = "ポインタが中にある間は閉じません。ボタンからいつでも開けます。";
 "stitched.scroll.down.or.export" = "結合済み。下にスクロールまたは書き出し";
 "stop" = "停止";
 "stop.after" = "自動停止";
@@ -1270,6 +1269,7 @@
 "volume.mixer" = "音量とミキサー";
 "volume.unavailable" = "音量調整不可";
 "wait.for.file.analysis.to.finish.before.uninstalling" = "関連ファイルの解析後にアンインストールしてください。";
+"wait.for.pointer.s" = "ポインタを %1$@ 秒間待つ";
 "wait.for.sorting.to.finish.before.resetting" = "整理後にリセットしてください。";
 "wait.for.the.current.operation.or.cancel.it" = "現在の操作が終わるまで待つか取り消してください。";
 "waiting" = "待機中";

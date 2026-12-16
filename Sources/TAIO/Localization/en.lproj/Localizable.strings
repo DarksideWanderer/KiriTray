@@ -231,9 +231,7 @@
 "clipboard" = "Clipboard";
 "clipboard.shortcut.registration.failed" = "Clipboard shortcut registration failed (%1$@)";
 "close" = "Close";
-"close.after.s" = "Close after %1$@ s";
 "close.esc" = "Close (Esc)";
-"close.hidden.icons.panel" = "Close hidden icons panel";
 "close.window" = "Close window";
 "closed.lid.mode" = "Closed-lid mode · %1$@";
 "cloud.download.incomplete.check.your.connection.and.download" = "Cloud download incomplete. Check your connection and download in Finder first.";
@@ -819,6 +817,8 @@
 "page" = "Page";
 "page.still.moving.auto.scroll.paused.resume.later" = "Page still moving. Auto-scroll paused. Resume later.";
 "paired.devices.and.connection.status" = "Paired devices and connection status";
+"panel.hover.dismissal" = "The panel stays open while hovering and closes when the pointer leaves. Click outside or press Esc to dismiss it immediately.";
+"panel.manual.dismissal" = "Click outside the panel or press Esc to close it.";
 "part.size" = "Part size";
 "part.size.in.mb" = "Part size in MB";
 "part.size.must.be.0.102400.mb.use" = "Part size must be 0–102400 MB. Use 0 for a single file.";
@@ -1114,7 +1114,6 @@
 "status" = "Status";
 "status.permissions" = "Status & permissions";
 "stay.here.a.few.seconds.to.see.trends" = "Stay here a few seconds to see trends. Automatic mode keeps sampling when you leave.";
-"stays.open.while.hovering.the.menu.bar.button" = "Stays open while hovering. The menu bar button always shows hidden icons.";
 "stitched.scroll.down.or.export" = "Stitched. Scroll down or export.";
 "stop" = "Stop";
 "stop.after" = "Stop after";
@@ -1270,6 +1269,7 @@
 "volume.mixer" = "Volume & Mixer";
 "volume.unavailable" = "Volume unavailable";
 "wait.for.file.analysis.to.finish.before.uninstalling" = "Wait for file analysis to finish before uninstalling.";
+"wait.for.pointer.s" = "Wait %1$@ s for pointer";
 "wait.for.sorting.to.finish.before.resetting" = "Wait for sorting to finish before resetting.";
 "wait.for.the.current.operation.or.cancel.it" = "Wait for the current operation or cancel it first.";
 "waiting" = "Waiting";

@@ -1,7 +1,7 @@
 import AppKit
 import ApplicationServices
 import Darwin
-import SwiftUI
+import Combine
 import ServiceManagement
 
 struct ManagedMenuBarItem: Identifiable, Hashable {
@@ -128,8 +128,11 @@ final class MenuBarManagerStore: NSObject, ObservableObject {
     private let visibilityKey = "TAIO.iBar.visibilityModes"
     private let orderKey = "TAIO.iBar.orderedItemIDs"
 
-    @Published var autoHideDelay: Double = UserDefaults.standard.object(forKey: "TAIO.iBar.autoHideDelay") as? Double ?? 15 {
-        didSet { UserDefaults.standard.set(autoHideDelay, forKey: "TAIO.iBar.autoHideDelay"); scheduleDismiss() }
+    @Published var autoHideDelay: Double = UserDefaults.standard.object(forKey: "TAIO.iBar.autoHideDelay") as? Double ?? 3 {
+        didSet {
+            UserDefaults.standard.set(autoHideDelay, forKey: "TAIO.iBar.autoHideDelay")
+            displayBarController?.panel?.scheduleDismiss(after: autoHideDelay)
+        }
     }
     @Published var trigger = UserDefaults.standard.string(forKey: "TAIO.iBar.trigger") ?? "button" {
         didSet {
@@ -183,7 +186,6 @@ final class MenuBarManagerStore: NSObject, ObservableObject {
     private var urgentReconcile = false
     private var editedItemID: String?
     private var requestedLayoutTask: Task<Void, Never>?
-    private var dismissTask: Task<Void, Never>?
     private var hoverTask: Task<Void, Never>?
     private var layoutTask: Task<Void, Never>?
     private var drift = MenuBarDrift()
@@ -288,7 +290,8 @@ final class MenuBarManagerStore: NSObject, ObservableObject {
         isTerminating = true
         endLayoutDrag()
         requestedLayoutTask?.cancel()
-        layoutTask?.cancel(); dismissTask?.cancel(); returnTask?.cancel(); hoverTask?.cancel()
+        displayBarController?.hide()
+        layoutTask?.cancel(); returnTask?.cancel(); hoverTask?.cancel()
         accessibilityTask?.cancel(); menuEdgeTask?.cancel(); activationTask?.cancel()
         iconCapture.cancel()
         scheduler.cancel()
@@ -305,14 +308,17 @@ final class MenuBarManagerStore: NSObject, ObservableObject {
         let pending = !deferredForBrowser && (urgentReconcile || restoringItem ||
             (monitorEnabled && needsReconcile && nextAttempt.timeIntervalSinceNow <= 3))
         let available = !sessionSuspended && !longCaptureInteraction
-        let tracking = active || (available && (trigger != "button" || pending))
+        let tracking = active || (available && !isAggregationPanelVisible && (trigger != "button" || pending))
         let watchRelease = available && monitorEnabled && !needsReconcile &&
             !layoutDragActive && !isAggregationPanelVisible && temporaryItemID == nil
-        guard !isTerminating, tracking || watchRelease else {
+        guard !isTerminating, tracking || watchRelease || isAggregationPanelVisible else {
             removeInputMonitors()
             return
         }
-        let inputEvents: NSEvent.EventTypeMask = tracking ? MenuBarInteraction.mouseEvents : .leftMouseUp
+        // While the panel is open, layout and menu-bar triggers are paused.
+        // A click outside must dismiss it without also re-triggering it.
+        let inputEvents: NSEvent.EventTypeMask = tracking ? MenuBarInteraction.mouseEvents :
+            (isAggregationPanelVisible ? MenuBarDisplayPanel.clicks : .leftMouseUp)
         guard inputMask != inputEvents || inputMonitor == nil else { return }
         removeInputMonitors()
         inputMask = inputEvents
@@ -321,6 +327,10 @@ final class MenuBarManagerStore: NSObject, ObservableObject {
             if tracking { MenuBarInteraction.shared.observe(event) }
             MainActor.assumeIsolated {
                 guard let self else { return }
+                if self.isAggregationPanelVisible, MenuBarDisplayPanel.clicks.contains(.init(type: event.type)) {
+                    self.hideAggregationPanel()
+                    return
+                }
                 if event.type == .leftMouseUp {
                     self.checkForExternalMove(event)
                     return
@@ -330,10 +340,16 @@ final class MenuBarManagerStore: NSObject, ObservableObject {
                 self.handleTrigger(event)
             }
         }
-        guard tracking else { return }
-        localInputMonitor = NSEvent.addLocalMonitorForEvents(matching: inputEvents) {
-            MenuBarInteraction.shared.observe($0)
-            return $0
+        guard tracking || isAggregationPanelVisible else { return }
+        localInputMonitor = NSEvent.addLocalMonitorForEvents(matching: inputEvents) { [weak self] event in
+            if tracking { MenuBarInteraction.shared.observe(event) }
+            MainActor.assumeIsolated {
+                guard let self, self.isAggregationPanelVisible,
+                      let panel = self.displayBarController?.panel,
+                      panel.shouldDismiss(for: event, toggle: self.controlItem?.button?.window) else { return }
+                self.hideAggregationPanel()
+            }
+            return event
         }
     }
 
@@ -375,17 +391,6 @@ final class MenuBarManagerStore: NSObject, ObservableObject {
                 do { try await Task.sleep(for: .milliseconds(500)) } catch { return }
                 self?.showAggregationPanel()
             }
-        }
-    }
-
-    func scheduleDismiss() {
-        dismissTask?.cancel()
-        guard isAggregationPanelVisible, autoHideDelay > 0 else { return }
-        dismissTask = Task { @MainActor [weak self] in
-            do { try await Task.sleep(for: .seconds(self?.autoHideDelay ?? 15)) } catch { return }
-            guard let self else { return }
-            if self.displayBarController?.containsMouse == true { self.scheduleDismiss(); return }
-            self.hideAggregationPanel()
         }
     }
 
@@ -745,10 +750,6 @@ final class MenuBarManagerStore: NSObject, ObservableObject {
             }
         }
         return count > 0 && light / count > 0.55
-    }
-
-    var aggregateRowHeight: CGFloat {
-        max(38, (aggregateItems.compactMap { itemImages[$0.id]?.size.height }.max() ?? 24) + 8)
     }
 
     var aggregateItems: [ManagedMenuBarItem] {
@@ -1138,19 +1139,19 @@ final class MenuBarManagerStore: NSObject, ObservableObject {
     func showAggregationPanel() {
         guard !sessionSuspended, !longCaptureInteraction else { return }
         if isAggregationPanelVisible { hideAggregationPanel(); return }
+        hoverTask?.cancel()
+        hoverTask = nil
         pauseLayoutForInteraction()
         isAggregationPanelVisible = true
         refresh()
         if displayBarController == nil { displayBarController = MenuBarDisplayBarController(store: self) }
         displayBarController?.show(position: displayBarPosition)
         scheduleRefresh()
-        scheduleDismiss()
     }
 
     func hideAggregationPanel() {
-        displayBarController?.hide()
         isAggregationPanelVisible = false
-        dismissTask?.cancel()
+        displayBarController?.hide()
         scheduleRefresh()
     }
 
@@ -1379,131 +1380,4 @@ private extension ManagedMenuBarItem {
 
 private extension CGRect {
     var center: CGPoint { CGPoint(x: midX, y: midY) }
-}
-
-@MainActor
-private final class MenuBarDisplayBarController: NSObject, NSWindowDelegate {
-    weak var store: MenuBarManagerStore?
-    private var panel: NSPanel?
-
-    init(store: MenuBarManagerStore) {
-        self.store = store
-    }
-
-    func show(position: MenuBarDisplayBarPosition) {
-        guard let store else { return }
-        if panel == nil {
-            let panel = MenuBarDisplayPanel(
-                contentRect: NSRect(x: 0, y: 0, width: 520, height: 44),
-                styleMask: [.borderless, .nonactivatingPanel],
-                backing: .buffered,
-                defer: false
-            )
-            panel.level = .screenSaver
-            panel.title = L10n.tr("taio.hidden.icons")
-            panel.isOpaque = false
-            panel.backgroundColor = .clear
-            panel.hasShadow = true
-            panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
-            panel.isReleasedWhenClosed = false
-            panel.delegate = self
-            panel.contentView = NSHostingView(rootView: MenuBarDisplayBarView(store: store))
-            self.panel = panel
-        }
-        reposition(position: position)
-        panel?.makeKeyAndOrderFront(nil)
-    }
-
-    func hide() {
-        panel?.orderOut(nil)
-        panel?.contentView = nil
-        panel = nil
-    }
-
-    func reposition(position: MenuBarDisplayBarPosition, keepAnchor: Bool = false) {
-        guard let panel, let screen = NSScreen.main else { return }
-        panel.appearance = NSAppearance(named: store?.aggregationUsesDarkBackground == true ? .darkAqua : .aqua)
-        let entries = store?.aggregateItems ?? []
-        let count = entries.count
-        let naturalWidth = entries.reduce(CGFloat(140)) { $0 + ($1.size?.width ?? 30) + 3 }
-        let width = min(max(count == 0 ? 200 : 120, naturalWidth), screen.visibleFrame.width - 24)
-        let height = store?.aggregateRowHeight ?? 38
-        panel.setContentSize(NSSize(width: width, height: height))
-        let x = min(max(screen.visibleFrame.minX + 12, keepAnchor ? panel.frame.minX : NSEvent.mouseLocation.x - width / 2), screen.visibleFrame.maxX - width - 12)
-        let y = position == .top ? screen.visibleFrame.maxY - height - 6 : screen.visibleFrame.minY + 6
-        panel.setFrameOrigin(NSPoint(x: x, y: y))
-    }
-
-    var containsMouse: Bool { panel?.frame.contains(NSEvent.mouseLocation) == true }
-
-    func windowWillClose(_ notification: Notification) { store?.hideAggregationPanel() }
-}
-
-private final class MenuBarDisplayPanel: NSPanel {
-    override var canBecomeKey: Bool { true }
-}
-
-private struct MenuBarDisplayBarView: View {
-    @ObservedObject var store: MenuBarManagerStore
-
-    var body: some View {
-        let rowHeight = store.aggregateRowHeight
-        let entries = store.aggregateItems
-        HStack(spacing: 4) {
-            Button(L10n.tr("open.main.window")) {
-                store.hideAggregationPanel()
-                TAIOWindowLifecycle.shared.showMainWindow()
-            }
-            .font(.caption)
-            .buttonStyle(.borderless)
-            Divider().frame(height: 18)
-            if entries.isEmpty { Text(L10n.tr("no.hidden.icons")).font(.caption).foregroundStyle(.secondary) }
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 3) {
-                    ForEach(entries) { item in
-                        Button {
-                            store.activate(item)
-                        } label: {
-                            if let image = store.itemImages[item.id] {
-                                Image(nsImage: image)
-                                    .resizable()
-                                    .frame(width: image.size.width, height: image.size.height)
-                                    .frame(width: item.size?.width ?? image.size.width, height: rowHeight - 8)
-                            } else if let icon = store.applicationIcon(for: item) {
-                                Image(nsImage: icon).resizable().scaledToFit().frame(width: 22, height: 22)
-                            } else {
-                                RoundedRectangle(cornerRadius: 4)
-                                    .fill(.quaternary.opacity(0.45))
-                                    .frame(width: max(22, min(70, item.size?.width ?? 30)), height: 25)
-                                    .overlay {
-                                        Image(systemName: "menubar.rectangle")
-                                            .font(.caption2)
-                                            .foregroundStyle(.secondary)
-                                    }
-                            }
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityLabel("\(item.applicationName) · \(item.title)")
-                        .help("\(item.applicationName) · \(item.title)")
-                    }
-                }
-            }
-            Spacer(minLength: 0)
-            Button {
-                store.hideDisplayBar()
-                store.displayBarVisible = false
-            } label: {
-                Image(systemName: "xmark.circle.fill")
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel(L10n.tr("close.hidden.icons.panel"))
-            .foregroundStyle(.secondary)
-            .padding(.horizontal, 6)
-        }
-        .padding(.leading, 10)
-        .frame(height: rowHeight)
-        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 9))
-        .onHover { _ in store.scheduleDismiss() }
-        .onExitCommand { store.hideAggregationPanel() }
-    }
 }

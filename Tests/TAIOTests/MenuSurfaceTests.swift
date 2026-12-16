@@ -151,3 +151,75 @@ extension MenuSurfaceTests {
         #expect(publications == 2)
     }
 }
+
+extension MenuSurfaceTests {
+    @Test @MainActor func hiddenIconStripFitsItsButtonsAndClampsToTheCurrentDisplay() {
+        let screen = CGRect(x: -800, y: -50, width: 800, height: 600)
+        func frame(_ count: Int, anchor: CGFloat = -400, position: MenuBarDisplayBarPosition = .top) -> CGRect {
+            let items = (0..<count).map {
+                ManagedMenuBarItem(id: String($0), title: "Icon", applicationName: "Fixture", help: nil,
+                                   originalPosition: nil, size: CGSize(width: $0 == 1 ? 32 : 24, height: 22),
+                                   positionSettable: false, ownerPID: 0, windowID: nil, element: nil)
+            }
+            let strip = MenuBarIconStrip(items: items, images: [:], fallbackIcon: { _ in nil }, activate: { _ in })
+            return strip.panelFrame(in: screen, position: position, anchor: anchor)
+        }
+        #expect(frame(1).width == 38)
+        #expect(frame(2).size == CGSize(width: 72, height: 34))
+        #expect(frame(2).midX == -400)
+        #expect(frame(2).maxY == screen.maxY - 6)
+        #expect(frame(0).width > 0)
+        #expect(frame(2, anchor: 0).maxX == screen.maxX - 12)
+        #expect(frame(2, anchor: -800, position: .bottom).minY == screen.minY + 6)
+        #expect(frame(50).width == screen.width - 24)
+    }
+
+    @Test @MainActor func hiddenIconStripDismissesOnlyForOutsideClicks() throws {
+        _ = NSApplication.shared
+        let rect = CGRect(x: 100, y: 100, width: 72, height: 34)
+        let panel = MenuBarDisplayPanel(contentRect: rect, styleMask: [.nonactivatingPanel, .borderless], backing: .buffered, defer: false)
+        let other = NSWindow(contentRect: rect, styleMask: .borderless, backing: .buffered, defer: false)
+        func event(_ type: NSEvent.EventType, in window: NSWindow) throws -> NSEvent {
+            try #require(NSEvent.mouseEvent(with: type, location: CGPoint(x: 12, y: 15), modifierFlags: [],
+                                            timestamp: 0, windowNumber: window.windowNumber, context: nil,
+                                            eventNumber: 1, clickCount: 1, pressure: 1))
+        }
+        for type in [NSEvent.EventType.leftMouseDown, .rightMouseDown, .otherMouseDown] {
+            let inside = try event(type, in: panel)
+            let outside = try event(type, in: other)
+            #expect(!panel.shouldDismiss(for: inside, toggle: nil))
+            #expect(panel.shouldDismiss(for: outside, toggle: nil))
+            #expect(panel.shouldDismiss(for: outside, toggle: other) == (type != .leftMouseDown))
+        }
+        let release = try event(.leftMouseUp, in: other)
+        #expect(!panel.shouldDismiss(for: release, toggle: nil))
+    }
+
+    @Test @MainActor func hiddenIconStripCancelsDismissalOnReentryAndRespectsKeepOpen() async throws {
+        final class CloseSpy: NSObject, NSWindowDelegate {
+            var count = 0
+            func windowWillClose(_ notification: Notification) { count += 1 }
+        }
+        _ = NSApplication.shared
+        let spy = CloseSpy()
+        let panel = MenuBarDisplayPanel(contentRect: CGRect(x: -9999, y: -9999, width: 72, height: 34),
+                                        styleMask: [.nonactivatingPanel, .borderless], backing: .buffered, defer: false)
+        panel.isReleasedWhenClosed = false
+        panel.delegate = spy
+        panel.scheduleDismiss(after: 0.01)
+        panel.scheduleDismiss(after: 3, pointer: .inside)
+        try await Task.sleep(for: .milliseconds(50))
+        #expect(spy.count == 0)
+        panel.scheduleDismiss(after: 3, pointer: .outside)
+        try await Task.sleep(for: .milliseconds(30))
+        panel.scheduleDismiss(after: 3, pointer: .inside)
+        try await Task.sleep(for: .milliseconds(350))
+        #expect(spy.count == 0)
+        panel.scheduleDismiss(after: 0, pointer: .outside)
+        try await Task.sleep(for: .milliseconds(350))
+        #expect(spy.count == 0)
+        panel.scheduleDismiss(after: 3, pointer: .outside)
+        try await Task.sleep(for: .milliseconds(450))
+        #expect(spy.count == 1)
+    }
+}

@@ -231,9 +231,7 @@
 "clipboard" = "클립보드";
 "clipboard.shortcut.registration.failed" = "클립보드 단축키 등록 실패(%1$@)";
 "close" = "닫기";
-"close.after.s" = "%1$@초 후 닫기";
 "close.esc" = "닫기(Esc)";
-"close.hidden.icons.panel" = "가린 아이콘 패널 닫기";
 "close.window" = "윈도우 닫기";
 "closed.lid.mode" = "덮개 잠자기 방지 · %1$@";
 "cloud.download.incomplete.check.your.connection.and.download" = "다운로드 미완료. 연결을 확인하고 Finder에서 먼저 다운로드하세요.";
@@ -819,6 +817,8 @@
 "page" = "페이지";
 "page.still.moving.auto.scroll.paused.resume.later" = "페이지가 움직여 자동 스크롤을 중지했습니다. 나중에 재개하세요.";
 "paired.devices.and.connection.status" = "페어링 기기 및 연결 상태";
+"panel.hover.dismissal" = "포인터가 패널 안에 있으면 열린 상태를 유지하고 벗어나면 닫힙니다. 바깥을 클릭하거나 Esc 키를 누르면 바로 닫힙니다.";
+"panel.manual.dismissal" = "패널 바깥을 클릭하거나 Esc 키를 누르면 닫힙니다.";
 "part.size" = "분할 크기";
 "part.size.in.mb" = "분할 크기(MB)";
 "part.size.must.be.0.102400.mb.use" = "분할 크기는 0~102400MB입니다. 0은 분할하지 않습니다.";
@@ -1114,7 +1114,6 @@
 "status" = "상태";
 "status.permissions" = "상태 및 권한";
 "stay.here.a.few.seconds.to.see.trends" = "잠시 후 추세가 표시됩니다. 자동 실행 시 이 화면을 떠나도 계속 측정합니다.";
-"stays.open.while.hovering.the.menu.bar.button" = "포인터가 패널 안에 있으면 닫히지 않습니다. 메뉴 막대 버튼으로 언제든 열 수 있습니다.";
 "stitched.scroll.down.or.export" = "이어 붙였습니다. 아래로 스크롤하거나 내보내세요";
 "stop" = "중지";
 "stop.after" = "자동 중지";
@@ -1270,6 +1269,7 @@
 "volume.mixer" = "음량 및 믹서";
 "volume.unavailable" = "음량 조절 불가";
 "wait.for.file.analysis.to.finish.before.uninstalling" = "관련 파일 분석이 끝난 후 제거하세요.";
+"wait.for.pointer.s" = "포인터 대기 시간 %1$@초";
 "wait.for.sorting.to.finish.before.resetting" = "정렬 완료 후 재설정하세요.";
 "wait.for.the.current.operation.or.cancel.it" = "현재 작업이 끝날 때까지 기다리거나 취소하세요.";
 "waiting" = "대기 중";

@@ -231,9 +231,7 @@
 "clipboard" = "剪贴板";
 "clipboard.shortcut.registration.failed" = "无法注册剪贴板面板快捷键（%1$@）";
 "close" = "关闭";
-"close.after.s" = "%1$@ 秒后自动关闭";
 "close.esc" = "关闭 (Esc)";
-"close.hidden.icons.panel" = "关闭隐藏图标面板";
 "close.window" = "关闭窗口";
 "closed.lid.mode" = "合盖不休眠：%1$@";
 "cloud.download.incomplete.check.your.connection.and.download" = "云端文件尚未下载完成。请检查网络，在 Finder 下载后重试。";
@@ -819,6 +817,8 @@
 "page" = "页面";
 "page.still.moving.auto.scroll.paused.resume.later" = "页面仍在移动，已停止自动滚动。可稍后继续。";
 "paired.devices.and.connection.status" = "查看已配对设备和连接状态";
+"panel.hover.dismissal" = "指针停留时保持展开，移开后自动收起。点击外部或按 Esc 可立即收起。";
+"panel.manual.dismissal" = "点击浮窗外部或按 Esc 收起。";
 "part.size" = "分卷大小";
 "part.size.in.mb" = "分卷大小，单位 MB";
 "part.size.must.be.0.102400.mb.use" = "分卷大小应为 0 至 102400 MB，0 表示不分卷。";
@@ -1114,7 +1114,6 @@
 "status" = "状态";
 "status.permissions" = "状态与权限";
 "stay.here.a.few.seconds.to.see.trends" = "停留在自动化规则页几秒后即可看到趋势。开启自动执行后，离开页面仍会采样。";
-"stays.open.while.hovering.the.menu.bar.button" = "鼠标停留在浮窗内时不会自动关闭。菜单栏按钮始终可以展开隐藏图标。";
 "stitched.scroll.down.or.export" = "已拼接，继续向下滚动或直接导出";
 "stop" = "停止";
 "stop.after" = "定时停止";
@@ -1270,6 +1269,7 @@
 "volume.mixer" = "音量与混音";
 "volume.unavailable" = "无法调节音量";
 "wait.for.file.analysis.to.finish.before.uninstalling" = "请等待当前应用的关联文件分析完成，再卸载所选项目。";
+"wait.for.pointer.s" = "等待移入 %1$@ 秒";
 "wait.for.sorting.to.finish.before.resetting" = "请等待本次排序完成后重置。";
 "wait.for.the.current.operation.or.cancel.it" = "请等待当前文件操作完成，或先取消。";
 "waiting" = "等待接入";

@@ -231,9 +231,7 @@
 "clipboard" = "剪貼簿";
 "clipboard.shortcut.registration.failed" = "無法註冊剪貼簿面板快速鍵（%1$@）";
 "close" = "關閉";
-"close.after.s" = "%1$@ 秒後自動關閉";
 "close.esc" = "關閉 (Esc)";
-"close.hidden.icons.panel" = "關閉隱藏圖示面板";
 "close.window" = "關閉視窗";
 "closed.lid.mode" = "闔蓋不睡眠：%1$@";
 "cloud.download.incomplete.check.your.connection.and.download" = "雲端檔案尚未下載完成。請檢查網路，在 Finder 下載後重試。";
@@ -819,6 +817,8 @@
 "page" = "頁面";
 "page.still.moving.auto.scroll.paused.resume.later" = "頁面仍在移動，已停止自動捲動。可稍後繼續。";
 "paired.devices.and.connection.status" = "查看已配對裝置和連線狀態";
+"panel.hover.dismissal" = "指標停留時保持展開，移開後自動收合。點按外部或按 Esc 可立即收合。";
+"panel.manual.dismissal" = "點按浮窗外部或按 Esc 收合。";
 "part.size" = "分割檔大小";
 "part.size.in.mb" = "分割檔大小，單位 MB";
 "part.size.must.be.0.102400.mb.use" = "分割檔大小應為 0 至 102400 MB，0 表示不分割檔。";
@@ -1114,7 +1114,6 @@
 "status" = "狀態";
 "status.permissions" = "狀態與權限";
 "stay.here.a.few.seconds.to.see.trends" = "停留在自動化規則頁幾秒後即可看到趨勢。開啓自動執行後，離開頁面仍會採樣。";
-"stays.open.while.hovering.the.menu.bar.button" = "滑鼠停留在浮窗內時不會自動關閉。選單列按鈕始終可以展開隱藏圖示。";
 "stitched.scroll.down.or.export" = "已拼接，繼續向下捲動或直接輸出";
 "stop" = "停止";
 "stop.after" = "定時停止";
@@ -1270,6 +1269,7 @@
 "volume.mixer" = "音量與混音";
 "volume.unavailable" = "無法調節音量";
 "wait.for.file.analysis.to.finish.before.uninstalling" = "請等待目前應用程式的關聯檔案分析完成，再解除安裝所選項目。";
+"wait.for.pointer.s" = "等待移入 %1$@ 秒";
 "wait.for.sorting.to.finish.before.resetting" = "請等待本次排序完成後重置。";
 "wait.for.the.current.operation.or.cancel.it" = "請等待目前檔案操作完成，或先取消。";
 "waiting" = "等待接入";

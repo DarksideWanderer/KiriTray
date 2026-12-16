@@ -191,9 +191,9 @@ struct MenuBarManagerView: View {
                     ForEach(MenuBarDisplayBarPosition.allCases) { Text($0.title).tag($0) }
                 }
                 Slider(value: $store.autoHideDelay, in: 0...60, step: 1) {
-                    Text(store.autoHideDelay == 0 ? L10n.tr("keep.open") : L10n.tr("close.after.s", "\(Int(store.autoHideDelay))"))
+                    Text(store.autoHideDelay == 0 ? L10n.tr("keep.open") : L10n.tr("wait.for.pointer.s", "\(Int(store.autoHideDelay))"))
                 }
-                Text(L10n.tr("stays.open.while.hovering.the.menu.bar.button"))
+                Text(store.autoHideDelay == 0 ? L10n.tr("panel.manual.dismissal") : L10n.tr("panel.hover.dismissal"))
                     .font(.caption).foregroundStyle(.secondary)
             }
             Section { Button(L10n.tr("show.all.again")) { store.resetLayout() } }
