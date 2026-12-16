@@ -89,7 +89,8 @@ private struct MixerContent: View {
                                          mute: { store.adjust(role, key: SoundHardware.mute, value: $0 ? 1 : 0) })
                         }
                     } device: {
-                        deviceMenu(devices, id: store.defaults[role], label: role.title + " · " + L10n.tr("device")) {
+                        deviceMenu(devices, id: store.defaults[role], resolving: store.resolvingDevices,
+                                   label: role.title + " · " + L10n.tr("device")) {
                             store.select($0, role: role)
                         }
                     } action: {
@@ -235,18 +236,19 @@ private struct BalanceButton: View {
     }
 }
 
-@MainActor private func deviceMenu(_ devices: [SoundDevice], id: AudioDeviceID?, label: String,
-                                   select: @escaping (AudioDeviceID) -> Void) -> some View {
+@MainActor private func deviceMenu(_ devices: [SoundDevice], id: AudioDeviceID?, resolving: Bool, label: String,
+                                   select: @escaping (SoundDevice) -> Void) -> some View {
     let selected = devices.first { $0.id == id }
     return Menu {
         ForEach(devices) { device in
-            Button { select(device.id) } label: {
+            Button { select(device) } label: {
                 if selected == device { Label(device.name, systemImage: "checkmark") }
                 else { Text(device.name) }
             }
         }
     } label: {
-        Text(selected?.name ?? L10n.tr("device.unavailable")).lineLimit(1).truncationMode(.middle)
+        Text(selected?.name ?? (resolving ? L10n.tr("connecting") : L10n.tr("device.unavailable")))
+            .lineLimit(1).truncationMode(.middle)
             .frame(maxWidth: .infinity, alignment: .leading)
     }.disabled(devices.isEmpty).accessibilityLabel(label).help(selected?.name ?? label)
 }

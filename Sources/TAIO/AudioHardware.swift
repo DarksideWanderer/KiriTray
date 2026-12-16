@@ -30,6 +30,35 @@ struct SoundDevice: Identifiable, Equatable, Codable, Sendable {
     let uid: String
     let name: String
     let roles: Set<SoundRole>
+
+    static func isUserDevice(_ uid: String) -> Bool {
+        !uid.isEmpty && !uid.hasPrefix("com.darkside.TAIO.mix.")
+    }
+}
+
+/// A USB/Bluetooth profile can become the system default before the device
+/// list reports its streams. Only a live default can fill that gap.
+struct SoundRoutes {
+    let devices: [SoundDevice]
+    let incomplete: Bool
+
+    init(devices: [SoundDevice], defaults: [SoundRole: AudioDeviceID],
+         identify: (AudioDeviceID) -> (uid: String, name: String?)?) {
+        var result = devices
+        var missing = false
+        for id in Set(defaults.values) where id != kAudioObjectUnknown {
+            let roles = Set(defaults.compactMap { $0.value == id ? $0.key : nil })
+            if let device = result.first(where: { $0.id == id }), roles.isSubset(of: device.roles) { continue }
+            missing = true
+            guard let current = identify(id), SoundDevice.isUserDevice(current.uid) else { continue }
+            let known = result.first { $0.uid == current.uid }
+            result.removeAll { $0.id == id || $0.uid == current.uid }
+            result.append(SoundDevice(id: id, uid: current.uid, name: current.name ?? known?.name ?? current.uid,
+                                      roles: roles.union(known?.roles ?? [])))
+        }
+        self.devices = missing ? result.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending } : result
+        incomplete = missing
+    }
 }
 
 struct SoundLevel: Equatable {
@@ -110,6 +139,19 @@ struct AudioInventory: Codable, Sendable {
     let ids: Set<AudioObjectID>
     let processes: [SoundProcess]
 
+    // A HAL object number from an XPC snapshot is not a persistent identity.
+    // Resolve UIDs in the process that will display and control these devices.
+    func resolvingDevices(_ localID: (String) -> AudioDeviceID?) -> AudioInventory {
+        var seen = Set<AudioDeviceID>()
+        let local = devices.compactMap { device -> SoundDevice? in
+            guard SoundDevice.isUserDevice(device.uid),
+                  let id = localID(device.uid), id != kAudioObjectUnknown,
+                  seen.insert(id).inserted else { return nil }
+            return SoundDevice(id: id, uid: device.uid, name: device.name, roles: device.roles)
+        }
+        return AudioInventory(devices: local, ids: ids, processes: processes)
+    }
+
     static func read(mixer: Bool, host: pid_t) -> AudioInventory {
         let devices = SoundHardware.devices()
         guard mixer else { return AudioInventory(devices: devices, ids: [], processes: []) }
@@ -151,6 +193,23 @@ enum SoundHardware {
         return raw.takeRetainedValue() as String
     }
 
+    static func deviceID(forUID uid: String) -> AudioDeviceID? {
+        var property = address(kAudioHardwarePropertyTranslateUIDToDevice)
+        var id = AudioDeviceID(kAudioObjectUnknown)
+        var size = UInt32(MemoryLayout.size(ofValue: id))
+        let status = withUnsafePointer(to: uid as CFString) { qualifier in
+            AudioObjectGetPropertyData(system, &property, UInt32(MemoryLayout<CFString>.size),
+                                       qualifier, &size, &id)
+        }
+        return status == noErr && id != kAudioObjectUnknown ? id : nil
+    }
+
+    static func identifyDevice(_ id: AudioDeviceID) -> (uid: String, name: String?)? {
+        guard let uid = string(id, kAudioDevicePropertyDeviceUID), SoundDevice.isUserDevice(uid),
+              number(id, kAudioDevicePropertyDeviceIsAlive) != 0 else { return nil }
+        return (uid, string(id, kAudioObjectPropertyName))
+    }
+
     static func ids(_ id: AudioObjectID, _ key: AudioObjectPropertySelector,
                     _ scope: AudioObjectPropertyScope = global) -> [AudioObjectID] {
         var prop = address(key, scope)
@@ -182,14 +241,13 @@ enum SoundHardware {
 
     static func devices() -> [SoundDevice] {
         ids(system, kAudioHardwarePropertyDevices).compactMap { id in
-            guard let uid = string(id, kAudioDevicePropertyDeviceUID), !uid.hasPrefix("com.darkside.TAIO.mix."),
-                  number(id, kAudioDevicePropertyDeviceIsAlive) != 0 else { return nil }
+            guard let device = identifyDevice(id) else { return nil }
             let roles = SoundRole.allCases.filter { role in
                 let key = role == .alerts ? kAudioDevicePropertyDeviceCanBeDefaultSystemDevice : kAudioDevicePropertyDeviceCanBeDefaultDevice
                 return number(id, key, role.scope) == 1 && !ids(id, kAudioDevicePropertyStreams, role.scope).isEmpty
             }
             guard !roles.isEmpty else { return nil }
-            return SoundDevice(id: id, uid: uid, name: string(id, kAudioObjectPropertyName) ?? uid, roles: Set(roles))
+            return SoundDevice(id: id, uid: device.uid, name: device.name ?? device.uid, roles: Set(roles))
         }.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
     }
 

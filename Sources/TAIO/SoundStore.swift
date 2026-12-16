@@ -28,6 +28,7 @@ final class SoundStore: ObservableObject {
     private var dirty = false
     @Published private(set) var automatic = false
     @Published private(set) var devices: [SoundDevice] = []
+    @Published private(set) var resolvingDevices = true
     @Published private(set) var defaults: [SoundRole: AudioDeviceID] = [:]
     @Published private(set) var levels: [SoundRole: SoundLevel] = [:]
     @Published private(set) var playing: [SoundProcess] = []
@@ -215,6 +216,7 @@ final class SoundStore: ObservableObject {
     var readInventory: (@Sendable (Bool) async throws -> AudioInventory)?
     private var inventoryTask: Task<Void, Never>?
     private var inventoryRevision = 0
+    private var routeRetries = 0
     private var observed = [SoundProcess]()
     private var knownIDs = Set<AudioObjectID>()
 
@@ -242,6 +244,8 @@ final class SoundStore: ObservableObject {
         guard observing else {
             inventoryTask?.cancel(); inventoryTask = nil
             pending?.cancel(); pending = nil
+            routeRetries = 0
+            resolvingDevices = true
             listeners.removeAll()
             plan = nil
             observed = []
@@ -261,21 +265,26 @@ final class SoundStore: ObservableObject {
         let revision = inventoryRevision, mixer = needsMixer
         inventoryTask = Task { [weak self] in
             let result: Result<AudioInventory, Error>
-            do { result = .success(try await readInventory(mixer)) }
-            catch { result = .failure(error) }
+            do {
+                let snapshot = try await readInventory(mixer)
+                result = .success(try await BackgroundWork.run {
+                    snapshot.resolvingDevices(SoundHardware.deviceID(forUID:))
+                })
+            } catch { result = .failure(error) }
             guard let self, !Task.isCancelled else { return }
             self.inventoryTask = nil
             guard self.observing, self.starting == nil else { return }
             if revision != self.inventoryRevision { self.refresh(); return }
             switch result {
             case .success(let inventory): self.applyInventory(inventory)
-            case .failure(let error): self.message = error.localizedDescription
+            case .failure(let error):
+                self.resolvingDevices = false
+                self.message = error.localizedDescription
             }
         }
     }
 
     private func applyInventory(_ inventory: AudioInventory) {
-        let updatedDevices = inventory.devices
         // Always read the current output/mute state in the host immediately
         // before updating gains. Never apply a volume from an old snapshot.
         var newDefaults = [SoundRole: AudioDeviceID]()
@@ -284,6 +293,17 @@ final class SoundStore: ObservableObject {
             guard let id = SoundHardware.number(SoundHardware.system, role.selector), id != 0 else { continue }
             newDefaults[role] = id
             newLevels[role] = SoundHardware.level(id, role: role)
+        }
+        let routes = SoundRoutes(devices: inventory.devices, defaults: newDefaults, identify: SoundHardware.identifyDevice)
+        let updatedDevices = routes.devices
+        // Device-list and default-route notifications can arrive in either
+        // order. Allow a short settling period, never poll a missing profile.
+        let lostDefault = defaults.keys.contains { newDefaults[$0] == nil }
+        if defaults != newDefaults || !routes.incomplete { routeRetries = 0 }
+        let retry = (routes.incomplete || lostDefault) && routeRetries < 2
+        if retry {
+            routeRetries += 1
+            scheduleRefresh()
         }
         knownIDs = inventory.ids
         let processes = inventory.processes
@@ -308,6 +328,7 @@ final class SoundStore: ObservableObject {
         if devices != updatedDevices { devices = updatedDevices }
         if defaults != newDefaults { defaults = newDefaults }
         if levels != newLevels { levels = newLevels }
+        if resolvingDevices != retry { resolvingDevices = retry }
         syncMixGains()
         if playing != running { playing = running }
         let next = ObservationPlan(defaults: newDefaults, processes: needsMixer ? Set(processes.map(\.id)) : nil)
@@ -331,12 +352,12 @@ final class SoundStore: ObservableObject {
         connectNext()
     }
 
-    func select(_ id: AudioDeviceID, role: SoundRole) {
-        guard let device = devices.first(where: { $0.id == id && $0.roles.contains(role) }),
-              SoundHardware.string(id, kAudioDevicePropertyDeviceUID) == device.uid else { refresh(); return }
+    func select(_ device: SoundDevice, role: SoundRole) {
+        guard devices.contains(device), device.roles.contains(role),
+              SoundHardware.string(device.id, kAudioDevicePropertyDeviceUID) == device.uid else { refresh(); return }
         do {
             if role == .output { disconnectAll() }
-            try SoundHardware.write(SoundHardware.system, key: role.selector, value: id)
+            try SoundHardware.write(SoundHardware.system, key: role.selector, value: device.id)
             message = nil
         } catch { message = error.localizedDescription }
         scheduleRefresh()
@@ -344,7 +365,9 @@ final class SoundStore: ObservableObject {
 
     func adjust(_ role: SoundRole, key: AudioObjectPropertySelector, value: Float) {
         guard let id = defaults[role], value.isFinite,
-              SoundHardware.number(SoundHardware.system, role.selector) == id else { scheduleRefresh(); return }
+              SoundHardware.number(SoundHardware.system, role.selector) == id,
+              let device = devices.first(where: { $0.id == id && $0.roles.contains(role) }),
+              SoundHardware.string(id, kAudioDevicePropertyDeviceUID) == device.uid else { scheduleRefresh(); return }
         let current = SoundHardware.level(id, role: role)
         let bounded = min(1, max(0, value))
         let silencing = (key == SoundHardware.volume && PlaybackVolume.sliderValue(bounded) == 0)
