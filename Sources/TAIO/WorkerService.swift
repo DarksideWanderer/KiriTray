@@ -23,7 +23,7 @@ final class WorkerService: NSObject, NSXPCListenerDelegate, WorkerRPC {
 
     func listener(_ listener: NSXPCListener, shouldAcceptNewConnection connection: NSXPCConnection) -> Bool {
         let contents = Bundle.main.bundleURL.deletingLastPathComponent().deletingLastPathComponent()
-        let host = contents.appending(path: "MacOS/TAIO", directoryHint: .notDirectory)
+        let host = contents.appending(path: "MacOS/\(AppIdentity.name)", directoryHint: .notDirectory)
         var path = [CChar](repeating: 0, count: 4096)
         guard connection.effectiveUserIdentifier == getuid(),
               proc_pidpath(connection.processIdentifier, &path, UInt32(path.count)) > 0,

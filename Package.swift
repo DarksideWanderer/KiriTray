@@ -2,11 +2,11 @@
 import PackageDescription
 
 let package = Package(
-    name: "TAIO",
+    name: "KiriTray",
     defaultLocalization: "en",
     platforms: [.macOS(.v15)],
     products: [
-        .executable(name: "TAIO", targets: ["TAIO"])
+        .executable(name: "KiriTray", targets: ["TAIO"])
     ],
     targets: [
         .systemLibrary(name: "CArchive"),

@@ -5,13 +5,13 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>en</string>
 	<key>CFBundleDisplayName</key>
-	<string>TAIO 超级右键</string>
+	<string>KiriTray 超级右键</string>
 	<key>CFBundleExecutable</key>
 	<string>TAIOFinderSync</string>
 	<key>CFBundleIdentifier</key>
 	<string>com.darkside.TAIO.FinderSync</string>
 	<key>CFBundleName</key>
-	<string>TAIO 超级右键</string>
+	<string>KiriTray 超级右键</string>
 	<key>CFBundlePackageType</key>
 	<string>XPC!</string>
 	<key>CFBundleShortVersionString</key>

@@ -57,8 +57,7 @@ final class ScreenshotSaveLocation: ObservableObject {
 }
 
 enum ScreenshotExport {
-    static let defaultDirectory = FileManager.default.urls(for: .picturesDirectory, in: .userDomainMask)[0]
-        .appending(path: "TAIO", directoryHint: .isDirectory)
+    static let defaultDirectory = AppIdentity.mediaFolder(in: FileManager.default.urls(for: .picturesDirectory, in: .userDomainMask)[0])
     static let legacyDirectory = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
         .appending(path: "TAIO/Captures", directoryHint: .isDirectory)
     static let missingDirectoryMessage = L10n.tr("folder.unavailable.choose.another.or.press.enter.to")

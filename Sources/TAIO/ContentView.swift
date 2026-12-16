@@ -18,7 +18,7 @@ struct ContentView: View {
                 }
             }
             .listStyle(.sidebar)
-            .navigationTitle("TAIO")
+            .navigationTitle(AppIdentity.name)
             .navigationSplitViewColumnWidth(min: 180, ideal: 220, max: 280)
         } detail: {
             let section = selection ?? .overview

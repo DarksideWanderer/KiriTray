@@ -15,7 +15,7 @@ struct TAIOApp: App {
 
     var body: some Scene {
         // Finder URL callbacks must reuse the main window rather than create a group member.
-        Window("TAIO", id: "main") {
+        Window(AppIdentity.name, id: "main") {
             ContentView(services: services)
                 .environment(\.locale, L10n.current.locale)
                 .background(TAIOWindowRegistration())
@@ -28,7 +28,7 @@ struct TAIOApp: App {
         .windowToolbarStyle(.unified)
         .commands {
             CommandGroup(replacing: .newItem) { }
-            CommandMenu("TAIO") {
+            CommandMenu(AppIdentity.name) {
                 Button(L10n.tr("refresh.system.data")) { services.systemMonitor.sample() }
                     .keyboardShortcut("r")
             }

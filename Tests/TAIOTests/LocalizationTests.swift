@@ -17,6 +17,43 @@ struct LocalizationTests {
         return values
     }
 
+    @Test func publicNameMatchesBundledExecutableAndFinderHandoff() throws {
+        let plist = try Data(contentsOf: project.appending(path: "Resources/Info.plist"))
+        let info = try #require(PropertyListSerialization.propertyList(from: plist, format: nil) as? [String: Any])
+        for key in ["CFBundleExecutable", "CFBundleName", "CFBundleDisplayName"] {
+            #expect(info[key] as? String == AppIdentity.name)
+        }
+        #expect(info["CFBundleIdentifier"] as? String == FinderMenuConfiguration.suite)
+        #expect(FinderMenuConfiguration.suite == "com.darkside.TAIO")
+        let handlers = try #require(info["CFBundleURLTypes"] as? [[String: Any]])
+        let schemes = handlers.flatMap { $0["CFBundleURLSchemes"] as? [String] ?? [] }
+        let request = FinderMenuRequest(token: "sample", action: "settings", directory: "/tmp", selected: [])
+        let url = try #require(request.callbackURL)
+        #expect(schemes == [AppIdentity.name.lowercased()])
+        #expect(url.scheme == schemes.first)
+        var parts = try #require(URLComponents(url: url, resolvingAgainstBaseURL: false))
+        parts.scheme = "taio"
+        let old = try #require(parts.url)
+        #expect(try FinderMenuRequest.decode(old, token: request.token).action == request.action)
+        #expect(throws: (any Error).self) { try FinderMenuRequest.decode(old, token: "wrong") }
+        parts.scheme = "unrelated"
+        let foreign = try #require(parts.url)
+        #expect(throws: (any Error).self) { try FinderMenuRequest.decode(foreign, token: request.token) }
+    }
+
+    @Test func captureFoldersKeepExistingExportsInPlace() throws {
+        let parent = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString, directoryHint: .isDirectory)
+        let legacy = parent.appending(path: "TAIO", directoryHint: .isDirectory)
+        let current = parent.appending(path: AppIdentity.name, directoryHint: .isDirectory)
+        #expect(AppIdentity.mediaFolder(in: parent) == current)
+        try FileManager.default.createDirectory(at: legacy, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: parent) }
+        #expect(AppIdentity.mediaFolder(in: parent) == legacy)
+        try FileManager.default.createDirectory(at: current, withIntermediateDirectories: false)
+        #expect(AppIdentity.mediaFolder(in: parent) == current)
+        #expect(FileManager.default.fileExists(atPath: legacy.path))
+    }
+
     @Test func helperMessagesUseTheHostLanguage() {
         let error = "\(PowerIssue.recover.rawValue) (\(PowerIssue.command.rawValue) 42)"
         let text = ClamshellSleepController.localizedError(error)
@@ -68,6 +105,10 @@ struct LocalizationTests {
             let base = try table(folder, "en", file)
             let local = try table(folder, language, file)
             #expect(Set(local.keys) == Set(base.keys))
+            #expect(!local.values.contains { $0.contains("TAIO") })
+            if folder == "Extensions/TAIOFinderSync", file == "InfoPlist" {
+                #expect(local["CFBundleDisplayName"]?.hasPrefix(AppIdentity.name) == true)
+            }
             for (key, value) in local {
                 let expected = try #require(base[key])
                 func slots(_ s: String) -> [String] {

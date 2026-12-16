@@ -5,9 +5,9 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>en</string>
 	<key>CFBundleDisplayName</key>
-	<string>TAIO</string>
+	<string>KiriTray</string>
 	<key>CFBundleExecutable</key>
-	<string>TAIO</string>
+	<string>KiriTray</string>
 	<key>CFBundleIdentifier</key>
 	<string>com.darkside.TAIO</string>
 	<key>CFBundleInfoDictionaryVersion</key>
@@ -15,7 +15,7 @@
 	<key>CFBundleIconFile</key>
 	<string>AppIcon</string>
 	<key>CFBundleName</key>
-	<string>TAIO</string>
+	<string>KiriTray</string>
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
@@ -31,7 +31,7 @@
 			<string>com.darkside.TAIO.finder</string>
 			<key>CFBundleURLSchemes</key>
 			<array>
-				<string>taio</string>
+				<string>kiritray</string>
 			</array>
 		</dict>
 	</array>
@@ -62,7 +62,7 @@
 	<key>NSHighResolutionCapable</key>
 	<true/>
 	<key>NSHumanReadableCopyright</key>
-	<string>Copyright © 2026 TAIO</string>
+	<string>Copyright © 2026 KiriTray contributors</string>
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>仅在手动启动手机监测服务后，允许同一局域网内持有链接的设备查看系统指标。</string>
 	<key>NSMicrophoneUsageDescription</key>
@@ -74,6 +74,6 @@
 	<key>NSRemovableVolumesUsageDescription</key>
 	<string>用于你主动选择的外接磁盘文件的新建、复制、移动和空间扫描。</string>
 	<key>NSScreenCaptureUsageDescription</key>
-	<string>TAIO 需要访问屏幕以截取你选择的区域、窗口或显示器。</string>
+	<string>KiriTray 需要访问屏幕以截取你选择的区域、窗口或显示器。</string>
 </dict>
 </plist>

@@ -62,7 +62,7 @@ final class TAIOFinderSync: FIFinderSync {
     }
     @objc private func performAction(_ sender: NSMenuItem) {
         guard let request = actions.request(for: sender.tag), let url = request.callbackURL else {
-            NSLog("TAIO Finder action unavailable (tag=%ld)", sender.tag)
+            NSLog("KiriTray Finder action unavailable (tag=%ld)", sender.tag)
             return
         }
         let containingApp = Bundle.main.bundleURL.deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
@@ -70,7 +70,7 @@ final class TAIOFinderSync: FIFinderSync {
         configuration.activates = false
         configuration.arguments = ["--finder-action"]
         NSWorkspace.shared.open([url], withApplicationAt: containingApp, configuration: configuration) { _, error in
-            if let error { NSLog("TAIO Finder handoff failed (code=%ld)", (error as NSError).code) }
+            if let error { NSLog("KiriTray Finder handoff failed (code=%ld)", (error as NSError).code) }
         }
     }
 }

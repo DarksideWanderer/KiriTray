@@ -41,7 +41,7 @@ final class TAIOAppDelegate: NSObject, NSApplicationDelegate {
         return false
     }
     func application(_ application: NSApplication, open urls: [URL]) {
-        for url in urls where url.scheme == "taio" && url.host == "finder" {
+        for url in urls where FinderMenuRequest.isCallback(url) {
             if let finderController { finderController.handleURL(url) }
             else { pendingURLs.append(url) }
         }

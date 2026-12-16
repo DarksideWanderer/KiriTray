@@ -24,8 +24,8 @@ if [[ "$scope" == finder || "$scope" == all ]]; then
         blocked=1
     fi
 fi
-if print -r -- "$processes" | grep -E '/TAIO\.app/Contents/MacOS/TAIO$'; then
-    print -u2 '已有 TAIO 正在运行，请勿将旧进程与待测包混用。'
+if print -r -- "$processes" | grep -E '/(TAIO|KiriTray)\.app/Contents/MacOS/(TAIO|KiriTray)$'; then
+    print -u2 '已有 KiriTray 或旧版 TAIO 正在运行，请勿将旧进程与待测包混用。'
     blocked=1
 fi
 exit "$blocked"

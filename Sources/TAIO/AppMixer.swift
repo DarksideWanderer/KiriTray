@@ -102,14 +102,14 @@ final class AppMixerSession {
             throw SoundFailure(L10n.tr("playback.stopped.or.the.device.disconnected.refresh.to"))
         }
         let desc = CATapDescription(stereoMixdownOfProcesses: [process.id])
-        desc.name = "TAIO · " + process.name
+        desc.name = AppIdentity.name + " · " + process.name
         desc.isPrivate = true
         desc.muteBehavior = .mutedWhenTapped
         do {
             try SoundFailure.check(AudioHardwareCreateProcessTap(desc, &tap), L10n.tr("connect.app.audio.check.system.audio.recording.permission"))
             let spec: [String: Any] = [
                 kAudioAggregateDeviceUIDKey: "com.darkside.TAIO.mix." + UUID().uuidString,
-                kAudioAggregateDeviceNameKey: "TAIO · " + process.name,
+                kAudioAggregateDeviceNameKey: AppIdentity.name + " · " + process.name,
                 kAudioAggregateDeviceIsPrivateKey: true,
                 kAudioAggregateDeviceIsStackedKey: false,
                 kAudioAggregateDeviceMainSubDeviceKey: output.uid,

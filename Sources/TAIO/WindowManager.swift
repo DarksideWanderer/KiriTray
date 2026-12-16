@@ -115,7 +115,7 @@ final class WindowManagerStore: ObservableObject {
             windows = []; errorMessage = L10n.tr("window.lists.need.accessibility.previews.also.need.screen"); return
         }
         let own = NSApp.windows.filter { !($0 is NSPanel) && $0.level == .normal && $0.windowNumber > 0 }.map {
-            ManagedWindow(id: CGWindowID($0.windowNumber), applicationPID: getpid(), applicationName: "TAIO",
+            ManagedWindow(id: CGWindowID($0.windowNumber), applicationPID: getpid(), applicationName: AppIdentity.name,
                 bundleIdentifier: Bundle.main.bundleIdentifier, title: $0.title, frame: $0.frame, isOnScreen: $0.isVisible)
         }
         let targetPID = isPanelVisible ? selectedApplicationPID : nil

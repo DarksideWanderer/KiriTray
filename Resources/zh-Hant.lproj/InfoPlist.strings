@@ -8,5 +8,5 @@
 "NSMicrophoneUsageDescription" = "在你開啓螢幕錄製麥克風選項時錄製聲音。";
 "NSNetworkVolumesUsageDescription" = "用於你主動選擇的網路與雲端硬碟目錄的檔案操作和空間掃描。";
 "NSRemovableVolumesUsageDescription" = "用於你主動選擇的外接磁碟檔案的新建、複製、移動和空間掃描。";
-"NSScreenCaptureUsageDescription" = "TAIO 需要取用螢幕以截取你選擇的區域、視窗或顯示器。";
+"NSScreenCaptureUsageDescription" = "KiriTray 需要取用螢幕以截取你選擇的區域、視窗或顯示器。";
 "NSLocalNetworkUsageDescription" = "僅在手動啟動手機監測服務後，允許同一區域網路中持有連結的裝置查看系統指標。";

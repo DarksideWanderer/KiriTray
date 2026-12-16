@@ -33,7 +33,7 @@ struct DashboardPanel<Metrics: View>: View {
                     .font(.system(size: 14, weight: .semibold)).foregroundStyle(.white)
                     .frame(width: 26, height: 26)
                     .background(Color.accentColor.gradient, in: RoundedRectangle(cornerRadius: 7))
-                Text("TAIO").font(.system(size: 16, weight: .bold))
+                Text(AppIdentity.name).font(.system(size: 16, weight: .bold))
                 Spacer()
                 QuickSoundButton { open(.sound) }
                 Button { open(nil) } label: {

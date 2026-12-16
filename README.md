@@ -1,8 +1,10 @@
-# ToolsAllInOne for macOS
+# KiriTray for macOS
 
 English · [简体中文](README.zh-CN.md)
 
-ToolsAllInOne (TAIO) brings screen capture, window switching, file tools and audio controls to Finder, the Dock, the menu bar and global shortcuts. Use the main window to configure tools, inspect results and manage tasks.
+KiriTray is a native macOS menu bar toolbox for screen capture, window switching, Finder actions, clipboard history and per-app audio. Open a tool from the menu bar, Dock, Finder or a keyboard shortcut.
+
+**Upgrading from TAIO (ToolsAllInOne)?** Quit the old app before launching KiriTray. Both builds share settings and the same bundle ID. Keep only one installed copy. Custom capture folders stay unchanged. For default saves, an existing `TAIO` folder in Pictures or Movies stays in use until a `KiriTray` folder exists there.
 
 ## Build from source
 
@@ -10,24 +12,24 @@ Use an Apple Silicon Mac running macOS 15 or later with Swift 6.1 and the macOS 
 
 ```sh
 Scripts/build-app.sh --preview
-open .build/preview/TAIO.app
+open .build/preview/KiriTray.app
 ```
 
-Preview builds skip Finder extension registration. To use the native Finder menu, quit the preview, run `Scripts/build-app.sh`, then `open dist/TAIO.app`. The script replaces the previous app in the output directory and registers the extension. Enable the extension in System Settings. Both builds use the same bundle identifier.
+Preview builds skip Finder extension registration. To use the native Finder menu, quit the preview, run `Scripts/build-app.sh`, then `open dist/KiriTray.app`. The script replaces the previous app in the output directory and registers the extension. Enable the extension in System Settings. Both builds use the same bundle identifier.
 
 ## Modules
 
-Open **Settings → Modules** to pause or restart individual XPC services, inspect their activity and manage background features. Stopping a service cancels its tasks until you restart the service or reopen TAIO. Restarting does not replay tasks. The [architecture notes](docs/TAIO-outline.md) list which operations still run in the main app.
+Open **Settings → Modules** to pause or restart individual XPC services, inspect their activity and manage background features. Stopping a service cancels its tasks until you restart the service or reopen KiriTray. Restarting does not replay tasks. The [architecture notes](docs/TAIO-outline.md) list which operations still run in the main app.
 
 ## Language
 
-TAIO follows the preferred languages in macOS. Choose **TAIO → Settings → General → Interface language** to override it for TAIO. English, 简体中文, 繁體中文, 日本語 and 한국어 are available. Quit and reopen TAIO to apply the change to windows, panels and Finder menus. macOS chooses the language for permission prompts. Titles and commands from other apps keep their original wording.
+KiriTray follows the preferred languages in macOS. Choose **KiriTray → Settings → General → Interface language** to override it for KiriTray. English, 简体中文, 繁體中文, 日本語 and 한국어 are available. Quit and reopen KiriTray to apply the change to windows, panels and Finder menus. macOS chooses the language for permission prompts. Titles and commands from other apps keep their original wording.
 
 ## Quick reference
 
 | Tool | How to use it |
 | --- | --- |
-| Screenshot | Press ⌃⌥A to freeze the screen, then click a window or drag a region. Enter copies, Space saves and F selects the full screen. The default folder is `~/Pictures/TAIO`. |
+| Screenshot | Press ⌃⌥A to freeze the screen, then click a window or drag a region. Enter copies, Space saves and F selects the full screen. The default folder is `~/Pictures/KiriTray`. |
 | Scrolling capture | Choose **Scroll** to unfreeze the selection. Scroll down manually or choose **Auto-scroll**. |
 | Recording | Press ⌃⌥R, select a region and set resolution, frame rate, countdown and stop time. Press the shortcut again to stop. |
 | iDock and iTab | Hover over a Dock icon to pick a window. Hold ⌥ and press Tab or ⇧Tab to cycle. Release ⌥ to switch or press Esc to cancel. |
@@ -40,18 +42,18 @@ TAIO follows the preferred languages in macOS. Choose **TAIO → Settings → Ge
 
 ## Archives
 
-Standard ZIP, encrypted ZIP and standard 7Z use system components. ZIP encryption protects file contents with AES-256. File names stay visible. Enter the password in Archives or Archive options. TAIO clears the field when you submit the task.
+Standard ZIP, encrypted ZIP and standard 7Z use system components. ZIP encryption protects file contents with AES-256. File names stay visible. Enter the password in Archives or Archive options. KiriTray clears the field when you submit the task.
 
 Encrypted 7Z, hidden file names and split volumes require 7-Zip. With Homebrew, run `brew install sevenzip`. Set part size to 0 for a single archive. For a split archive, keep all volumes together in `example.7z.parts` and open only `example.7z.001`. Creating RAR archives requires `rar`. GIF conversion requires `ffmpeg`.
 
 ## Temperatures
 
-The default menu bar meter shows CPU usage and temperature. Choose CPU Temperature from the display menu for a smaller meter. Open the panel to see GPU and battery temperatures. TAIO shows the hottest available reading for each component, refreshed about every four seconds. Sensor support varies by Mac. Missing readings appear as a dash. No administrator access is required.
+The default menu bar meter shows CPU usage and temperature. Choose CPU Temperature from the display menu for a smaller meter. Open the panel to see GPU and battery temperatures. KiriTray shows the hottest available reading for each component, refreshed about every four seconds. Sensor support varies by Mac. Missing readings appear as a dash. No administrator access is required.
 
 ## Permissions and data
 
 - Click the hand icon in the toolbar for the current tool’s permissions and settings paths. Reading the guide does not request access.
-- If you just granted App Management, retry the move. You can also choose **Move to Trash with Finder** and follow the system prompts for Finder control or administrator approval, or press ⌘⌫ manually in Finder. When both are selected, TAIO confirms the app has moved to the Trash before moving related files. App removal does not require Full Disk Access.
+- If you just granted App Management, retry the move. You can also choose **Move to Trash with Finder** and follow the system prompts for Finder control or administrator approval, or press ⌘⌫ manually in Finder. When both are selected, KiriTray confirms the app has moved to the Trash before moving related files. App removal does not require Full Disk Access.
 - Window controls, menu reading, shortcuts and the fallback Finder menu may require Accessibility, Input Monitoring or Automation. Check **Permissions** for details.
 - Capture and previews require Screen Recording. The mixer processes app audio locally using system audio recording access and does not save recordings. Microphone recording requires separate permission.
 - Clipboard history stays on your Mac. Pause it or exclude apps as needed. Remote monitoring uses an HTTP URL with a token. Enable it only on a trusted network and keep the URL private.

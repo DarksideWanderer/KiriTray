@@ -22,8 +22,8 @@ func containsMixer(_ element: AXUIElement, _ depth: Int = 0) -> Bool {
 }
 guard AXIsProcessTrusted(),
       let app = NSRunningApplication.runningApplications(withBundleIdentifier: "com.darkside.TAIO").first,
-      app.bundleURL?.path == URL(fileURLWithPath: FileManager.default.currentDirectoryPath).appending(path: ".build/preview/TAIO.app").path else {
-    print("TAIO preview or AX unavailable"); exit(2)
+      app.bundleURL?.path == URL(fileURLWithPath: FileManager.default.currentDirectoryPath).appending(path: ".build/preview/KiriTray.app").path else {
+    print("KiriTray preview or AX unavailable"); exit(2)
 }
 let root = AXUIElementCreateApplication(app.processIdentifier)
 guard let raw = value(root, kAXExtrasMenuBarAttribute), CFGetTypeID(raw) == AXUIElementGetTypeID() else {
@@ -36,7 +36,7 @@ for item in items {
     if let pos = value(item, kAXPositionAttribute), CFGetTypeID(pos) == AXValueGetTypeID() {
         AXValueGetValue(unsafeBitCast(pos, to: AXValue.self), .cgPoint, &point)
     }
-    print("TAIO status item", labels(item), point)
+    print("KiriTray status item", labels(item), point)
 }
 let matching = items.filter { labels($0).contains("taio.mixer.status") }
 guard matching.count == 1, let item = matching.first else { print("No unambiguous mixer button"); exit(2) }

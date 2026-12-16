@@ -210,7 +210,7 @@ final class ITabController: ObservableObject {
             guard let number = ITabWindowID.get(element),
                   let window = NSApp.windows.first(where: { $0.windowNumber == Int(number) }),
                   !(window is NSPanel), window.level == .normal else { return nil }
-            return ITabWindow(id: "self:\(number)", pid: getpid(), app: "TAIO", title: window.title, number: number, element: element)
+            return ITabWindow(id: "self:\(number)", pid: getpid(), app: AppIdentity.name, title: window.title, number: number, element: element)
         } : nil
         Task { [weak self] in
             guard let self else { return }

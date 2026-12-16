@@ -18,7 +18,7 @@
 "send.files.to" = "ファイルの送信先…";
 "shell.script" = "シェルスクリプト";
 "swift.source" = "Swift ソース";
-"taio.compress" = "TAIO 圧縮";
-"taio.context.menu" = "TAIO 右クリック";
-"taio.screenshot" = "TAIO 撮影";
+"taio.compress" = "KiriTray 圧縮";
+"taio.context.menu" = "KiriTray 右クリック";
+"taio.screenshot" = "KiriTray 撮影";
 "toggle.hidden.files" = "隠しファイルの表示切替";

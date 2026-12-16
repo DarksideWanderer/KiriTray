@@ -418,7 +418,7 @@ final class CaptureCoordinator: NSObject, ObservableObject, SCRecordingOutputDel
         configuration.capturesAudio = systemAudio
         configuration.captureMicrophone = microphone
         configuration.excludesCurrentProcessAudio = true
-        let folder = recordingFolder ?? FileManager.default.urls(for: .moviesDirectory, in: .userDomainMask)[0].appending(path: "TAIO", directoryHint: .isDirectory)
+        let folder = recordingFolder ?? AppIdentity.mediaFolder(in: FileManager.default.urls(for: .moviesDirectory, in: .userDomainMask)[0])
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         let isGIF = recordingFormat == .gif
         let extensionName = recordingFormat == .mp4 ? "mp4" : "mov"

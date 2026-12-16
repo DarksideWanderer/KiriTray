@@ -14,11 +14,11 @@
 "python.source" = "Python 源文件";
 "rtf.document" = "RTF 文稿";
 "scan.disk.space" = "扫描磁盘空间";
-"select.up.to.at.a.time" = "TAIO 一次最多处理 %1$@ 项，请分批选择";
+"select.up.to.at.a.time" = "KiriTray 一次最多处理 %1$@ 项，请分批选择";
 "send.files.to" = "发送文件到…";
 "shell.script" = "Shell 脚本";
 "swift.source" = "Swift 源文件";
-"taio.compress" = "TAIO 压缩";
-"taio.context.menu" = "TAIO 超级右键";
-"taio.screenshot" = "TAIO 截图";
+"taio.compress" = "KiriTray 压缩";
+"taio.context.menu" = "KiriTray 超级右键";
+"taio.screenshot" = "KiriTray 截图";
 "toggle.hidden.files" = "切换隐藏文件显示";

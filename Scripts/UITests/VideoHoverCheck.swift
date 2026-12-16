@@ -73,7 +73,7 @@ import ScreenCaptureKit
         let active = CommandLine.arguments.contains("--preview")
         guard CGPreflightPostEventAccess(), CGPreflightScreenCaptureAccess(),
               (CGSessionCopyCurrentDictionary() as? [String: Any])?["CGSSessionScreenIsLocked"] as? Bool != true,
-              instances.count == (active ? 1 : 0), instances.allSatisfy({ $0.bundleURL?.path.hasSuffix("/.build/preview/TAIO.app") == true }),
+              instances.count == (active ? 1 : 0), instances.allSatisfy({ $0.bundleURL?.path.hasSuffix("/.build/preview/KiriTray.app") == true }),
               ["cn.better365.iDock","cn.better365.iDockTool","cn.better365.iShotPro","cn.better365.iShotProHelper","com.better365.iBarPro"].allSatisfy({
                   NSRunningApplication.runningApplications(withBundleIdentifier:$0).isEmpty
               }) else {throw Failure("Check isolation and permissions")}
@@ -136,7 +136,7 @@ import ScreenCaptureKit
             let other = NSWindow(contentRect: CGRect(x:w.frame.midX-120, y:screen.maxY-w.frame.midY-55,
                                                       width:260, height:110),
                                  styleMask:[.titled], backing:.buffered, defer:false)
-            other.title = "TAIO · 悬停对照"
+            other.title = "KiriTray · 悬停对照"
             other.isReleasedWhenClosed = false
             defer { other.orderOut(nil); other.close() }
             NSApp.activate(ignoringOtherApps:true)

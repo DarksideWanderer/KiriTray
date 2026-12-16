@@ -8,8 +8,8 @@ case "${1:-}" in
   --preview) dist_dir="$build_dir/preview" ;;
   *) print -u2 "Usage: Scripts/build-app.sh [--preview]"; exit 1 ;;
 esac
-app_dir="$dist_dir/TAIO.app"
-staging_dir="$dist_dir/.TAIO.app.staging"
+app_dir="$dist_dir/KiriTray.app"
+staging_dir="$dist_dir/.KiriTray.app.staging"
 build_configuration="${TAIO_BUILD_CONFIGURATION:-release}"
 case "$build_configuration" in
   debug|release) ;;
@@ -27,7 +27,7 @@ env CLANG_MODULE_CACHE_PATH="$build_dir/ModuleCache" swift build \
 
 rm -rf "$staging_dir"
 mkdir -p "$staging_dir/Contents/MacOS" "$staging_dir/Contents/Resources"
-cp "$build_dir/$build_configuration/TAIO" "$staging_dir/Contents/MacOS/TAIO"
+cp "$build_dir/$build_configuration/KiriTray" "$staging_dir/Contents/MacOS/KiriTray"
 cp "$build_dir/$build_configuration/TAIOPowerHelper" "$staging_dir/Contents/MacOS/TAIOPowerHelper"
 codesign --force --sign - "$staging_dir/Contents/MacOS/TAIOPowerHelper"
 cp -R "$project_dir/Sources/TAIO/Localization/"*.lproj "$staging_dir/Contents/Resources/"
@@ -38,7 +38,7 @@ cp "$project_dir/Resources/PkgInfo" "$staging_dir/Contents/PkgInfo"
 iconset="$build_dir/AppIcon.iconset"
 xcrun swift -module-cache-path "$build_dir/ModuleCache" "$project_dir/Scripts/generate-app-icon.swift" "$iconset"
 xcrun iconutil --convert icns --output "$staging_dir/Contents/Resources/AppIcon.icns" "$iconset"
-chmod 755 "$staging_dir/Contents/MacOS/TAIO"
+chmod 755 "$staging_dir/Contents/MacOS/KiriTray"
 extension_dir="$staging_dir/Contents/PlugIns/TAIOFinderSync.appex"
 mkdir -p "$extension_dir/Contents/MacOS" "$extension_dir/Contents/Resources"
 cp -R "$project_dir/Extensions/TAIOFinderSync/"*.lproj "$extension_dir/Contents/Resources/"
@@ -54,7 +54,7 @@ xcrun swiftc -O -parse-as-library -module-name TAIOFinderSync -target arm64-appl
 cp "$project_dir/Extensions/TAIOFinderSync/Info.plist" "$extension_dir/Contents/Info.plist"
 codesign --force --sign - --entitlements "$project_dir/Extensions/TAIOFinderSync/Extension.entitlements" \
   --requirements '=designated => identifier "com.darkside.TAIO.FinderSync"' "$extension_dir"
-zsh "$project_dir/Scripts/package-workers.sh" "$staging_dir" "$staging_dir/Contents/MacOS/TAIO"
+zsh "$project_dir/Scripts/package-workers.sh" "$staging_dir" "$staging_dir/Contents/MacOS/KiriTray"
 # Keep Accessibility/Input Monitoring TCC grants stable across local rebuilds.
 codesign --force --sign - --entitlements "$project_dir/Resources/TAIO.entitlements" \
   --requirements '=designated => identifier "com.darkside.TAIO"' \

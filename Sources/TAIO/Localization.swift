@@ -43,7 +43,7 @@ struct L10n {
         var root = Bundle(for: Marker.self)
         #if SWIFT_PACKAGE
         // The packaging scripts install lproj directories directly in Contents/Resources.
-        if root.bundleURL.pathExtension != "app" { root = Bundle.module }
+        if !["app", "xpc"].contains(root.bundleURL.pathExtension) { root = Bundle.module }
         #endif
         var resources = [String: Bundle]()
         for language in languages {

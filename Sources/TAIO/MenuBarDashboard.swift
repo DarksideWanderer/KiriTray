@@ -40,7 +40,7 @@ struct MenuBarLabel: View {
     var body: some View {
         switch preferences.displayMode {
         case .iconOnly:
-            Label("TAIO", systemImage: "gauge.with.dots.needle.50percent")
+            Label(AppIdentity.name, systemImage: "gauge.with.dots.needle.50percent")
         case .cpu, .combined, .temperature:
             let snapshot = monitor.snapshot
             let mode = preferences.displayMode

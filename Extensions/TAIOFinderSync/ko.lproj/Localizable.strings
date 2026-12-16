@@ -18,7 +18,7 @@
 "send.files.to" = "파일 보내기…";
 "shell.script" = "셸 스크립트";
 "swift.source" = "Swift 소스";
-"taio.compress" = "TAIO 압축";
-"taio.context.menu" = "TAIO 컨텍스트 메뉴";
-"taio.screenshot" = "TAIO 스크린샷";
+"taio.compress" = "KiriTray 압축";
+"taio.context.menu" = "KiriTray 컨텍스트 메뉴";
+"taio.screenshot" = "KiriTray 스크린샷";
 "toggle.hidden.files" = "숨김 파일 표시 전환";

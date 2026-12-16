@@ -8,5 +8,5 @@
 "NSMicrophoneUsageDescription" = "在你开启录屏麦克风选项时录制声音。";
 "NSNetworkVolumesUsageDescription" = "用于你主动选择的网络与云盘目录的文件操作和空间扫描。";
 "NSRemovableVolumesUsageDescription" = "用于你主动选择的外接磁盘文件的新建、复制、移动和空间扫描。";
-"NSScreenCaptureUsageDescription" = "TAIO 需要访问屏幕以截取你选择的区域、窗口或显示器。";
+"NSScreenCaptureUsageDescription" = "KiriTray 需要访问屏幕以截取你选择的区域、窗口或显示器。";
 "NSLocalNetworkUsageDescription" = "仅在手动启动手机监测服务后，允许同一局域网内持有链接的设备查看系统指标。";

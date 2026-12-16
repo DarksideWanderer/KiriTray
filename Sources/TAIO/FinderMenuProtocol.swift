@@ -58,6 +58,13 @@ struct FinderMenuConfiguration: Codable, Equatable {
 
 struct FinderMenuRequest: Codable {
     static let maximumSelection = 128
+    static let scheme = "kiritray"
+
+    static func isCallback(_ url: URL) -> Bool {
+        // Older Finder extensions can still target the host explicitly during
+        // an upgrade. Only register the new scheme with Launch Services.
+        (url.scheme == scheme || url.scheme == "taio") && url.host == "finder"
+    }
     var token: String
     var action: String
     var parameter: String?
@@ -77,12 +84,13 @@ struct FinderMenuRequest: Codable {
     var callbackURL: URL? {
         guard let data = try? JSONEncoder().encode(self), data.count <= 48_000 else { return nil }
         var parts = URLComponents()
-        parts.scheme = "taio"; parts.host = "finder"
+        parts.scheme = Self.scheme
+        parts.host = "finder"
         parts.queryItems = [URLQueryItem(name: "request", value: data.base64EncodedString())]
         return parts.url
     }
     static func decode(_ url: URL, token: String) throws -> FinderMenuRequest {
-        guard url.scheme == "taio", url.host == "finder", url.absoluteString.count <= 70_000,
+        guard isCallback(url), url.absoluteString.count <= 70_000,
               let text = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.first(where: { $0.name == "request" })?.value,
               let data = Data(base64Encoded: text) else { throw CocoaError(.fileReadCorruptFile) }
         return try JSONDecoder().decode(Self.self, from: data).validated(token: token)
