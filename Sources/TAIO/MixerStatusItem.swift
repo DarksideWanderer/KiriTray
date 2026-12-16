@@ -104,8 +104,9 @@ final class MixerStatusItem: NSObject, NSPopoverDelegate, ObservableObject {
             let anchor = defaults.double(forKey: "NSStatusItem Preferred Position TAIO.iBar.control")
             let position = anchor > 60 ? anchor - 48 : 290
             defaults.register(defaults: ["NSStatusItem Preferred Position TAIO.sound.mixer": position])
-            // Keep adjacent status items stationary when the glyph changes.
-            let buttonItem = NSStatusBar.system.statusItem(withLength: 35)
+            // Reserve the original speaker's content width. AppKit adds the
+            // menu bar margins separately, even for a fixed-length item.
+            let buttonItem = NSStatusBar.system.statusItem(withLength: 19)
             buttonItem.autosaveName = "TAIO.sound.mixer"
             if let button = buttonItem.button {
                 indicator.apply(to: button)
