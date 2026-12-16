@@ -92,12 +92,7 @@ struct JunkScanTests {
         let detail = NSHostingController(rootView: results)
         #expect(detail.sizeThatFits(in: .zero).height <= 660)
 
-        let split = NavigationSplitView {
-            List { Text("Overview") }.listStyle(.sidebar)
-                .navigationSplitViewColumnWidth(min: 180, ideal: 220, max: 280)
-        } detail: {
-            results.frame(maxWidth: .infinity, maxHeight: .infinity)
-        }
+        let split = MainWindowSplitView(selection: .constant(.junk)) { results }
         let host = NSHostingController(rootView: split.frame(minWidth: 980, minHeight: 660))
         let window = NSWindow(contentViewController: host)
         defer { window.orderOut(nil) }

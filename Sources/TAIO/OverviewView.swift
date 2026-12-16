@@ -6,37 +6,46 @@ struct OverviewView: View {
 
     var body: some View {
         GeometryReader { geometry in
-            ScrollView {
-                VStack(alignment: .leading, spacing: 18) {
-                    ForEach(ToolGroup.allCases) { group in
-                        VStack(alignment: .leading, spacing: 10) {
-                            Text(group.title).font(.title3.weight(.semibold)).accessibilityAddTraits(.isHeader)
-                            LazyVGrid(columns: columns(width: geometry.size.width), spacing: 12) {
-                                ForEach(group.sections) { section in
-                                    ToolCard(section: section) { selection = section }
-                                }
+            let width = geometry.size.width
+            let count = width >= 1_040 ? 4 : (width >= 830 ? 3 : (width >= 550 ? 2 : 1))
+            OverviewGrid(selection: $selection, columnCount: count)
+        }
+    }
+}
+
+// The sidebar changes the available width on every animation frame. Reuse
+// the same grid until the number of columns actually changes.
+private struct OverviewGrid: View {
+    @Binding var selection: AppSection?
+    let columnCount: Int
+
+    var body: some View {
+        let columns = Array(repeating: GridItem(.flexible(), spacing: 12), count: columnCount)
+        ScrollView {
+            VStack(alignment: .leading, spacing: 18) {
+                ForEach(ToolGroup.allCases) { group in
+                    VStack(alignment: .leading, spacing: 10) {
+                        Text(group.title).font(.title3.weight(.semibold)).accessibilityAddTraits(.isHeader)
+                        LazyVGrid(columns: columns, spacing: 12) {
+                            ForEach(group.sections) { section in
+                                ToolCard(section: section, selection: $selection)
                             }
                         }
                     }
                 }
-                .padding(ToolStyle.inset)
             }
+            .padding(ToolStyle.inset)
         }
-    }
-
-    private func columns(width: CGFloat) -> [GridItem] {
-        let count = width >= 1_040 ? 4 : (width >= 830 ? 3 : (width >= 550 ? 2 : 1))
-        return Array(repeating: GridItem(.flexible(), spacing: 12), count: count)
     }
 }
 
 private struct ToolCard: View {
     let section: AppSection
-    let action: () -> Void
+    @Binding var selection: AppSection?
     @State private var hovered = false
 
     var body: some View {
-        Button(action: action) {
+        Button { selection = section } label: {
             HStack(spacing: 10) {
                 ToolGlyph(symbol: section.symbol)
                 VStack(alignment: .leading, spacing: 4) {

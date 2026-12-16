@@ -8,19 +8,7 @@ struct ContentView: View {
     @State private var selection: AppSection? = .overview
 
     var body: some View {
-        NavigationSplitView {
-            List(selection: $selection) {
-                sidebarItem(.overview)
-                ForEach(ToolGroup.allCases) { group in
-                    Section(group.title) {
-                        ForEach(group.sections) { section in sidebarItem(section) }
-                    }
-                }
-            }
-            .listStyle(.sidebar)
-            .navigationTitle(AppIdentity.name)
-            .navigationSplitViewColumnWidth(min: 180, ideal: 220, max: 280)
-        } detail: {
+        MainWindowSplitView(selection: $selection) {
             let section = selection ?? .overview
             destination(section)
                 .id(section)
@@ -34,17 +22,10 @@ struct ContentView: View {
                 .sheet(item: $permissionSection) { tool in
                     PermissionGuide(title: tool.title, ids: tool.permissionGuide).environmentObject(services.permissions)
                 }
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .background(Color(nsColor: .windowBackgroundColor))
         }
         .onReceive(NotificationCenter.default.publisher(for: .taioNavigate)) { event in
             if let section = event.object as? AppSection { selection = section }
         }
-    }
-
-    private func sidebarItem(_ section: AppSection) -> some View {
-        Label(section.title, systemImage: section.symbol)
-            .accessibilityIdentifier("sidebar." + section.rawValue).tag(section)
     }
 
     @ViewBuilder private func destination(_ section: AppSection) -> some View {
