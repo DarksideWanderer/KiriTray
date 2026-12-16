@@ -3,7 +3,7 @@ import ApplicationServices
 import Foundation
 import CryptoKit
 import os
-import SwiftUI
+import Combine
 import Carbon
 
 enum ClipboardHotkeyEvent {
@@ -287,8 +287,8 @@ final class ClipboardStore: ObservableObject {
         if quickPanelController == nil {
             quickPanelController = ClipboardQuickPanelController(store: self)
         }
-        quickPanelController?.show()
         isQuickPanelVisible = true
+        quickPanelController?.show()
     }
 
     func hideQuickPanel() {
@@ -321,7 +321,7 @@ final class ClipboardStore: ObservableObject {
     }
 
     func previewURL(for item: ClipboardItem) -> URL? {
-        guard let name = item.mediaFileName, Self.validMedia(name) else { return nil }
+        guard item.kind == .image, let name = item.mediaFileName, Self.validMedia(name) else { return nil }
         return mediaURL.appending(path: name)
     }
 
@@ -560,110 +560,4 @@ final class ClipboardStore: ObservableObject {
         "com.apple.keychainaccess",
         "com.apple.Passwords"
     ]
-}
-
-@MainActor
-private final class ClipboardQuickPanelController: NSObject, NSWindowDelegate {
-    weak var store: ClipboardStore?
-    private var panel: NSPanel?
-
-    init(store: ClipboardStore) {
-        self.store = store
-    }
-
-    func show() {
-        guard let store else { return }
-        if panel == nil {
-            let size = store.panelLayout == .vertical ? NSSize(width: 420, height: 540) : NSSize(width: 720, height: 320)
-            let panel = NSPanel(
-                contentRect: NSRect(origin: .zero, size: size),
-                styleMask: [.titled, .closable, .fullSizeContentView, .nonactivatingPanel],
-                backing: .buffered,
-                defer: false
-            )
-            panel.titleVisibility = .hidden
-            panel.titlebarAppearsTransparent = true
-            panel.standardWindowButton(.closeButton)?.isHidden = true
-            panel.level = .floating
-            panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
-            panel.isReleasedWhenClosed = false
-            panel.delegate = self
-            panel.contentView = NSHostingView(rootView: ClipboardQuickPanelView(store: store))
-            self.panel = panel
-        }
-        panel?.setContentSize(store.panelLayout == .vertical ? NSSize(width: 420, height: 540) : NSSize(width: 720, height: 320))
-        panel?.center()
-        panel?.makeKeyAndOrderFront(nil)
-    }
-
-    func hide() {
-        panel?.orderOut(nil)
-        panel?.contentView = nil
-        panel = nil
-    }
-    func windowWillClose(_ notification: Notification) { store?.hideQuickPanel() }
-}
-
-private struct ClipboardQuickPanelView: View {
-    @ObservedObject var store: ClipboardStore
-    @State private var search = ""
-
-    private var filtered: [ClipboardItem] {
-        let query = search.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !query.isEmpty else { return Array(store.items.prefix(50)) }
-        return store.items.filter { $0.summary.localizedCaseInsensitiveContains(query) }.prefix(50).map { $0 }
-    }
-
-    var body: some View {
-        VStack(spacing: 0) {
-            QuickSearchHeader(symbol: "clipboard", prompt: L10n.tr("search.clipboard"), query: $search, close: store.hideQuickPanel) {
-                EmptyView()
-            }
-            Divider()
-            if filtered.isEmpty {
-                ToolEmptyState(title: search.isEmpty ? L10n.tr("no.clipboard.history") : L10n.tr("no.matching.entries"), symbol: "clipboard",
-                               message: search.isEmpty ? (store.isMonitoring ? L10n.tr("copy.something.to.find.it.here") : L10n.tr("history.paused")) : L10n.tr("try.another.keyword"))
-            } else if store.panelLayout == .horizontal {
-                ScrollView(.horizontal) {
-                    LazyHStack(spacing: 12) {
-                        ForEach(filtered) { item in quickCard(item) }
-                    }
-                    .padding(14)
-                }
-            } else {
-                List(filtered) { item in
-                    HStack {
-                        Image(systemName: item.kind.symbol)
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(item.summary).lineLimit(2)
-                            Text(item.createdAt, style: .relative).font(.caption).foregroundStyle(.secondary)
-                        }
-                        Spacer()
-                        if item.isFavorite { Image(systemName: "pin.fill").foregroundStyle(.orange) }
-                    }
-                    .contentShape(Rectangle())
-                    .onTapGesture(count: 2) { store.chooseFromQuickPanel(item, plainText: item.kind == .text) }
-                }
-            }
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .onExitCommand { store.hideQuickPanel() }
-    }
-
-    private func quickCard(_ item: ClipboardItem) -> some View {
-        Button {
-            store.chooseFromQuickPanel(item, plainText: item.kind == .text)
-        } label: {
-            VStack(alignment: .leading, spacing: 7) {
-                ToolGlyph(symbol: item.kind.symbol, size: 26)
-                Text(item.summary).lineLimit(4).multilineTextAlignment(.leading)
-                Spacer()
-                Text(item.createdAt, style: .relative).font(.caption2).foregroundStyle(.secondary)
-            }
-            .padding(12)
-            .frame(width: 170, height: 150, alignment: .topLeading)
-            .toolSurface()
-        }
-        .buttonStyle(.plain)
-    }
 }

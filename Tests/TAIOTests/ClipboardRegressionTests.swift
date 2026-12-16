@@ -44,6 +44,51 @@ private final class ClipboardFixture {
 }
 
 struct ClipboardRegressionTests {
+    @Test @MainActor func quickPanelDistinguishesInsideClicksFromOtherWindows() throws {
+        _ = NSApplication.shared
+        let frame = NSRect(x: 100, y: 100, width: 420, height: 540)
+        let panel = NSPanel(contentRect: frame, styleMask: [.nonactivatingPanel, .titled], backing: .buffered, defer: false)
+        let other = NSWindow(contentRect: frame, styleMask: .borderless, backing: .buffered, defer: false)
+        func mouseDown(in window: NSWindow?, at point: NSPoint, type: NSEvent.EventType) throws -> NSEvent {
+            try #require(NSEvent.mouseEvent(with: type, location: point, modifierFlags: [], timestamp: 0,
+                                            windowNumber: window?.windowNumber ?? 0, context: nil,
+                                            eventNumber: 1, clickCount: 1, pressure: 1))
+        }
+        for type in [NSEvent.EventType.leftMouseDown, .rightMouseDown, .otherMouseDown] {
+            // Even at identical coordinates, a click delivered to a different window is outside.
+            let point = NSPoint(x: 150, y: 150)
+            let inside = try mouseDown(in: panel, at: point, type: type)
+            let outside = try mouseDown(in: other, at: point, type: type)
+            #expect(ClipboardQuickPanelController.contains(inside, in: panel))
+            #expect(!ClipboardQuickPanelController.contains(outside, in: panel))
+            let windowless = try mouseDown(in: nil, at: .zero, type: type)
+            #expect(!ClipboardQuickPanelController.contains(windowless, in: panel))
+        }
+    }
+
+    @Test @MainActor func previewingClipboardImagesDoesNotChangeThePasteboard() async throws {
+        let fixture = try ClipboardFixture()
+        defer { fixture.cleanUp() }
+        try fixture.copyImage(red: 140, jpeg: true)
+        fixture.store.flushWrites()
+        let item = try #require(fixture.store.items.first)
+        let url = try #require(fixture.store.previewURL(for: item))
+        fixture.copy("current clipboard")
+        let count = fixture.pasteboard.changeCount
+        for limit in [160, 292, 1440] {
+            let image = await FilePreviewDecoder.shared.read(url, maxPixels: limit, adaptToHeight: true)
+            #expect(image != nil)
+        }
+        #expect(fixture.pasteboard.changeCount == count)
+        #expect(fixture.pasteboard.string(forType: .string) == "current clipboard")
+        var invalid = item
+        invalid.mediaFileName = "../unrelated.png"
+        #expect(fixture.store.previewURL(for: invalid) == nil)
+        let file = ClipboardItem(id: UUID(), createdAt: Date(), kind: .files, filePaths: [url.path],
+                                 mediaFileName: item.mediaFileName, isFavorite: false)
+        #expect(fixture.store.previewURL(for: file) == nil)
+    }
+
     @Test @MainActor func editingAPhrasePreservesIdentityAndRejectsEmptyChanges() throws {
         let fixture = try ClipboardFixture()
         defer { fixture.cleanUp() }

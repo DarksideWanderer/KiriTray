@@ -34,6 +34,25 @@ struct PreviewResourceTests {
         #expect(await decoder.read(file, maxPixels: 96) == nil)
     }
 
+    @Test func longClipboardPreviewsUseTheSamePixelBudgetAsSquareImages() async throws {
+        let file = FileManager.default.temporaryDirectory.appending(path: "\(UUID()).png")
+        defer { try? FileManager.default.removeItem(at: file) }
+        for (width, height) in [(960, 640), (600, 2400), (72, 3600)] {
+            let original = try frame(width: width, height: height)
+            let data = try #require(NSBitmapImageRep(cgImage: original).representation(using: .png, properties: [:]))
+            try data.write(to: file)
+            let result = await FilePreviewDecoder.shared.read(file, maxPixels: 160, adaptToHeight: true)
+            let image = try #require(result)
+            #expect(image.width * image.height <= 160 * 160 + 640)
+            #expect(image.height <= 640)
+            if height > width {
+                #expect(image.height > 160)
+            } else {
+                #expect(image.width == 160)
+            }
+        }
+    }
+
     @Test func windowCacheCoalescesAndHonorsProcessAndPermission() async throws {
         let cg = try frame()
         var reads = 0
