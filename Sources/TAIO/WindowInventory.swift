@@ -6,7 +6,7 @@ enum SwitchableWindows {
     typealias Entry = (window: ITabWindow, isDialog: Bool)
 
     static func forApplication(_ entries: [Entry],
-                               size: (pid_t, CGWindowID) -> CGSize? = windowSize) -> [ITabWindow] {
+                               frame: (pid_t, CGWindowID) -> CGRect? = windowFrame) -> [ITabWindow] {
         guard entries.count > 1 else { return entries.map(\.window) }
         var indexByNumber: [CGWindowID: Int] = [:]
         var unique: [Entry] = []
@@ -24,25 +24,38 @@ enum SwitchableWindows {
             unique.append(entry)
         }
         guard unique.count > 1 else { return unique.map(\.window) }
-        // Electron can expose the title-bar controls as a separate standard
-        // window (52 × 20 pt in Code). Its preview can include the editor.
-        // Check only ambiguous entries and never infer identity from a title.
-        let candidates = unique.compactMap { entry -> ITabWindow? in
-            let item = entry.window
-            guard !entry.isDialog, item.title == "Window", let number = item.number,
-                  let bounds = size(item.pid, number),
-                  bounds.width > 0, bounds.width <= 96, bounds.height > 0, bounds.height <= 32
-            else { return item }
-            return nil
+        // Code exposes its title-bar controls as a 52 × 20 AXDialog. A real
+        // dialog can also be named "Window", so verify the containing editor
+        // and the position within its title bar before excluding anything.
+        var frames = [CGWindowID: CGRect]()
+        func bounds(_ item: ITabWindow) -> CGRect {
+            guard let id = item.number else { return .null }
+            if let cached = frames[id] { return cached }
+            let rect = frame(item.pid, id) ?? .null
+            frames[id] = rect
+            return rect
         }
-        return candidates.isEmpty ? unique.map(\.window) : candidates
+        return unique.compactMap { entry -> ITabWindow? in
+            let item = entry.window
+            guard item.title == "Window" else { return item }
+            let control = bounds(item)
+            guard (32...96).contains(control.width), (12...32).contains(control.height) else { return item }
+            let attached = unique.contains { other in
+                guard !other.isDialog, other.window.pid == item.pid, other.window.number != item.number else { return false }
+                let parent = bounds(other.window)
+                // WindowServer coordinates start at the upper-left, also on secondary displays.
+                return parent.width >= 160 && parent.height >= 80 && parent.contains(control)
+                    && control.minX - parent.minX <= 48 && control.minY - parent.minY <= 32
+            }
+            return attached ? nil : item
+        }
     }
 
-    private static func windowSize(pid: pid_t, number: CGWindowID) -> CGSize? {
+    private static func windowFrame(pid: pid_t, number: CGWindowID) -> CGRect? {
         guard let rows = CGWindowListCopyWindowInfo(.optionIncludingWindow, number) as? [[String: Any]],
               let row = rows.first, row[kCGWindowOwnerPID as String] as? pid_t == pid,
               let bounds = row[kCGWindowBounds as String] as? NSDictionary else { return nil }
-        return CGRect(dictionaryRepresentation: bounds)?.size
+        return CGRect(dictionaryRepresentation: bounds)
     }
 }
 
