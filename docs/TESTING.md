@@ -83,7 +83,10 @@ xcrun swiftc -O -parse-as-library Scripts/UITests/SoundMixCheck.swift \
   Sources/TAIO/SoundCatalog.swift Sources/TAIO/BackgroundWork.swift \
   Sources/TAIO/AppMixer.swift Sources/TAIO/AppIdentity.swift Sources/TAIO/Localization.swift -o .build/checks/SoundMixCheck
 .build/checks/SoundMixCheck
+.build/checks/SoundMixCheck --short-cues
 ```
+
+`--short-cues` 让两个空闲辅助进程共用一个应用音量。先设为 0%，再依次播放 75 毫秒的无声数据，回读 Core Audio 确认静音覆盖两条音轨并跨越播放间隔。解除静音、再次静音和关闭混音后检查清理状态。该测试不测量扬声器的实际声压。
 
 ## 提交前
 

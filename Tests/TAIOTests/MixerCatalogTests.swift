@@ -4,6 +4,56 @@ import Testing
 @testable import TAIO
 
 struct MixerCatalogTests {
+    private func editor(_ id: AudioObjectID, pid: pid_t = 111, running: Bool = false) -> SoundProcess {
+        SoundProcess(id: id, pid: pid, name: "Code", running: running,
+                     bundleID: SoundProcess.applicationKey("com.microsoft.VSCode.helper"))
+    }
+
+    @Test func idleHelpersUsePrivateMuteBeforePlaybackWithoutAnOutputDevice() throws {
+        let helper = editor(42)
+        #expect(helper.bundleID == "com.microsoft.VSCode")
+        for setting in [SavedMix(level: 0), SavedMix(level: 0.004), SavedMix(muted: true)] {
+            let route = try #require(MixerRoute.desired(for: helper, setting: setting, devices: [], fallback: nil))
+            #expect(route == .silence)
+            let tap = AppMixerSession(process: helper, route: route).tapDescription()
+            #expect(tap.isPrivate && !tap.isExclusive)
+            #expect(tap.processes == [42])
+            #expect(tap.muteBehavior == .muted)
+        }
+        #expect(MixerRoute.desired(for: helper, setting: SavedMix(), devices: [], fallback: nil) == nil)
+        #expect(MixerRoute.desired(for: helper, setting: SavedMix(muted: true, bypassed: true),
+                                   devices: [], fallback: nil) == nil)
+    }
+
+    @Test func muteSurvivesStartStopAndRouteChangesButNotPIDReuse() {
+        let idle = editor(42)
+        let playing = editor(42, running: true)
+        let device = SoundDevice(id: 23, uid: "speaker", name: "Speaker", roles: [.output])
+        #expect(idle.sameSource(as: playing))
+        #expect(!idle.sameSource(as: editor(42, pid: 222)))
+        #expect(!idle.sameSource(as: editor(43)))
+        for source in [idle, playing] {
+            #expect(MixerRoute.desired(for: source, setting: SavedMix(muted: true, outputUID: "previous"),
+                                       devices: [device], fallback: 23) == .silence)
+        }
+        let playback = MixerRoute.desired(for: playing, setting: SavedMix(level: 0.35), devices: [device], fallback: 23)
+        #expect(playback == .playback(device))
+        #expect(AppMixerSession(process: playing, route: .playback(device)).tapDescription().muteBehavior == .mutedWhenTapped)
+    }
+
+    @Test func allHelpersMustBeConnectedBeforeReportingMuted() {
+        let saved = ["com.microsoft.VSCode": SavedMix(level: 0)]
+        func status(_ connected: Set<AudioObjectID>, failed: Set<AudioObjectID> = []) -> MixerEntry.Status? {
+            MixerEntry.ordered(saved: saved, playing: [editor(42), editor(43, pid: 222, running: true)],
+                               connected: connected, starting: nil, failed: failed, signal: [],
+                               pinned: [], automatic: true).first?.status
+        }
+        #expect(status([]) == .connecting)
+        #expect(status([42]) == .connecting)
+        #expect(status([42], failed: [43]) == .failed)
+        #expect(status([42, 43]) == .muted)
+    }
+
     @Test func legacyHelperUsesOneStableSettingAndFollowsMissingDevice() throws {
         let data = Data(#"{"com.google.Chrome.helper":{"level":0.4,"muted":true,"outputUID":"old"}}"#.utf8)
         let saved = SavedMix.decode(data)

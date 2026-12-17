@@ -165,7 +165,7 @@ struct BasicToolsTests {
     @Test func muteRetainsLastLevelInEachSession() {
         let process = SoundProcess(id: 42, pid: 17, name: "Player", running: true)
         let device = SoundDevice(id: 1, uid: "out", name: "Output", roles: [.output])
-        var mix = AppMix(process: process, output: device, level: 0.34, muted: true)
+        var mix = AppMix(process: process, route: .playback(device), level: 0.34, muted: true)
         #expect(mix.gain == 0)
         mix.muted = false
         #expect(mix.gain == 0.34)

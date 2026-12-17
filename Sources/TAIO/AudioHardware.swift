@@ -115,6 +115,10 @@ struct SoundProcess: Identifiable, Equatable, Codable, Sendable {
     var bundleID: String? = nil
     var isApplication = true
 
+    func sameSource(as other: SoundProcess) -> Bool {
+        id == other.id && pid == other.pid && bundleID == other.bundleID
+    }
+
     // Chromium audio services use a different PID and HAL object for every
     // relaunch. Settings and rows belong to the parent, taps to each stream.
     static func applicationKey(_ bundle: String) -> String {
@@ -150,6 +154,31 @@ struct AudioInventory: Codable, Sendable {
             return SoundDevice(id: id, uid: device.uid, name: device.name, roles: device.roles)
         }
         return AudioInventory(devices: local, ids: ids, processes: processes)
+    }
+
+    // An XPC worker's process object IDs can be missing or point to different
+    // processes in the host. Only carry app metadata across the PID match.
+    // Keep the full local list (including the host) for the discovery check.
+    func resolvingProcesses(localIDs: Set<AudioObjectID>, host: pid_t, pid: (AudioObjectID) -> pid_t?,
+                            running: (AudioObjectID) -> Bool?) -> AudioInventory {
+        let ids = localIDs.subtracting([kAudioObjectUnknown])
+        var byPID = Dictionary(processes.map { ($0.pid, $0) }, uniquingKeysWith: { first, _ in first })
+        let local = ids.sorted().compactMap { id -> SoundProcess? in
+            guard let owner = pid(id), owner > 0, owner != host,
+                  let app = byPID[owner], let playing = running(id) else { return nil }
+            byPID.removeValue(forKey: owner)
+            return SoundProcess(id: id, pid: owner, name: app.name, running: playing,
+                                bundleID: app.bundleID, isApplication: app.isApplication)
+        }
+        return AudioInventory(devices: devices, ids: ids, processes: local)
+    }
+
+    func resolvedForHost(mixer: Bool) -> AudioInventory {
+        let local = resolvingDevices(SoundHardware.deviceID(forUID:))
+        guard mixer else { return AudioInventory(devices: local.devices, ids: [], processes: []) }
+        let ids = SoundHardware.ids(SoundHardware.system, kAudioHardwarePropertyProcessObjectList)
+        return local.resolvingProcesses(localIDs: Set(ids), host: getpid(), pid: SoundHardware.processPID,
+                                        running: SoundHardware.isPlaying)
     }
 
     static func read(mixer: Bool, host: pid_t) -> AudioInventory {
@@ -272,14 +301,21 @@ enum SoundHardware {
         return SoundLevel(volume: scalar(volume), mute: muted, balance: role == .output ? scalar(balance) : nil)
     }
 
+    static func processPID(_ id: AudioObjectID) -> pid_t? {
+        guard let raw = number(id, kAudioProcessPropertyPID), raw > 0 else { return nil }
+        return pid_t(exactly: raw)
+    }
+
+    static func isPlaying(_ id: AudioObjectID) -> Bool? {
+        number(id, kAudioProcessPropertyIsRunningOutput).map { $0 == 1 }
+    }
+
     static func processes() -> [SoundProcess] {
         let apps = NSWorkspace.shared.runningApplications
         let owners = Dictionary(apps.compactMap { app in app.bundleIdentifier.map { ($0, app) } },
                                 uniquingKeysWith: { first, _ in first })
         return ids(system, kAudioHardwarePropertyProcessObjectList).compactMap { id in
-            guard let raw = number(id, kAudioProcessPropertyPID), raw > 0, raw <= Int32.max else { return nil }
-            let pid = pid_t(raw)
-            guard pid != ProcessInfo.processInfo.processIdentifier else { return nil }
+            guard let pid = processPID(id), pid != ProcessInfo.processInfo.processIdentifier else { return nil }
             let app = NSRunningApplication(processIdentifier: pid)
             let bundle = app?.bundleIdentifier ?? string(id, kAudioProcessPropertyBundleID) ?? ""
             var key = SoundProcess.applicationKey(bundle)
@@ -294,7 +330,7 @@ enum SoundHardware {
                  (owner?.bundleURL?.pathExtension == "app" && !key.hasPrefix("com.apple.")) ||
                  (key != bundle && bundle.hasPrefix(key + ".helper")))
             let name = owner?.localizedName ?? (key.isEmpty ? L10n.tr("process", "\(pid)") : key)
-            return SoundProcess(id: id, pid: pid, name: name, running: number(id, kAudioProcessPropertyIsRunningOutput) == 1,
+            return SoundProcess(id: id, pid: pid, name: name, running: isPlaying(id) == true,
                                 bundleID: key.isEmpty ? nil : key, isApplication: isApp)
         }.sorted { $0.name == $1.name ? $0.id < $1.id : $0.name < $1.name }
     }

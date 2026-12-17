@@ -39,10 +39,18 @@ import CoreText
         let windows: AXWorker.Reply<[ManagedWindow]> = try await WorkerRequest.dock(getpid(), getpid()).call()
         print("Accessibility in isolated test only", menu.authorized, windows.authorized)
         let audio: AudioInventory = try await WorkerRequest.audio(true, getpid()).call()
+        let rebound = audio.resolvedForHost(mixer: true)
         let local = AudioInventory.read(mixer: true, host: getpid())
         try check(Set(audio.devices.map(\.uid)) == Set(local.devices.map(\.uid)), "Audio device mismatch")
         try check(audio.processes.allSatisfy { $0.pid != getpid() }, "Host audio included")
-        print("Audio enumeration only", audio.devices.count, "devices")
+        let workerPIDs = Set(audio.processes.map(\.pid))
+        let matched = Set(rebound.processes.map(\.pid))
+        try check(matched.isSubset(of: workerPIDs) && !matched.contains(getpid()), "Unexpected audio target")
+        for source in local.processes where workerPIDs.contains(source.pid) {
+            try check(rebound.processes.contains { $0.sameSource(as: source) },
+                      "Worker audio metadata did not match the host process object")
+        }
+        print("Audio enumeration only", audio.devices.count, "devices", matched.count, "matched processes")
         let context = CGContext(data: nil, width: 640, height: 160, bitsPerComponent: 8, bytesPerRow: 0,
                                 space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
         context.setFillColor(CGColor(gray: 1, alpha: 1))

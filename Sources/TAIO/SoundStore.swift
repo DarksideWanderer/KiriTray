@@ -3,15 +3,15 @@ import CoreAudio
 
 struct AppMix: Equatable {
     let process: SoundProcess
-    let output: SoundDevice
+    let route: MixerRoute
     var level: Float = 1
     var muted = false
-    var gain: Float { muted ? 0 : PlaybackVolume.sliderValue(level) }
+    var gain: Float { muted || route == .silence ? 0 : PlaybackVolume.sliderValue(level) }
 
     func renderGain(defaultOutput: AudioDeviceID?, master: SoundLevel?) -> Float {
         // The hardware handles nonzero master levels. Do not attenuate twice
         // or save the temporary master mute as the application's preference.
-        if output.id == defaultOutput, master?.silencesMix == true { return 0 }
+        if case .playback(let output) = route, output.id == defaultOutput, master?.silencesMix == true { return 0 }
         return gain
     }
 }
@@ -31,7 +31,7 @@ final class SoundStore: ObservableObject {
     @Published private(set) var resolvingDevices = true
     @Published private(set) var defaults: [SoundRole: AudioDeviceID] = [:]
     @Published private(set) var levels: [SoundRole: SoundLevel] = [:]
-    @Published private(set) var playing: [SoundProcess] = []
+    @Published private(set) var targets: [SoundProcess] = []
     @Published private(set) var mixes: [AudioObjectID: AppMix] = [:]
     @Published private(set) var starting: AudioObjectID?
     @Published private(set) var failures: [AudioObjectID: String] = [:]
@@ -113,8 +113,14 @@ final class SoundStore: ObservableObject {
     }
 
     func entries(pinned: Set<String>) -> [MixerEntry] {
-        MixerEntry.ordered(saved: saved, playing: playing, connected: Set(mixes.keys), starting: starting,
-                           failed: Set(failures.keys), signal: signal, pinned: pinned, automatic: automatic)
+        // A tap kept alive during a transition cannot confirm the new route.
+        let connected = Set(targets.compactMap { source -> AudioObjectID? in
+            guard let mix = mixes[source.id], source.sameSource(as: mix.process),
+                  mix.route == route(for: source) else { return nil }
+            return source.id
+        })
+        return MixerEntry.ordered(saved: saved, playing: targets, connected: connected, starting: starting,
+                                  failed: Set(failures.keys), signal: signal, pinned: pinned, automatic: automatic)
     }
 
     private func remember(_ apps: [SoundProcess]) {
@@ -163,9 +169,11 @@ final class SoundStore: ObservableObject {
         updateMeter()
     }
 
+    private var hasPlayback: Bool { sessions.values.contains { $0.route != .silence } }
+
     private func updateMeter() {
-        let visible = !mixerConsumers.isEmpty && !sessions.isEmpty
-        for session in sessions.values { session.gain.monitor(visible) }
+        let visible = !mixerConsumers.isEmpty && hasPlayback
+        for session in sessions.values { session.gain.monitor(visible && session.route != .silence) }
         guard visible else {
             meter?.cancel(); meter = nil
             if !signal.isEmpty { signal = [] }
@@ -203,7 +211,7 @@ final class SoundStore: ObservableObject {
                 let changed = try? await BackgroundWork.run {
                     let current = SoundHardware.ids(SoundHardware.system, kAudioHardwarePropertyProcessObjectList)
                     return Set(current) != known || observed.contains {
-                        (SoundHardware.number($0.id, kAudioProcessPropertyIsRunningOutput) == 1) != $0.running
+                        SoundHardware.processPID($0.id) != $0.pid || SoundHardware.isPlaying($0.id) != $0.running
                     }
                 }
                 if changed == true && !Task.isCancelled { self.refresh() }
@@ -232,7 +240,18 @@ final class SoundStore: ObservableObject {
 
     private func watch(_ id: AudioObjectID, _ selector: AudioObjectPropertySelector,
                        _ scope: AudioObjectPropertyScope = SoundHardware.global) {
-        if let entry = SoundListener(id, selector, scope, change: { [weak self] in self?.scheduleRefresh() }) {
+        if let entry = SoundListener(id, selector, scope, change: { [weak self] in
+            guard let self else { return }
+            // A new helper can emit a cue before the normal device debounce expires.
+            if selector == kAudioHardwarePropertyProcessObjectList, self.automatic,
+               self.saved.values.contains(where: { $0.enabled && $0.requestsSilence }) {
+                self.pending?.cancel()
+                self.pending = nil
+                self.refresh()
+            } else {
+                self.scheduleRefresh()
+            }
+        }) {
             listeners.append(entry)
         }
     }
@@ -249,7 +268,7 @@ final class SoundStore: ObservableObject {
             listeners.removeAll()
             plan = nil
             observed = []
-            playing = []
+            targets = []
             devices = []
             levels = [:]
             defaults = [:]
@@ -268,7 +287,7 @@ final class SoundStore: ObservableObject {
             do {
                 let snapshot = try await readInventory(mixer)
                 result = .success(try await BackgroundWork.run {
-                    snapshot.resolvingDevices(SoundHardware.deviceID(forUID:))
+                    snapshot.resolvedForHost(mixer: mixer)
                 })
             } catch { result = .failure(error) }
             guard let self, !Task.isCancelled else { return }
@@ -310,27 +329,13 @@ final class SoundStore: ObservableObject {
         let apps = applications(processes).filter { $0.bundleID?.isEmpty == false }
         observed = apps
         remember(apps)
-        let running = apps.filter(\.running)
         let changed = defaults[.output] != newDefaults[.output] || devices != updatedDevices
-        for (id, active) in mixes {
-            let route = active.process.bundleID.flatMap { saved[$0]?.output(in: updatedDevices, fallback: newDefaults[.output]) }
-            if !running.contains(active.process) || route != active.output.id || !updatedDevices.contains(active.output) {
-                remove(id)
-            }
-        }
-        // Retry only on a new stream, route change or explicit user action.
-        if !failures.isEmpty {
-            let remaining = failures.filter { id, _ in
-                !changed && playing.contains(where: { $0.id == id && running.contains($0) })
-            }
-            if remaining != failures { failures = remaining }
-        }
         if devices != updatedDevices { devices = updatedDevices }
         if defaults != newDefaults { defaults = newDefaults }
         if levels != newLevels { levels = newLevels }
         if resolvingDevices != retry { resolvingDevices = retry }
+        reconcileTargets(devicesChanged: changed)
         syncMixGains()
-        if playing != running { playing = running }
         let next = ObservationPlan(defaults: newDefaults, processes: needsMixer ? Set(processes.map(\.id)) : nil)
         if plan != next {
             plan = next
@@ -356,7 +361,11 @@ final class SoundStore: ObservableObject {
         guard devices.contains(device), device.roles.contains(role),
               SoundHardware.string(device.id, kAudioDevicePropertyDeviceUID) == device.uid else { refresh(); return }
         do {
-            if role == .output { disconnectAll() }
+            if role == .output {
+                if let starting, let source = targets.first(where: { $0.id == starting }),
+                   route(for: source) != .silence { cancelStart() }
+                for (id, session) in sessions where session.route != .silence { remove(id) }
+            }
             try SoundHardware.write(SoundHardware.system, key: role.selector, value: device.id)
             message = nil
         } catch { message = error.localizedDescription }
@@ -408,29 +417,54 @@ final class SoundStore: ObservableObject {
 
     private func syncMixGains(silence: Bool = false) {
         for (id, mix) in mixes {
-            let silenced = silence && mix.output.id == defaults[.output]
+            guard case .playback(let output) = mix.route else { continue }
+            let silenced = silence && output.id == defaults[.output]
             sessions[id]?.gain.set(silenced ? 0 : renderGain(mix))
         }
     }
 
+    private func route(for source: SoundProcess) -> MixerRoute? {
+        guard automatic, let key = source.bundleID, let setting = saved[key] else { return nil }
+        return MixerRoute.desired(for: source, setting: setting, devices: devices, fallback: defaults[.output])
+    }
+
+    private func reconcileTargets(devicesChanged: Bool = false) {
+        let next = observed.filter { $0.running || route(for: $0) == .silence }
+        for (id, mix) in mixes {
+            guard let source = next.first(where: { $0.sameSource(as: mix.process) }),
+                  let desired = route(for: source) else { remove(id); continue }
+            // For either direction of a mute transition, keep the old tap
+            // until the replacement is ready. Otherwise a burst of full-volume
+            // audio can get through before the new gain takes effect.
+            if mix.route != desired, mix.route != .silence, desired != .silence { remove(id) }
+        }
+        if !failures.isEmpty {
+            let remaining = failures.filter { id, _ in
+                !devicesChanged && targets.contains(where: { $0.id == id && next.contains($0) })
+            }
+            if remaining != failures { failures = remaining }
+        }
+        if targets != next { targets = next }
+    }
+
     private func connectNext() {
         guard automatic, observing, starting == nil else { return }
-        // Serialize HAL setup. Every completion refreshes membership before
-        // choosing the next stream, including siblings of the same app.
-        for source in playing where sessions[source.id] == nil && failures[source.id] == nil {
-            guard let key = source.bundleID, let setting = saved[key], setting.enabled,
-                  let route = setting.output(in: devices, fallback: defaults[.output]),
-                  let output = devices.first(where: { $0.id == route }) else { continue }
-            start(source, key: key, output: output, setting: setting)
-            return
+        // Arm muted helpers before potentially slow device setup for players.
+        for silence in [true, false] {
+            for source in targets where failures[source.id] == nil {
+                guard let key = source.bundleID, let setting = saved[key], setting.requestsSilence == silence,
+                      let route = route(for: source), sessions[source.id]?.route != route else { continue }
+                start(source, key: key, route: route, setting: setting)
+                return
+            }
         }
     }
 
-    private func start(_ process: SoundProcess, key: String, output: SoundDevice, setting: SavedMix) {
+    private func start(_ process: SoundProcess, key: String, route: MixerRoute, setting: SavedMix) {
         starting = process.id
         let token = generation
-        let session = AppMixerSession(process: process, output: output)
-        let mix = AppMix(process: process, output: output, level: setting.level, muted: setting.muted)
+        let session = AppMixerSession(process: process, route: route)
+        let mix = AppMix(process: process, route: route, level: setting.level, muted: setting.muted)
         session.gain.set(renderGain(mix))
         connectingGain = session.gain
         startDeadline = Task { [weak self] in
@@ -450,13 +484,17 @@ final class SoundStore: ObservableObject {
             }
             do {
                 try await BackgroundWork.run { try session.start() }
-                guard token == generation, let latest = saved[key], latest.enabled else { session.stop(); return }
-                let current = AppMix(process: process, output: output, level: latest.level, muted: latest.muted)
+                guard token == generation, let latest = saved[key], self.route(for: process) == route else {
+                    session.stop()
+                    return
+                }
+                let current = AppMix(process: process, route: route, level: latest.level, muted: latest.muted)
+                if sessions[process.id] != nil { remove(process.id) }
                 sessions[process.id] = session
                 mixes[process.id] = current
                 session.gain.set(renderGain(current))
                 updateMeter()
-                startHealthChecks()
+                if route != .silence { startHealthChecks() }
             } catch {
                 if token == generation { failures[process.id] = error.localizedDescription }
             }
@@ -475,36 +513,40 @@ final class SoundStore: ObservableObject {
 
     func update(_ key: String, level: Float? = nil, mute: Bool? = nil,
                 outputUID: String? = nil, enabled: Bool? = nil) {
-        guard var item = saved[key] else { return }
+        guard let previous = saved[key] else { return }
+        var item = previous
         if let level, level.isFinite { item.level = PlaybackVolume.sliderValue(level) }
         if let mute { item.muted = mute }
         if let enabled { item.bypassed = !enabled }
         if let outputUID { item.outputUID = outputUID }
-        guard item != saved[key] else { return }
+        guard item != previous else { return }
         saved[key] = item
         scheduleSave()
-        let reconnect = outputUID != nil || enabled != nil
-        for source in playing where source.bundleID == key {
-            if reconnect {
-                if starting == source.id { cancelStart() }
-                if sessions[source.id] != nil { remove(source.id) }
-                failures[source.id] = nil
-            } else if var mix = mixes[source.id] {
+        let reconnect = previous.enabled != item.enabled || previous.requestsSilence != item.requestsSilence ||
+            (previous.outputUID != item.outputUID && !item.requestsSilence)
+        for source in targets where source.bundleID == key {
+            if var mix = mixes[source.id] {
                 mix.level = item.level
                 mix.muted = item.muted
                 sessions[source.id]?.gain.set(renderGain(mix))
                 mixes[source.id] = mix
-            } else if starting == source.id,
-                      let route = item.output(in: devices, fallback: defaults[.output]),
-                      let output = devices.first(where: { $0.id == route }) {
-                connectingGain?.set(renderGain(AppMix(process: source, output: output, level: item.level, muted: item.muted)))
+            }
+            if reconnect {
+                if starting == source.id { cancelStart() }
+                failures[source.id] = nil
+            } else if starting == source.id, let route = route(for: source) {
+                connectingGain?.set(renderGain(AppMix(process: source, route: route, level: item.level, muted: item.muted)))
             }
         }
-        if reconnect { refresh() }
+        if reconnect {
+            reconcileTargets()
+            connectNext()
+            refresh()
+        }
     }
 
     func retry(_ key: String) {
-        for source in playing where source.bundleID == key { failures[source.id] = nil }
+        for source in targets where source.bundleID == key { failures[source.id] = nil }
         refresh()
     }
 
@@ -514,7 +556,7 @@ final class SoundStore: ObservableObject {
             while !Task.isCancelled {
                 do { try await Task.sleep(for: .seconds(2)) } catch { return }
                 guard let self else { break }
-                for (id, session) in self.sessions {
+                for (id, session) in self.sessions where session.route != .silence {
                     let count = session.gain.renderCount
                     if session.gain.failed || self.progress[id] == count {
                         self.failures[id] = L10n.tr("no.compatible.audio.check.recording.access.and.output")
@@ -531,7 +573,7 @@ final class SoundStore: ObservableObject {
         sessions.removeValue(forKey: id)?.stop()
         mixes[id] = nil
         if signal.contains(id) { signal.remove(id) }
-        if sessions.isEmpty {
+        if !hasPlayback {
             health?.cancel(); health = nil
             updateMeter()
         }

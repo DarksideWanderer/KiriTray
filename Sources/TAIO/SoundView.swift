@@ -278,7 +278,7 @@ private struct MixRow: View {
                 Text(entry.name).lineLimit(1).truncationMode(.tail).help(entry.name)
                 if failed {
                     Button(L10n.tr("failed.retry")) { store.retry(key) }.buttonStyle(.link).font(.caption)
-                        .help(store.playing.first(where: { $0.bundleID == key && store.failures[$0.id] != nil })
+                        .help(store.targets.first(where: { $0.bundleID == key && store.failures[$0.id] != nil })
                             .flatMap { store.failures[$0.id] } ?? L10n.tr("check.system.audio.recording.access.and.retry"))
                 } else {
                     Text(entry.status.title).font(.caption).lineLimit(1)

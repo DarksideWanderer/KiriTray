@@ -78,35 +78,63 @@ final class MixerGain: Sendable {
     }
 }
 
-/// A private aggregate contains only the selected process tap and the chosen
-/// stereo output. Never replace the user's default device. Teardown order is
-/// IO, aggregate, tap so normal playback resumes on failure and on exit.
+/// Only playback needs a private aggregate, device and render callback.
+/// A silent route keeps the process muted even while no client reads the tap.
 final class AppMixerSession {
     let process: SoundProcess
-    let output: SoundDevice
+    let route: MixerRoute
     let gain = MixerGain()
     private var tap = AudioObjectID(0)
     private var aggregate = AudioObjectID(0)
     private var proc: AudioDeviceIOProcID?
 
-    init(process: SoundProcess, output: SoundDevice) {
+    init(process: SoundProcess, route: MixerRoute) {
         self.process = process
-        self.output = output
+        self.route = route
     }
 
-    func start() throws {
-        guard tap == 0, process.pid != ProcessInfo.processInfo.processIdentifier,
-              SoundHardware.number(process.id, kAudioProcessPropertyPID) == UInt32(process.pid),
-              SoundHardware.number(process.id, kAudioProcessPropertyIsRunningOutput) == 1,
-              SoundHardware.string(output.id, kAudioDevicePropertyDeviceUID) == output.uid else {
-            throw SoundFailure(L10n.tr("playback.stopped.or.the.device.disconnected.refresh.to"))
-        }
+    func tapDescription() -> CATapDescription {
         let desc = CATapDescription(stereoMixdownOfProcesses: [process.id])
         desc.name = AppIdentity.name + " · " + process.name
         desc.isPrivate = true
-        desc.muteBehavior = .mutedWhenTapped
+        desc.muteBehavior = route == .silence ? .muted : .mutedWhenTapped
+        return desc
+    }
+
+    private var validSource: Bool {
+        guard process.id != kAudioObjectUnknown, process.pid > 0,
+              process.pid != ProcessInfo.processInfo.processIdentifier,
+              SoundHardware.number(process.id, kAudioProcessPropertyPID) == UInt32(process.pid) else { return false }
+        if case .playback(let output) = route {
+            return SoundHardware.number(process.id, kAudioProcessPropertyIsRunningOutput) == 1 &&
+                SoundHardware.string(output.id, kAudioDevicePropertyDeviceUID) == output.uid
+        }
+        return true
+    }
+
+    func start() throws {
+        guard tap == 0, validSource else {
+            throw SoundFailure(L10n.tr("playback.stopped.or.the.device.disconnected.refresh.to"))
+        }
+        let desc = tapDescription()
         do {
             try SoundFailure.check(AudioHardwareCreateProcessTap(desc, &tap), L10n.tr("connect.app.audio.check.system.audio.recording.permission"))
+            try Task.checkCancellation()
+            guard tap != kAudioObjectUnknown, validSource else {
+                throw SoundFailure(L10n.tr("playback.stopped.while.connecting.resume.playback.and.retry"))
+            }
+            guard case .playback(let output) = route else {
+                guard let value = SoundHardware.read(tap, kAudioTapPropertyDescription,
+                                                     initial: Optional<Unmanaged<CATapDescription>>.none) ?? nil else {
+                    throw SoundFailure(L10n.tr("connect.app.audio.check.system.audio.recording.permission"))
+                }
+                let active = value.takeRetainedValue()
+                guard active.isPrivate, !active.isExclusive, active.processes == [process.id],
+                      active.muteBehavior == .muted else {
+                    throw SoundFailure(L10n.tr("no.compatible.audio.check.recording.access.and.output"))
+                }
+                return
+            }
             let spec: [String: Any] = [
                 kAudioAggregateDeviceUIDKey: "com.darkside.TAIO.mix." + UUID().uuidString,
                 kAudioAggregateDeviceNameKey: AppIdentity.name + " · " + process.name,
@@ -129,8 +157,7 @@ final class AppMixerSession {
             guard let proc else { throw SoundFailure(L10n.tr("no.audio.callback.available")) }
             // Permission prompts can outlive the originating app or request.
             try Task.checkCancellation()
-            guard SoundHardware.number(process.id, kAudioProcessPropertyPID) == UInt32(process.pid),
-                  SoundHardware.number(process.id, kAudioProcessPropertyIsRunningOutput) == 1 else {
+            guard validSource else {
                 throw SoundFailure(L10n.tr("playback.stopped.while.connecting.resume.playback.and.retry"))
             }
             try SoundFailure.check(AudioDeviceStart(aggregate, proc), L10n.tr("start.app.mixer"))

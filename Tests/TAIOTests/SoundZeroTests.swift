@@ -100,7 +100,7 @@ struct SoundZeroTests {
     @Test func masterSilenceIsScopedToTheRouteAndPreservesAppSettings() {
         let process = SoundProcess(id: 2, pid: 3, name: "Test", running: true)
         let device = SoundDevice(id: 1, uid: "out", name: "Speaker", roles: [.output])
-        var mix = AppMix(process: process, output: device, level: 0.35)
+        var mix = AppMix(process: process, route: .playback(device), level: 0.35)
         let minimum = SoundLevel(volume: 0, mute: false)
         let normal = SoundLevel(volume: 0.5, mute: false)
         #expect(mix.renderGain(defaultOutput: 1, master: minimum) == 0)

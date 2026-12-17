@@ -1,4 +1,5 @@
 import CoreAudio
+import Foundation
 import Testing
 @testable import TAIO
 
@@ -6,6 +7,35 @@ struct SoundRouteTests {
     private let headset = SoundDevice(id: 21, uid: "headset", name: "Headphones", roles: [.output, .alerts])
     private let mic = SoundDevice(id: 22, uid: "mic", name: "Headset mic", roles: [.input])
     private let speaker = SoundDevice(id: 23, uid: "speakers", name: "Speakers", roles: [.output, .alerts])
+
+    @Test func workerProcessNumbersAreReboundBeforeMutingOrMixing() {
+        let editor = SoundProcess(id: 147, pid: 784, name: "Code", running: true, bundleID: "com.microsoft.VSCode")
+        let player = SoundProcess(id: 145, pid: 532, name: "Music", running: false, bundleID: "example.music")
+        let remote = SoundProcess(id: 134, pid: 3359, name: "Remote", running: false, bundleID: "example.remote")
+        let worker = AudioInventory(devices: [speaker], ids: [134, 145, 147], processes: [editor, player, remote])
+        let owners: [AudioObjectID: pid_t] = [145: 784, 147: 532, 156: 3359, 199: 100]
+        let local = worker.resolvingProcesses(localIDs: Set(owners.keys), host: 100, pid: { owners[$0] },
+                                              running: { $0 != 145 })
+        #expect(local.devices == [speaker])
+        #expect(local.ids == [145, 147, 156, 199])
+        #expect(local.processes.map(\.id) == [145, 147, 156])
+        #expect(local.processes.map(\.pid) == [784, 532, 3359])
+        #expect(local.processes.map(\.name) == ["Code", "Music", "Remote"])
+        #expect(local.processes.map(\.running) == [false, true, true])
+        #expect(local.processes.first?.bundleID == editor.bundleID)
+    }
+
+    @Test func staleWorkerProcessesCannotTargetAnUnrelatedAppOrTheHost() {
+        let old = SoundProcess(id: 11, pid: 71, name: "Gone", running: true, bundleID: "example.gone")
+        let host = SoundProcess(id: 12, pid: 72, name: "Host", running: true)
+        let helper = SoundProcess(id: 13, pid: 73, name: "Helper", running: true, isApplication: false)
+        let worker = AudioInventory(devices: [], ids: [11, 12, 13], processes: [old, host, helper])
+        let owners: [AudioObjectID: pid_t] = [0: 71, 11: 999, 12: 72, 14: 73, 15: 73]
+        let local = worker.resolvingProcesses(localIDs: [0, 11, 12, 13, 14, 15], host: 72,
+                                              pid: { owners[$0] }, running: { $0 == 14 ? nil : true })
+        #expect(local.ids == [11, 12, 13, 14, 15])
+        #expect(local.processes == [SoundProcess(id: 15, pid: 73, name: "Helper", running: true, isApplication: false)])
+    }
 
     @Test func workerNumbersCanBeStaleOrReferToAnotherDevice() {
         let inventory = AudioInventory(devices: [headset, mic, speaker], ids: [], processes: [])

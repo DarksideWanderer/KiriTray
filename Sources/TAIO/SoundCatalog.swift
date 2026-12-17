@@ -11,6 +11,7 @@ struct SavedMix: Codable, Equatable {
     var bypassed: Bool?
 
     var enabled: Bool { bypassed != true }
+    var requestsSilence: Bool { muted || PlaybackVolume.sliderValue(level) == 0 }
 
     static func decode(_ data: Data?) -> [String: SavedMix] {
         guard let data, let values = try? JSONDecoder().decode([String: SavedMix].self, from: data) else { return [:] }
@@ -26,6 +27,22 @@ struct SavedMix: Codable, Equatable {
     func output(in devices: [SoundDevice], fallback: AudioDeviceID?) -> AudioDeviceID? {
         let outputs = devices.filter { $0.roles.contains(.output) }
         return outputs.first { $0.uid == outputUID }?.id ?? outputs.first { $0.id == fallback }?.id
+    }
+}
+
+/// A mute tap is independent of playback and the current hardware route.
+/// Keep it armed for short sounds from an otherwise idle helper.
+enum MixerRoute: Equatable {
+    case silence
+    case playback(SoundDevice)
+
+    static func desired(for process: SoundProcess, setting: SavedMix,
+                        devices: [SoundDevice], fallback: AudioDeviceID?) -> Self? {
+        guard setting.enabled else { return nil }
+        if setting.requestsSilence { return .silence }
+        guard process.running, let id = setting.output(in: devices, fallback: fallback),
+              let device = devices.first(where: { $0.id == id }) else { return nil }
+        return .playback(device)
     }
 }
 
@@ -73,9 +90,10 @@ struct MixerEntry: Identifiable, Equatable {
             } else if let starting, ids.contains(starting) {
                 status = .connecting
                 priority = 1
-            } else if setting.muted || setting.level == 0 {
-                status = .muted
-                priority = 2
+            } else if setting.requestsSilence {
+                let ready = connected.isSuperset(of: ids)
+                status = ready ? .muted : .connecting
+                priority = ready ? 2 : 1
             } else if !signal.isDisjoint(with: ids) {
                 status = .signal
                 priority = 0
