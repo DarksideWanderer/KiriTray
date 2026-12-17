@@ -132,6 +132,27 @@ enum SoundMixCheck {
             }
             let armed = muteTaps()
             guard armed.count == sources.count else { throw SoundFailure("HAL did not confirm both mute taps") }
+            let attached = privateDevices().subtracting(existing)
+            let tapUIDs = Set(armed.compactMap { SoundHardware.string($0, kAudioTapPropertyUID) })
+            func confirmedMuteDevices() -> Bool {
+                // A standalone tap can report .muted while the process remains audible.
+                // Require a live sub-tap per helper with no hardware or I/O engine.
+                guard attached.count == sources.count, tapUIDs.count == sources.count,
+                      privateDevices().subtracting(existing) == attached else { return false }
+                var mounted = Set<String>()
+                for device in attached {
+                    guard SoundHardware.ids(device, kAudioAggregateDevicePropertySubTapList).count == 1,
+                          SoundHardware.ids(device, kAudioAggregateDevicePropertyActiveSubDeviceList).isEmpty,
+                          SoundHardware.ids(device, kAudioDevicePropertyStreams, kAudioObjectPropertyScopeOutput).isEmpty,
+                          SoundHardware.number(device, kAudioDevicePropertyDeviceIsRunning) == 0,
+                          let raw = SoundHardware.read(device, kAudioAggregateDevicePropertyTapList,
+                                                       initial: Optional<Unmanaged<CFArray>>.none) ?? nil,
+                          let ids = raw.takeRetainedValue() as? [String], ids.count == 1 else { return false }
+                    mounted.insert(ids[0])
+                }
+                return mounted == tapUIDs
+            }
+            guard confirmedMuteDevices() else { throw SoundFailure("Mute taps not attached before playback") }
             for input in inputs {
                 try input.fileHandleForWriting.write(contentsOf: Data("cue\n".utf8))
                 var observedPlayback = false
@@ -140,15 +161,17 @@ enum SoundMixCheck {
                     observedPlayback = observedPlayback || sources.contains {
                         SoundHardware.number($0, kAudioProcessPropertyIsRunningOutput) == 1
                     }
-                    guard muteTaps() == armed else { throw SoundFailure("Mute dropped during short cue") }
+                    guard muteTaps() == armed, confirmedMuteDevices() else { throw SoundFailure("Mute dropped during short cue") }
                 }
                 guard observedPlayback else { throw SoundFailure("Short cue did not start") }
             }
             try await Task.sleep(for: .milliseconds(2400))
-            guard muteTaps() == armed, privateDevices() == existing,
+            guard muteTaps() == armed, confirmedMuteDevices(),
                   editor.entries(pinned: []).first?.status == .muted else { throw SoundFailure("Mute lost on idle") }
             editor.update("test.editor", level: 0.6)
-            try await waitFor("restore idle helpers", in: editor) { editor.mixes.isEmpty && muteTaps().isEmpty }
+            try await waitFor("restore idle helpers", in: editor) {
+                editor.mixes.isEmpty && muteTaps().isEmpty && privateDevices() == existing
+            }
             editor.update("test.editor", mute: true)
             try await waitFor("explicit mute on idle helpers", in: editor) { muteTaps().count == sources.count }
             editor.setAutomatic(false)

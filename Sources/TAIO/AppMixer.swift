@@ -78,8 +78,8 @@ final class MixerGain: Sendable {
     }
 }
 
-/// Only playback needs a private aggregate, device and render callback.
-/// A silent route keeps the process muted even while no client reads the tap.
+/// Core Audio registers the muter when a private aggregate attaches the tap.
+/// A silent route needs no physical subdevice, I/O callback or running stream.
 final class AppMixerSession {
     let process: SoundProcess
     let route: MixerRoute
@@ -99,6 +99,24 @@ final class AppMixerSession {
         desc.isPrivate = true
         desc.muteBehavior = route == .silence ? .muted : .mutedWhenTapped
         return desc
+    }
+
+    func aggregateDescription(for tap: CATapDescription) -> [String: Any] {
+        var subTap: [String: Any] = [kAudioSubTapUIDKey: tap.uuid.uuidString]
+        var spec: [String: Any] = [
+            kAudioAggregateDeviceUIDKey: "com.darkside.TAIO.mix." + UUID().uuidString,
+            kAudioAggregateDeviceNameKey: tap.name,
+            kAudioAggregateDeviceIsPrivateKey: true,
+            kAudioAggregateDeviceIsStackedKey: false
+        ]
+        if case .playback(let output) = route {
+            spec[kAudioAggregateDeviceMainSubDeviceKey] = output.uid
+            let device: [String: Any] = [kAudioSubDeviceUIDKey: output.uid, kAudioSubDeviceInputChannelsKey: 0]
+            spec[kAudioAggregateDeviceSubDeviceListKey] = [device]
+            subTap[kAudioSubTapDriftCompensationKey] = true
+        }
+        spec[kAudioAggregateDeviceTapListKey] = [subTap]
+        return spec
     }
 
     private var validSource: Bool {
@@ -123,7 +141,14 @@ final class AppMixerSession {
             guard tap != kAudioObjectUnknown, validSource else {
                 throw SoundFailure(L10n.tr("playback.stopped.while.connecting.resume.playback.and.retry"))
             }
-            guard case .playback(let output) = route else {
+            let spec = aggregateDescription(for: desc)
+            try SoundFailure.check(AudioHardwareCreateAggregateDevice(spec as CFDictionary, &aggregate), L10n.tr("create.mixer.device"))
+            try Task.checkCancellation()
+            guard aggregate != kAudioObjectUnknown, validSource,
+                  SoundHardware.ids(aggregate, kAudioAggregateDevicePropertySubTapList).count == 1 else {
+                throw SoundFailure(L10n.tr("playback.stopped.while.connecting.resume.playback.and.retry"))
+            }
+            if route == .silence {
                 guard let value = SoundHardware.read(tap, kAudioTapPropertyDescription,
                                                      initial: Optional<Unmanaged<CATapDescription>>.none) ?? nil else {
                     throw SoundFailure(L10n.tr("connect.app.audio.check.system.audio.recording.permission"))
@@ -135,18 +160,7 @@ final class AppMixerSession {
                 }
                 return
             }
-            let spec: [String: Any] = [
-                kAudioAggregateDeviceUIDKey: "com.darkside.TAIO.mix." + UUID().uuidString,
-                kAudioAggregateDeviceNameKey: AppIdentity.name + " · " + process.name,
-                kAudioAggregateDeviceIsPrivateKey: true,
-                kAudioAggregateDeviceIsStackedKey: false,
-                kAudioAggregateDeviceMainSubDeviceKey: output.uid,
-                kAudioAggregateDeviceSubDeviceListKey: [[kAudioSubDeviceUIDKey: output.uid, kAudioSubDeviceInputChannelsKey: 0]],
-                kAudioAggregateDeviceTapListKey: [[kAudioSubTapUIDKey: desc.uuid.uuidString, kAudioSubTapDriftCompensationKey: true]]
-            ]
-            try SoundFailure.check(AudioHardwareCreateAggregateDevice(spec as CFDictionary, &aggregate), L10n.tr("create.mixer.device"))
-            guard SoundHardware.ids(aggregate, kAudioAggregateDevicePropertySubTapList).count == 1,
-                  Self.stereo(aggregate, scope: kAudioObjectPropertyScopeInput),
+            guard Self.stereo(aggregate, scope: kAudioObjectPropertyScopeInput),
                   Self.stereo(aggregate, scope: kAudioObjectPropertyScopeOutput) else {
                 throw SoundFailure(L10n.tr("no.compatible.stereo.format.try.built.in.speakers"))
             }

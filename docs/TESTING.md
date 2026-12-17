@@ -86,7 +86,9 @@ xcrun swiftc -O -parse-as-library Scripts/UITests/SoundMixCheck.swift \
 .build/checks/SoundMixCheck --short-cues
 ```
 
-`--short-cues` 让两个空闲辅助进程共用一个应用音量。先设为 0%，再依次播放 75 毫秒的无声数据，回读 Core Audio 确认静音覆盖两条音轨并跨越播放间隔。解除静音、再次静音和关闭混音后检查清理状态。该测试不测量扬声器的实际声压。
+`--short-cues` 让两个空闲辅助进程共用一个应用音量。先设为 0%，再依次播放 75 毫秒的无声数据。检查每个静音 tap 是否在播放前就挂接到私有聚合设备，核对 UUID、活动子 tap 和播放间隔内的挂接状态。静音设备应无物理子设备、无输出流，且不启动 I/O。解除静音、再次静音和关闭混音后检查清理状态。
+
+仅回读 tap 的 `.muted` 属性无法证明系统已执行静音。实机复测时，在“控制台”中筛选 `coreaudiod` 和测试名 `KiriTray · Editor`，核对两条 `AddMuter` 记录均出现在短音开始前，直到主动解除静音时才出现 `RemoveMuter`。无声样本无法测量扬声器的实际声压。
 
 ## 提交前
 

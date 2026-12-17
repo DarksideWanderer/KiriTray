@@ -41,6 +41,21 @@ struct MixerCatalogTests {
         #expect(AppMixerSession(process: playing, route: .playback(device)).tapDescription().muteBehavior == .mutedWhenTapped)
     }
 
+    @Test func muteAttachesItsTapWithoutAddingHardwareOrStartingPlayback() throws {
+        let session = AppMixerSession(process: editor(42), route: .silence)
+        let tap = session.tapDescription()
+        let spec = session.aggregateDescription(for: tap)
+        let taps = try #require(spec[kAudioAggregateDeviceTapListKey] as? [[String: Any]])
+        #expect(taps.count == 1)
+        #expect(taps.first?[kAudioSubTapUIDKey] as? String == tap.uuid.uuidString)
+        #expect(spec[kAudioAggregateDeviceIsPrivateKey] as? Bool == true)
+        #expect(spec[kAudioAggregateDeviceMainSubDeviceKey] == nil)
+        #expect(spec[kAudioAggregateDeviceSubDeviceListKey] == nil)
+        #expect(spec[kAudioAggregateDeviceTapAutoStartKey] == nil)
+        let uid = try #require(spec[kAudioAggregateDeviceUIDKey] as? String)
+        #expect(!SoundDevice.isUserDevice(uid))
+    }
+
     @Test func allHelpersMustBeConnectedBeforeReportingMuted() {
         let saved = ["com.microsoft.VSCode": SavedMix(level: 0)]
         func status(_ connected: Set<AudioObjectID>, failed: Set<AudioObjectID> = []) -> MixerEntry.Status? {
