@@ -6,7 +6,7 @@
     <key>CFBundleExecutable</key><string>@ROLE@</string>
     <key>CFBundleName</key><string>@ROLE@</string>
     <key>CFBundlePackageType</key><string>XPC!</string>
-    <key>CFBundleVersion</key><string>2</string>
+    <key>CFBundleVersion</key><string>3</string>
     <key>XPCService</key>
     <dict>
         <key>ServiceType</key><string>Application</string>

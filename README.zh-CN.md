@@ -6,7 +6,7 @@ KiriTray 把常用的 Mac 工具放在菜单栏、Finder 和 Dock 里。右键�
 
 ![KiriTray 的 Finder 右键菜单与菜单栏面板，使用示例数据](docs/preview-zh.png)
 
-**Apple Silicon · macOS 15+ · Apache-2.0** · [下载测试版 DMG 和 SHA-256 校验文件](https://github.com/DarksideWanderer/KiriTray/releases/tag/v0.1.0-beta.1)
+**Apple Silicon · macOS 15+ · Apache-2.0** · [下载测试版 DMG 和 SHA-256 校验文件](https://github.com/DarksideWanderer/KiriTray/releases/tag/v0.2.0-beta.1)
 
 **此测试版仅有临时签名，未通过 Apple 公证。** macOS 可能阻止打开。请先对照发布页核验文件，并阅读 [Apple 的安全说明](https://support.apple.com/zh-cn/102445)，再决定是否打开。也可以按下方步骤从源码构建。
 

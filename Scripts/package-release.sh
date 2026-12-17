@@ -8,7 +8,7 @@ mode="${1:-}"
 version="${2:-}"
 version_pattern='^[0-9]+\.[0-9]+\.[0-9]+(-[a-zA-Z0-9]+(\.[a-zA-Z0-9]+)*)?$'
 [[ $# -eq 2 && "$version" =~ $version_pattern ]] ||
-  fail "Usage: Scripts/package-release.sh --ad-hoc|--notarize 0.1.0-beta.1"
+  fail "Usage: Scripts/package-release.sh --ad-hoc|--notarize 0.2.0-beta.1"
 [[ "${version%%-*}" == "$(/usr/bin/plutil -extract CFBundleShortVersionString raw Resources/Info.plist)" ]] ||
   fail "Version does not match Resources/Info.plist"
 [[ "$(uname -m)" == arm64 ]] || fail "Build on an Apple Silicon Mac."
