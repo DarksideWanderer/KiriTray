@@ -30,13 +30,21 @@ esac
 app_dir="$dist_dir/KiriTray.app"
 staging_dir="$dist_dir/.KiriTray.app.staging"
 build_configuration="${TAIO_BUILD_CONFIGURATION:-release}"
+build_jobs="${TAIO_BUILD_JOBS:-2}"
+if [[ "$build_jobs" != <1-> ]]; then
+  print -u2 "TAIO_BUILD_JOBS must be a positive integer"
+  exit 1
+fi
 case "$build_configuration" in
-  debug|release) ;;
+  debug) ;;
+  # SwiftPM schedules jobs separately from whole-module code generation.
+  release) compiler_options+=(-Xswiftc -num-threads -Xswiftc "$build_jobs") ;;
   *) print -u2 "TAIO_BUILD_CONFIGURATION must be debug or release"; exit 1 ;;
 esac
 
 cd "$project_dir"
 env CLANG_MODULE_CACHE_PATH="$build_dir/ModuleCache" swift build \
+  --jobs "$build_jobs" \
   --configuration "$build_configuration" \
   --disable-sandbox \
   --cache-path "$build_dir/cache" \
