@@ -141,6 +141,12 @@ struct MenuBarPolicyTests {
         #expect(MenuBarRetryPolicy.delay(failures: 1_000) == 300)
     }
 
+    @Test func persistentDisplayOverlaysDoNotKeepMenusOpen() {
+        #expect(MenuBarRetryPolicy.isPopupMenu(layer: Int(CGWindowLevelForKey(.popUpMenuWindow))))
+        #expect(!MenuBarRetryPolicy.isPopupMenu(layer: 1000))
+        #expect(!MenuBarRetryPolicy.isPopupMenu(layer: 2_147_483_629))
+    }
+
     @Test @MainActor func syntheticMouseEventsDoNotCountAsUserActivity() throws {
         let tracker = MenuBarInteraction(keyboardState: { MenuBarKeyboardState() })
         let cg = try #require(CGEvent(mouseEventSource: nil, mouseType: .mouseMoved, mouseCursorPosition: .zero, mouseButton: .left))
@@ -321,6 +327,32 @@ struct MenuBarPolicyTests {
         #expect(!MenuBarRetryPolicy.isLayoutCandidate(CGRect(x: 0, y: 0, width: 38, height: 60), onScreen: false, hasName: true))
         #expect(MenuBarRetryPolicy.isLayoutCandidate(CGRect(x: -5000, y: 0, width: 38, height: 60), onScreen: false))
         #expect(MenuBarRetryPolicy.isLayoutCandidate(CGRect(x: 2000, y: 0, width: 38, height: 60), onScreen: true))
+    }
+
+    @Test func dualDisplayMirrorsCannotBlockHidingOnThePrimaryBar() {
+        let bar = CGRect(x: 1341, y: 0, width: 36, height: 24)
+        let icon = CGRect(x: 1377, y: 0, width: 38, height: 24)
+        let mirror = CGRect(x: -1181, y: 0, width: 38, height: 60)
+        let closed = CGRect(x: -3402, y: 0, width: 5016, height: 24)
+        let hidden = CGRect(x: -3440, y: 0, width: 38, height: 24)
+        func accepts(_ frame: CGRect, _ divider: CGRect, named: Bool = true) -> Bool {
+            MenuBarRetryPolicy.belongsToBar(frame, divider: divider, primaryWidth: 2560, hasName: named)
+        }
+        #expect(accepts(icon, bar))
+        #expect(!accepts(mirror, bar, named: false))
+        #expect(!accepts(mirror, closed, named: false))
+        #expect(!accepts(mirror.offsetBy(dx: 2560, dy: 0), bar, named: false))
+        #expect(!accepts(icon.offsetBy(dx: -2560, dy: 0), bar, named: false))
+        #expect(!accepts(icon.offsetBy(dx: -2560, dy: 0), closed, named: false))
+        #expect(!accepts(icon.offsetBy(dx: 2560, dy: 0), closed, named: false))
+        #expect(accepts(hidden, closed))
+        #expect(accepts(hidden, closed, named: false))
+        let parked = bar.offsetBy(dx: 0, dy: -68)
+        #expect(!MenuBarRetryPolicy.isActiveBar(parked))
+        #expect(accepts(icon.offsetBy(dx: 0, dy: -68), parked))
+        #expect(!accepts(mirror, parked, named: false))
+        #expect(accepts(hidden, closed.offsetBy(dx: 0, dy: -68)))
+        #expect(MenuBarRetryPolicy.isActiveBar(closed))
     }
 
     @Test func oversizedStatusWindowCannotMoveClicksOrShieldsBelowMenuBar() {

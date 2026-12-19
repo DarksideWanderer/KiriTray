@@ -72,14 +72,17 @@ struct MenuBarManagerView: View {
     }
 
     private var layout: some View {
-        VStack(spacing: 0) {
+        let rows = store.orderedItems
+        let labels = MenuBarItemLabel.labels(for: rows)
+        return VStack(spacing: 0) {
             HStack {
                 Image(systemName: "line.3.horizontal").hidden().frame(width: 16)
                 Text(L10n.tr("visibility")).frame(width: 116)
                 Text(L10n.tr("icons.apps")).frame(maxWidth: .infinity, alignment: .leading)
                 Text(L10n.tr("shortcuts")).frame(width: 160)
             }.font(.caption).foregroundStyle(.secondary).padding(.horizontal, 22).padding(.vertical, 10)
-            List(store.orderedItems) { item in
+            List(rows) { item in
+                let label = labels[item.id] ?? item.displayLabel
                 HStack(spacing: 8) {
                     if item.canHide {
                         Image(systemName: "line.3.horizontal")
@@ -87,14 +90,14 @@ struct MenuBarManagerView: View {
                             .frame(width: 16, height: 36)
                             .contentShape(Rectangle())
                             .help(L10n.tr("drag.to.reorder.within.group"))
-                            .accessibilityLabel(L10n.tr("drag.to.reorder", "\(item.applicationName)"))
+                            .accessibilityLabel(L10n.tr("drag.to.reorder", label.text))
                             .onDrag {
                                 draggingID = item.id
                                 dropTarget = nil
                                 store.beginLayoutDrag()
                                 return NSItemProvider(object: item.id as NSString)
                             } preview: {
-                                Label(item.applicationName, systemImage: "line.3.horizontal")
+                                Label(label.text, systemImage: "line.3.horizontal")
                                     .padding(8).background(.regularMaterial, in: RoundedRectangle(cornerRadius: 6))
                             }
                     } else {
@@ -109,7 +112,7 @@ struct MenuBarManagerView: View {
                         }
                     }
                     .labelsHidden().frame(width: 116).disabled(!item.canHide)
-                    .accessibilityLabel(L10n.tr("visibility.of", "\(item.applicationName)"))
+                    .accessibilityLabel(L10n.tr("visibility.of", label.text))
                     Group {
                         if let image = store.itemImages[item.id] {
                             Image(nsImage: image).resizable().scaledToFit()
@@ -117,11 +120,17 @@ struct MenuBarManagerView: View {
                             Image(nsImage: icon).resizable().scaledToFit()
                         } else { Image(systemName: "menubar.rectangle").foregroundStyle(.secondary) }
                     }.frame(width: 80, height: 25)
+                        .accessibilityHidden(true)
+                        .help(label.text)
                     VStack(alignment: .leading, spacing: 3) {
-                        Text(item.title).lineLimit(1)
-                        Text(item.canHide ? item.applicationName : L10n.tr("system.fixed", "\(item.applicationName)"))
-                            .font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                        Text(label.title).lineLimit(1)
+                        if let subtitle = label.subtitle {
+                            Text(subtitle).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                        }
                     }
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel(label.text)
+                    .help(label.text)
                     Spacer(minLength: 0)
                     MenuBarShortcutButton(shortcuts: store.shortcuts, itemID: item.id).frame(width: 160)
                 }
@@ -147,7 +156,7 @@ struct MenuBarManagerView: View {
             }
             .scrollContentBackground(.hidden)
             .overlay {
-                if store.orderedItems.isEmpty {
+                if rows.isEmpty {
                     ToolEmptyState(title: L10n.tr("no.icons.detected.yet"), symbol: "menubar.rectangle",
                                    message: L10n.tr("check.accessibility.and.screen.recording.for.previews")) {
                         Button(L10n.tr("reload")) { store.refresh() }
@@ -155,7 +164,7 @@ struct MenuBarManagerView: View {
                 }
             }
             Text(dropTarget.map { target in
-                let name = store.items.first(where: { $0.id == target.id })?.applicationName ?? L10n.tr("target.item")
+                let name = labels[target.id]?.text ?? L10n.tr("target.item")
                 return L10n.tr("drop.blue.line.marks.insertion", "\(name)", "\(target.after ? L10n.tr("after") : L10n.tr("before"))")
             } ?? (draggingID == nil ? L10n.tr("drag.the.left.handle.or.right.click.to") : L10n.tr("drop.on.the.upper.or.lower.half.of")))
                 .font(.caption).foregroundStyle(.secondary).padding(10)

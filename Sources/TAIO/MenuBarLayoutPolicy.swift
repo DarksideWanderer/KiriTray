@@ -33,27 +33,60 @@ enum MenuBarLayoutPolicy {
     /// Saved order is left to right. Start with the highest priority item
     /// (rightmost), then prepend lower priorities. macOS shifts the rest.
     /// Each call plans just one insertion against the latest physical frames.
-    static func nextMove(_ entries: [Entry], boundary: CGRect) -> (id: String, target: CGPoint)? {
+    static func nextMove(_ entries: [Entry], boundary: CGRect, skipping failed: Set<String> = []) -> (id: String, target: CGPoint)? {
         guard !boundary.isEmpty, boundary.minX.isFinite else { return nil }
         let visible = entries.filter { $0.mode == .visible }
         let hidden = entries.filter { $0.mode != .visible }
         // Rescue misplaced visible items before collapsing anything. Keep
         // both hidden modes together in their prescribed relative order.
         for group in [visible, hidden] {
-            if let item = group.last(where: { !onCorrectSide($0, boundary) }) {
+            if let item = group.last(where: { !failed.contains($0.id) && !onCorrectSide($0, boundary) }) {
+                // Keep a run that has already been separated in saved order.
+                // Insert remaining icons from right to left into that run.
+                if item.mode != .visible {
+                    let placed = group.filter { onCorrectSide($0, boundary) }
+                    if !placed.isEmpty, zip(placed, placed.dropFirst()).allSatisfy({ $0.frame.maxX <= $1.frame.minX + 1 }) {
+                        return editedItemMove(item.id, entries: group, boundary: boundary)
+                    }
+                }
                 return prepend(item, to: group, boundary: boundary)
             }
         }
+        // A failed move is still part of the layout. Don't reorder around
+        // a stranded item or report a partial layout as synchronized.
+        guard entries.allSatisfy({ onCorrectSide($0, boundary) }) else { return nil }
         for group in [hidden, visible] {
             // A suffix already in relative order needs no gesture. Recompute
             // it after every move so a restart or user interruption is safe.
             var right = CGFloat.infinity
             for item in group.reversed() {
-                if item.frame.midX > right { return prepend(item, to: group, boundary: boundary) }
+                if item.frame.midX > right {
+                    if !failed.contains(item.id) { return prepend(item, to: group, boundary: boundary) }
+                    break
+                }
                 right = item.frame.midX
             }
         }
         return nil
+    }
+
+    /// A screen change can put the divider before an otherwise correctly
+    /// ordered run. Move our own divider once, stopping before any visible,
+    /// fixed or unknown window. A gap could contain another app's control.
+    static func dividerInsertionTarget(_ entries: [Entry], boundary: CGRect, fixed: [CGRect]) -> CGPoint? {
+        guard !boundary.isEmpty, boundary.minX >= 0, boundary.width < 1_000,
+              entries.allSatisfy({ $0.frame.minX >= boundary.maxX - 1 }) else { return nil }
+        let limit = fixed.filter { $0.maxX > 0 }.map(\.minX).min() ?? .infinity
+        var edge = boundary.maxX
+        var count = 0
+        for item in entries.sorted(by: { $0.frame.minX < $1.frame.minX }) {
+            guard item.mode != .visible, abs(item.frame.minX - edge) <= 1,
+                  item.frame.maxX <= limit + 1 else { break }
+            edge = item.frame.maxX
+            count += 1
+        }
+        guard count >= 2 else { return nil }
+        return CGPoint(x: edge - 2, y: boundary.midY)
     }
 
     private static func prepend(_ item: Entry, to group: [Entry], boundary: CGRect) -> (id: String, target: CGPoint) {
@@ -126,10 +159,11 @@ enum MenuBarLayoutPolicy {
 
     enum DividerChange: Equatable { case collapse, expand, keep }
 
-    static func dividerChange(_ entries: [Entry], boundary: CGRect) -> DividerChange {
+    static func dividerChange(_ entries: [Entry], boundary: CGRect, fixed: [CGRect] = []) -> DividerChange {
         guard !boundary.isEmpty, !entries.isEmpty else { return .keep }
         let collapsed = boundary.minX < 0 && boundary.width >= 1_000
-        if !collapsed && canCollapse(entries, boundary: boundary) { return .collapse }
+        if !collapsed && canCollapse(entries, boundary: boundary),
+           !fixed.contains(where: { $0.maxX > 0 && $0.minX < boundary.maxX - 1 }) { return .collapse }
         // A pending show moves one item out. Expanding here would expose its neighbours.
         if collapsed && entries.allSatisfy({ $0.mode == .visible }) { return .expand }
         return .keep

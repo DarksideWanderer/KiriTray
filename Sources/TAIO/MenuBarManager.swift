@@ -2,6 +2,7 @@ import AppKit
 import ApplicationServices
 import Darwin
 import Combine
+import OSLog
 import ServiceManagement
 
 struct ManagedMenuBarItem: Identifiable, Hashable {
@@ -20,6 +21,7 @@ struct ManagedMenuBarItem: Identifiable, Hashable {
     func hash(into hasher: inout Hasher) { hasher.combine(id) }
 
     var canHide: Bool {
+        if id.hasPrefix("com.apple.controlcenter|") { return false }
         let systemName = applicationName.lowercased()
         if ["control center", "控制中心", "コントロールセンター", "제어 센터"].contains(where: systemName.contains) { return false }
         let systemTitle = title.lowercased()
@@ -167,8 +169,14 @@ final class MenuBarManagerStore: NSObject, ObservableObject {
             scheduleRefresh()
         }
     }
+    private let layoutLog = Logger(subsystem: "com.darkside.TAIO", category: "ibar-layout")
     @Published private(set) var supervisionStatus = L10n.tr("waiting.for.menu.bar") {
-        didSet { controlItem?.button?.toolTip = L10n.tr("taio.menu.bar") + supervisionStatus }
+        didSet {
+            guard oldValue != supervisionStatus else { return }
+            controlItem?.button?.toolTip = L10n.tr("taio.menu.bar") + supervisionStatus
+            // Status messages contain only localized state and retry intervals.
+            layoutLog.info("Layout: \(self.supervisionStatus, privacy: .public)")
+        }
     }
     @Published private(set) var loginEnabled = SMAppService.mainApp.status == .enabled
     private var boundaryItem: NSStatusItem?
@@ -205,7 +213,7 @@ final class MenuBarManagerStore: NSObject, ObservableObject {
     private var temporaryItemID: String?
     private var returnTask: Task<Void, Never>?
     private var ownerFilter = MenuBarOwnerFilter()
-    private var sessionIdentities: [CGWindowID: (pid: pid_t, base: String, id: String)] = [:]
+    private var sessionIdentities: [CGWindowID: (pid: pid_t, base: String, id: String, named: Bool)] = [:]
 
     override init() {
         super.init()
@@ -519,6 +527,10 @@ final class MenuBarManagerStore: NSObject, ObservableObject {
         }
     }
 
+    private var fixedFrames: [CGRect] {
+        items.compactMap { $0.canHide ? nil : $0.frame }
+    }
+
     private func layoutHasDrifted() -> Bool {
         guard let boundary = currentBoundary?.frame else { return true }
         return !MenuBarLayoutPolicy.isSynchronized(layoutEntries, boundary: boundary)
@@ -531,7 +543,7 @@ final class MenuBarManagerStore: NSObject, ObservableObject {
         guard let boundary = currentBoundary?.frame, let divider = boundaryItem,
               !isTerminating, !sessionSuspended, !longCaptureInteraction,
               !layoutDragActive, temporaryItemID == nil else { return false }
-        let change = MenuBarLayoutPolicy.dividerChange(layoutEntries, boundary: boundary)
+        let change = MenuBarLayoutPolicy.dividerChange(layoutEntries, boundary: boundary, fixed: fixedFrames)
         guard change != .keep else {
             dividerFailures = 0
             nextDividerAttempt = .distantPast
@@ -603,8 +615,12 @@ final class MenuBarManagerStore: NSObject, ObservableObject {
         var found: [ManagedMenuBarItem] = []
         let statusLayer = Int(CGWindowLevelForKey(.statusWindow))
         let menuLayer = Int(CGWindowLevelForKey(.mainMenuWindow))
+        var unnamed = Set<CGWindowID>()
+        var namedOwners = Set<pid_t>()
         if let windows = CGWindowListCopyWindowInfo([.optionAll, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] {
-            currentBoundary = boundaryWindow(in: windows)
+            let reference = boundaryWindow(in: windows)
+            let primaryWidth = NSScreen.screens.first?.frame.width ?? .infinity
+            if let reference, MenuBarRetryPolicy.isActiveBar(reference.frame) { currentBoundary = reference }
             for entry in windows {
                 guard let layer = entry[kCGWindowLayer as String] as? NSNumber,
                       layer.intValue == statusLayer || layer.intValue == menuLayer,
@@ -615,25 +631,34 @@ final class MenuBarManagerStore: NSObject, ObservableObject {
                       bounds.height >= 18,
                       bounds.height <= 64,
                       bounds.width >= 8,
-                      bounds.width <= 600,
-                      MenuBarRetryPolicy.isLayoutCandidate(bounds, onScreen: (entry[kCGWindowIsOnscreen as String] as? Bool) == true, hasName: !(entry[kCGWindowName as String] as? String ?? "").isEmpty),
-                      abs(bounds.minY) <= 8 else { continue }
+                      bounds.width <= 600 else { continue }
+                let windowName = entry[kCGWindowName as String] as? String
+                let hasName = windowName?.isEmpty == false
+                guard windowName != "System Status Item Clone",
+                      MenuBarRetryPolicy.belongsToBar(bounds, divider: reference?.frame, primaryWidth: primaryWidth, hasName: hasName),
+                      MenuBarRetryPolicy.isLayoutCandidate(bounds, onScreen: (entry[kCGWindowIsOnscreen as String] as? Bool) == true, hasName: hasName) else { continue }
                 let rawName = entry[kCGWindowOwnerName as String] as? String
                 let ownerName = rawName ?? L10n.tr("unknown.app")
                 guard owner.int32Value != ProcessInfo.processInfo.processIdentifier,
                       ownerName != "Window Server" else { continue }
-                let windowName = entry[kCGWindowName as String] as? String
-                guard windowName != "System Status Item Clone" else { continue }
                 sawWindowCandidate = true
                 guard ownerFilter.includes(owner.int32Value, hasLiveWindow: true) else { continue }
-                let title = windowName?.isEmpty == false ? windowName! : ownerName
+                let title = hasName ? windowName! : ownerName
                 let known = sessionIdentities[windowNumber.uint32Value]
                 let identifier: String
-                if let known, known.pid == owner.int32Value {
+                if let known, known.pid == owner.int32Value, known.named || !hasName {
                     identifier = known.base
                 } else {
+                    // A fallback first seen during a Space change must not
+                    // override a real identifier for the rest of the session.
+                    sessionIdentities[windowNumber.uint32Value] = nil
                     identifier = stableMenuBarIdentifier(ownerPID: owner.int32Value, ownerName: rawName ?? "未知应用",
-                                                         title: windowName?.isEmpty == false ? title : rawName ?? "未知应用")
+                                                         title: hasName ? title : rawName ?? "未知应用")
+                }
+                if hasName || sessionIdentities[windowNumber.uint32Value]?.named == true {
+                    namedOwners.insert(owner.int32Value)
+                } else {
+                    unnamed.insert(windowNumber.uint32Value)
                 }
                 found.append(
                     ManagedMenuBarItem(
@@ -649,6 +674,14 @@ final class MenuBarManagerStore: NSObject, ObservableObject {
                         element: nil
                     )
                 )
+            }
+            // Same-size displays can overlap in Quartz coordinates. Prefer
+            // the named originals over anonymous mirrors of the same owner.
+            if !unnamed.isEmpty {
+                found.removeAll { item in
+                    guard let id = item.windowID, unnamed.contains(id), namedOwners.contains(item.ownerPID) else { return false }
+                    return item.frame?.maxX ?? 0 <= 0
+                }
             }
         }
         if !sawWindowCandidate, inspectorVisible || isAggregationPanelVisible {
@@ -678,7 +711,7 @@ final class MenuBarManagerStore: NSObject, ObservableObject {
                 while used.contains("\(item.id)|slot:\(slot)") { slot += 1 }
                 identity = "\(item.id)|slot:\(slot)"
             } else { identity = item.id }
-            sessionIdentities[windowID] = (item.ownerPID, item.id, identity)
+            sessionIdentities[windowID] = (item.ownerPID, item.id, identity, !unnamed.contains(windowID))
             return ManagedMenuBarItem(id: identity, title: item.title, applicationName: item.applicationName, help: item.help, originalPosition: item.originalPosition, size: item.size, positionSettable: item.positionSettable, ownerPID: item.ownerPID, windowID: item.windowID, element: item.element)
         }
         var foundMap: [String: ManagedMenuBarItem] = [:]
@@ -797,6 +830,7 @@ final class MenuBarManagerStore: NSObject, ObservableObject {
     }
 
     private func frontmostChanged() {
+        if retriedMissingBoundary { workspaceChanged() }
         if Self.browserProtected {
             guard isApplyingLayout || waitingForInput else { return }
             layoutTask?.cancel()
@@ -917,7 +951,9 @@ final class MenuBarManagerStore: NSObject, ObservableObject {
                     }
                 }
             }
-            var previousSignature = ""
+            var attemptedDivider = false
+            var failed = Set<String>()
+            var attempted = Set<String>()
             var madeProgress = false
             for _ in 0..<4 {
                 guard !self.deferForBrowser() else { return }
@@ -931,38 +967,50 @@ final class MenuBarManagerStore: NSObject, ObservableObject {
                 guard let boundary = self.currentBoundary?.frame else { break }
                 needsReadback = false
                 if self.updateDivider() { return }
-                if let fixed = self.items.filter({ !$0.canHide }).compactMap(\.frame).filter({ $0.minX >= 0 }).min(by: { $0.minX < $1.minX }),
-                   boundary.midX > fixed.minX,
-                   let boundaryWindow = self.currentBoundary {
+                let fixed = self.fixedFrames
+                let entries = self.layoutEntries
+                let firstFixed = fixed.filter { $0.minX >= 0 }.map(\.minX).min()
+                let dividerTarget: CGPoint?
+                if let firstFixed, boundary.midX > firstFixed {
+                    dividerTarget = CGPoint(x: firstFixed - 2, y: boundary.midY)
+                } else {
+                    dividerTarget = MenuBarLayoutPolicy.dividerInsertionTarget(entries, boundary: boundary, fixed: fixed)
+                }
+                if !attemptedDivider, let dividerTarget, let boundaryWindow = self.currentBoundary {
+                    attemptedDivider = true
                     needsReadback = true
                     self.isMovingItems = true
-                    await Self.performDrag(MenuBarDragOperation(start: boundary.center, end: CGPoint(x: fixed.minX - 2, y: boundary.midY), pid: ProcessInfo.processInfo.processIdentifier, windowID: boundaryWindow.windowID), inputRevision: inputRevision)
+                    await Self.performDrag(MenuBarDragOperation(start: boundary.center, end: dividerTarget, pid: ProcessInfo.processInfo.processIdentifier, windowID: boundaryWindow.windowID), inputRevision: inputRevision)
                     self.isMovingItems = false
-                    guard await MenuBarWindowQuery.waitForMove(boundaryWindow.windowID,
-                        owner: ProcessInfo.processInfo.processIdentifier, from: boundary.midX) else { break }
+                    // Never depend on the divider being draggable. Re-read
+                    // everything and fall back to individual moves on failure.
+                    if await MenuBarWindowQuery.waitForMove(boundaryWindow.windowID,
+                        owner: ProcessInfo.processInfo.processIdentifier, from: boundary.midX) {
+                        madeProgress = true
+                    }
                     continue
                 }
-                let candidates = self.orderedItems.filter { $0.canHide && $0.windowID != nil }
-                let entries = candidates.compactMap { item -> MenuBarLayoutPolicy.Entry? in
-                    guard let frame = item.frame else { return nil }
-                    return .init(id: item.id, frame: frame, mode: self.visibilityMode(for: item))
-                }
-                let move = MenuBarLayoutPolicy.nextMove(entries, boundary: boundary)
-                let next = move.flatMap { move in candidates.first(where: { $0.id == move.id }).map { ($0, move.target) } }
+                let move = MenuBarLayoutPolicy.nextMove(entries, boundary: boundary, skipping: failed)
+                let next = move.flatMap { move in self.items.first(where: { $0.id == move.id && $0.windowID != nil }).map { ($0, move.target) } }
                 guard let (item, target) = next, let frame = item.frame else {
                     guard revision == self.layoutRevision, !self.layoutHasDrifted() else { break }
                     self.finishReconciliation(since: started, path: "reconciled")
                     return
                 }
                 let signature = "\(item.id):\(Int(frame.minX)):\(Int(target.x))"
-                if signature == previousSignature { break }
-                previousSignature = signature
+                guard attempted.insert(signature).inserted else {
+                    failed.insert(item.id)
+                    continue
+                }
                 needsReadback = true
                 self.isMovingItems = true
                 await Self.performDrag(MenuBarDragOperation(start: frame.center, end: target, pid: item.ownerPID, windowID: item.windowID), inputRevision: inputRevision)
                 self.isMovingItems = false
                 guard let window = item.windowID,
-                      await MenuBarWindowQuery.waitForMove(window, owner: item.ownerPID, from: frame.midX) else { break }
+                      await MenuBarWindowQuery.waitForMove(window, owner: item.ownerPID, from: frame.midX) else {
+                    failed.insert(item.id)
+                    continue
+                }
                 madeProgress = true
             }
             if Task.isCancelled || revision != self.layoutRevision || (!isUserRequest && !MenuBarInteraction.shared.isIdle) {
@@ -1093,6 +1141,10 @@ final class MenuBarManagerStore: NSObject, ObservableObject {
             errorMessage = L10n.tr("item.quit.or.access.unavailable.refresh.and.retry"); return
         }
         guard !Task.isCancelled, !sessionSuspended, !longCaptureInteraction else { return }
+        guard MenuBarRetryPolicy.isActiveBar(frame) else {
+            errorMessage = L10n.tr("waiting.for.menu.bar.layout")
+            return
+        }
         returnTask?.cancel()
         hideAggregationPanel()
         temporaryItemID = item.id
@@ -1121,7 +1173,7 @@ final class MenuBarManagerStore: NSObject, ObservableObject {
         self.returnTask = Task { @MainActor [weak self] in
             // Wait until the user's menu interaction has ended before returning the icon.
             do { try await Task.sleep(for: .seconds(2)) } catch { return }
-            while let self, self.sessionSuspended || self.longCaptureInteraction || self.hasOpenMenu(pid: item.ownerPID) {
+            while let self, self.sessionSuspended || self.longCaptureInteraction || self.hasBlockingMenu(owner: item.ownerPID) {
                 do { try await Task.sleep(for: .seconds(1)) } catch { return }
             }
             guard let self else { return }
@@ -1134,20 +1186,13 @@ final class MenuBarManagerStore: NSObject, ObservableObject {
         }
     }
 
-    private func hasBlockingMenu() -> Bool {
-        let owners = Set(items.map(\.ownerPID))
+    private func hasBlockingMenu(owner: pid_t? = nil) -> Bool {
+        let owners = owner.map { Set([$0]) } ?? Set(items.map(\.ownerPID))
         let windows = CGWindowListCopyWindowInfo(.optionOnScreenOnly, kCGNullWindowID) as? [[String: Any]] ?? []
         return windows.contains {
             guard let pid = ($0[kCGWindowOwnerPID as String] as? NSNumber)?.int32Value,
                   owners.contains(pid), let layer = ($0[kCGWindowLayer as String] as? NSNumber)?.intValue else { return false }
-            return layer == Int(CGWindowLevelForKey(.popUpMenuWindow))
-        }
-    }
-
-    private func hasOpenMenu(pid: pid_t) -> Bool {
-        let windows = CGWindowListCopyWindowInfo(.optionOnScreenOnly, kCGNullWindowID) as? [[String: Any]] ?? []
-        return windows.contains {
-            ($0[kCGWindowOwnerPID as String] as? Int32) == pid && ($0[kCGWindowLayer as String] as? Int ?? 0) >= Int(CGWindowLevelForKey(.popUpMenuWindow))
+            return MenuBarRetryPolicy.isPopupMenu(layer: layer)
         }
     }
 

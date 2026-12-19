@@ -38,6 +38,43 @@ struct MenuBarLayoutRegressionTests {
         #expect(Policy.dividerChange([item("v", 1800, 30, .visible)], boundary: closed) == .expand)
     }
 
+    @Test func recoversExposedRunWithoutHidingNowPlayingOrReorderingVisibleIcons() {
+        let divider = CGRect(x: 1389, y: 0, width: 36, height: 24)
+        let run = [item("backup",1425,38,.alwaysHidden), item("shot",1463,44,.alwaysHidden),
+                   item("remote",1507,35,.alwaysHidden), item("desk",1542,34,.alwaysHidden),
+                   item("agent",1576,38,.hidden)]
+        let nowPlaying = CGRect(x: 1614, y: 0, width: 33, height: 24)
+        let rest = [item("search",1647,31,.hidden), item("mouse",1678,36,.hidden),
+                    item("input",1714,44,.visible), item("music",1970,38,.visible)]
+        let entries = run + rest
+        #expect(!Policy.isSynchronized(entries, boundary: divider))
+        #expect(Policy.dividerInsertionTarget(entries, boundary: divider, fixed: [nowPlaying])?.x == 1612)
+        let moved = divider.offsetBy(dx: 189, dy: 0)
+        let left = run.map { item($0.id, $0.frame.minX - 36, $0.frame.width, $0.mode) }
+        #expect(Policy.dividerChange(left + rest, boundary: moved, fixed: [nowPlaying]) == .collapse)
+        let collapsed = CGRect(x: -3402, y: 0, width: 5016, height: 24)
+        let hidden = left.map { item($0.id, $0.frame.minX - 4980, $0.frame.width, $0.mode) }
+        let next = Policy.nextMove(hidden + rest, boundary: collapsed)
+        #expect(next?.id == "mouse")
+        #expect(next?.target.x == collapsed.minX - 2)
+        #expect(Policy.nextMove(hidden + rest, boundary: collapsed, skipping: ["mouse"])?.id == "search")
+        #expect(Policy.nextMove(hidden + rest, boundary: collapsed, skipping: ["search","mouse"]) == nil)
+        #expect(!Policy.isSynchronized(hidden + rest, boundary: collapsed))
+    }
+
+    @Test func dividerCannotSweepPastUnidentifiedOrVisibleWindows() {
+        let a = item("a",1792,30,.alwaysHidden)
+        let b = item("b",1822,30,.hidden)
+        let v = item("v",1852,30,.visible)
+        #expect(Policy.dividerInsertionTarget([b,a,v], boundary: open, fixed: [])?.x == 1850)
+        #expect(Policy.dividerInsertionTarget([a,v], boundary: open, fixed: []) == nil)
+        #expect(Policy.dividerInsertionTarget([a,b,v], boundary: open, fixed: [b.frame]) == nil)
+        #expect(Policy.dividerInsertionTarget([a,item("b",1840,30,.hidden)], boundary: open, fixed: []) == nil)
+        #expect(Policy.dividerInsertionTarget([a,b,v], boundary: closed, fixed: []) == nil)
+        #expect(Policy.dividerChange(nine, boundary: open, fixed: [item("fixed",1300,30,.visible).frame]) == .keep)
+        #expect(Policy.dividerChange(nine, boundary: open, fixed: [item("inactive",-3521,38,.visible).frame]) == .collapse)
+    }
+
     @Test func wronglyPlacedVisibleItemBlocksCollapse() {
         let entries = nine + [item("visible", 1340, 40, .visible)]
         #expect(Policy.dividerChange(entries, boundary: open) == .keep)

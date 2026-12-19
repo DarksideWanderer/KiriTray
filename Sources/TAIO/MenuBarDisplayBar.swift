@@ -100,7 +100,8 @@ final class MenuBarDisplayPanel: NSPanel {
 
 private extension MenuBarManagerStore {
     var iconStrip: MenuBarIconStrip {
-        MenuBarIconStrip(items: aggregateItems, images: itemImages, fallbackIcon: applicationIcon, activate: activate)
+        MenuBarIconStrip(items: aggregateItems, images: itemImages, fallbackIcon: applicationIcon,
+                         activate: activate, inventory: items)
     }
 }
 
@@ -115,6 +116,7 @@ struct MenuBarIconStrip: View {
     let images: [String: NSImage]
     let fallbackIcon: (ManagedMenuBarItem) -> NSImage?
     let activate: (ManagedMenuBarItem) -> Void
+    var inventory: [ManagedMenuBarItem]? = nil
 
     private let inset: CGFloat = 5
     private let spacing: CGFloat = 2
@@ -150,17 +152,19 @@ struct MenuBarIconStrip: View {
                     .font(.caption).foregroundStyle(.secondary).lineLimit(1)
                     .frame(maxWidth: .infinity)
             } else {
+                let labels = MenuBarItemLabel.labels(for: inventory ?? items)
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: spacing) {
                         ForEach(items) { item in
+                            let label = labels[item.id] ?? item.displayLabel
                             Button { activate(item) } label: {
                                 icon(for: item)
                                     .frame(width: buttonWidth(item), height: height)
                                     .contentShape(Rectangle())
                             }
                             .buttonStyle(.plain)
-                            .accessibilityLabel("\(item.applicationName) · \(item.title)")
-                            .help("\(item.applicationName) · \(item.title)")
+                            .accessibilityLabel(label.text)
+                            .help(label.text)
                         }
                     }
                 }

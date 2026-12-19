@@ -129,6 +129,35 @@ final class MenuBarInteraction: @unchecked Sendable {
 }
 
 enum MenuBarRetryPolicy {
+    static func isActiveBar(_ frame: CGRect) -> Bool {
+        !frame.isEmpty && abs(frame.minY) <= 8
+    }
+
+    /// On a second display WindowServer can publish *unnamed* copies at
+    /// y = 0 even if that display has a different origin. When the primary
+    /// bar is parked above a full-screen Space, follow its real row for
+    /// inventory only. Negative x by itself is not proof of a hidden icon.
+    static func belongsToBar(_ frame: CGRect, divider: CGRect?, primaryWidth: CGFloat, hasName: Bool) -> Bool {
+        if let divider {
+            guard abs(frame.height - divider.height) <= 2 else { return false }
+            // Already hidden originals can stay at the normal y while the
+            // visible part of the menu bar slides away.
+            let parkedHidden = divider.minX < 0 && frame.maxX <= divider.minX + 1 && isActiveBar(frame)
+            guard abs(frame.minY - divider.minY) <= 2 || parkedHidden else { return false }
+        } else if !isActiveBar(frame) { return false }
+        if frame.minX >= primaryWidth { return false }
+        if frame.maxX <= 0 && !hasName {
+            guard let divider, divider.minX < 0, frame.maxX <= divider.minX + 1 else { return false }
+        }
+        return true
+    }
+
+    static func isPopupMenu(layer: Int) -> Bool {
+        // Display utilities keep overlay windows above the popup layer for
+        // their entire lifetime. They must not suspend icon restoration.
+        layer == Int(CGWindowLevelForKey(.popUpMenuWindow))
+    }
+
     static func interactionFrame(_ frame: CGRect, menuBarHeight: CGFloat) -> CGRect {
         CGRect(x: frame.minX, y: frame.minY, width: frame.width,
                height: min(frame.height, max(1, menuBarHeight)))
