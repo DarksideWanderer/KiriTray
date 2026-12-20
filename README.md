@@ -6,9 +6,9 @@ KiriTray brings everyday Mac tools to the menu bar, Finder and the Dock. Right-c
 
 ![KiriTray Finder actions and menu bar dashboard with sample data](docs/preview-en.png)
 
-**Apple Silicon · macOS 15+ · Apache-2.0** · [Download the beta DMG and SHA-256 checksum](https://github.com/DarksideWanderer/KiriTray/releases/tag/v0.2.0-beta.1)
+**Apple Silicon · macOS 15+ · Apache-2.0** · [Download v0.3.0 DMG and SHA-256 checksum](https://github.com/DarksideWanderer/KiriTray/releases/tag/v0.3.0)
 
-**This beta is ad hoc signed and has not been notarized by Apple.** macOS may block it. Verify the download against the checksum on the release page and review [Apple’s guidance](https://support.apple.com/en-us/102445) before deciding whether to open it. You can also build from source below.
+**This prerelease uses an ad hoc signature and has not been notarized by Apple.** macOS may block it. Verify the download against the checksum on the release page and review [Apple’s guidance](https://support.apple.com/en-us/102445) before deciding whether to open it. You can also build from source below.
 
 Quit any running copy, open the disk image, drag KiriTray to Applications, eject the image and launch KiriTray from Applications. Enable the Finder extension separately if you use the context menu. Grant permissions only for features you turn on. Locally signed upgrades may require renewed consent.
 
