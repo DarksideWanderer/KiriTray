@@ -332,4 +332,128 @@ struct LongScreenshotTests {
         #expect(LongCaptureSource.resolve(point, windows: [entry(.screenSaverWindow, 4), source]) == nil)
         #expect(LongCaptureSource.resolve(point, windows: [entry(.normalWindow, 91), source])?.windowID == 91)
     }
+
+    @Test func onlyBetterDisplayFullScreenFilterCanPassThroughToTheWindowBelow() {
+        let screen = CGRect(x: -2560, y: -120, width: 2560, height: 1440)
+        let point = CGPoint(x: screen.midX, y: screen.midY)
+        let level = Int(CGWindowLevelForKey(.cursorWindow)) - 1
+        func window(_ id: CGWindowID, _ layer: Int, _ rect: CGRect) -> [String: Any] {
+            [kCGWindowLayer as String: layer, kCGWindowOwnerPID as String: getpid() + pid_t(id),
+             kCGWindowNumber as String: id, kCGWindowAlpha as String: 1.0,
+             kCGWindowBounds as String: rect.dictionaryRepresentation]
+        }
+        let filter = window(1, level, screen)
+        let chat = window(2, 0, screen.insetBy(dx: 80, dy: 45))
+        let lock = window(3, Int(CGWindowLevelForKey(.screenSaverWindow)), screen)
+        func resolve(_ stack: [[String: Any]]) -> CGWindowID? {
+            LongCaptureSource.resolve(point, windows: stack, displayAt: { _ in screen },
+                bundleID: { $0 == getpid() + 1 ? "pro.betterdisplay.BetterDisplay" : nil })?.windowID
+        }
+        #expect(resolve([filter, chat]) == 2)
+        #expect(resolve([filter, lock, chat]) == nil)
+        #expect(resolve([filter, window(4, 0, screen), chat]) == 4)
+        #expect(resolve([filter]) == nil)
+        #expect(resolve([window(1, level, screen.insetBy(dx: 1, dy: 1)), chat]) == nil)
+        #expect(resolve([window(1, level - 1, screen), chat]) == nil)
+        #expect(resolve([window(5, level, screen), chat]) == nil)
+    }
+
+    @MainActor private func waitForSession(_ condition: () -> Bool) async throws {
+        for _ in 0..<200 {
+            if condition() { return }
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        try #require(condition())
+    }
+
+    @Test @MainActor func retryReusesSelectionAndNeverSwitchesWindowsDuringFirstFrame() async throws {
+        let suite = "KiriTray.Test.LongCapture." + UUID().uuidString
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let rect = CGRect(x: 60, y: 80, width: 240, height: 448)
+        let chat = LongCaptureSource(pid: getpid(), windowID: 25, bounds: rect)
+        let other = LongCaptureSource(pid: getpid(), windowID: 26, bounds: rect)
+        var current: LongCaptureSource?
+        let frame = try image(start: 0, height: 448)
+        var captures = 0
+        var completed = 0
+        let session = LongCaptureSession(target: .init(rect: rect, windowID: nil), saveLocation: .init(defaults: defaults),
+            sourceAt: { _ in current }, captureFrame: {
+                captures += 1
+                if captures == 1 { current = other }
+                if captures == 2 { throw CaptureError.message("temporary capture error") }
+                return frame
+            }, completion: { _, _ in completed += 1 })
+        defer { session.cancel() }
+        // No panel, global event monitor, screen pixels or real scroll events.
+        session.beginSampling()
+        try await waitForSession { session.canRetrySetup }
+        #expect(captures == 0 && !session.ready)
+        current = chat
+        session.beginSampling()
+        try await waitForSession { session.canRetrySetup }
+        #expect(captures == 1 && session.dimensions.isEmpty)
+        session.beginSampling()
+        try await waitForSession { session.canRetrySetup }
+        #expect(captures == 1)
+        current = chat
+        session.beginSampling()
+        try await waitForSession { session.canRetrySetup }
+        #expect(captures == 2)
+        session.beginSampling()
+        session.beginSampling()
+        try await waitForSession { session.ready }
+        #expect(captures == 3 && !session.paused && !session.automatic && session.warning == nil)
+        session.cancel()
+        session.beginSampling()
+        #expect(completed == 1 && !session.canRetrySetup)
+    }
+
+    @Test @MainActor func shiftSelectedWindowCannotBeReplacedAndCancelledRetryCannotStart() async throws {
+        let suite = "KiriTray.Test.LongCapture." + UUID().uuidString
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let rect = CGRect(x: 60, y: 80, width: 240, height: 448)
+        var id: CGWindowID = 26
+        var captures = 0
+        let session = LongCaptureSession(target: .init(rect: rect, windowID: nil, windowIDs: [25]),
+            saveLocation: .init(defaults: defaults), sourceAt: { _ in .init(pid: getpid(), windowID: id, bounds: rect) },
+            captureFrame: { captures += 1; return try image(start: 0, height: 448) }, completion: { _, _ in })
+        session.beginSampling()
+        try await waitForSession { session.canRetrySetup }
+        id = 25
+        session.beginSampling()
+        session.cancel()
+        try await Task.sleep(for: .milliseconds(220))
+        #expect(captures == 0 && !session.ready && !session.canRetrySetup)
+    }
+
+    @Test @MainActor func resumeAfterTransientFailurePreservesTheFirstFrame() async throws {
+        let suite = "KiriTray.Test.LongCapture." + UUID().uuidString
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let rect = CGRect(x: 60, y: 80, width: 240, height: 448)
+        let first = try image(start: 0, height: 448)
+        let second = try image(start: 95, height: 448)
+        var captures = 0
+        let session = LongCaptureSession(target: .init(rect: rect, windowID: 25),
+            saveLocation: .init(defaults: defaults), sourceAt: { _ in .init(pid: getpid(), windowID: 25, bounds: rect) },
+            captureFrame: {
+                captures += 1
+                if captures == 2 { throw CaptureError.message("temporary capture error") }
+                return captures == 1 ? first : second
+            }, completion: { _, _ in })
+        defer { session.cancel() }
+        session.beginSampling()
+        try await waitForSession { session.ready }
+        let dimensions = session.dimensions
+        session.togglePause()
+        session.togglePause()
+        try await waitForSession { session.paused && session.warning != nil }
+        #expect(session.canSample && session.ready && !session.canRetrySetup && session.dimensions == dimensions)
+        session.togglePause()
+        try await waitForSession { session.dimensions != dimensions }
+        #expect(session.dimensions == L10n.tr("frames", "240", "543", "2"))
+        #expect(!session.automatic && !session.paused && session.warning == nil)
+    }
 }

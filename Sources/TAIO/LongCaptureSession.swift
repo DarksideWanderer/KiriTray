@@ -55,12 +55,14 @@ final class LongCaptureSession: ObservableObject {
     @Published private(set) var exporting = false
     @Published private(set) var ready = false
     @Published private(set) var canSample = true
+    var canRetrySetup: Bool { !ready && !canSample && !closed }
     @Published private(set) var status = L10n.tr("preparing.scrolling.capture")
     @Published private(set) var dimensions = ""
     @Published private(set) var sourceApplication = ""
     @Published private(set) var warning: String?
     let saveLocation: ScreenshotSaveLocation
     private let target: CaptureTarget
+    private let sourceAt: (CGPoint) -> LongCaptureSource?
     private let captureFrame: () async throws -> CGImage
     private let completion: (CGImage?, URL?) -> Void
     private var buffer: LongScreenshotBuffer?
@@ -77,18 +79,40 @@ final class LongCaptureSession: ObservableObject {
     private var samplingRevision = 0
 
     init(target: CaptureTarget, saveLocation: ScreenshotSaveLocation,
+         sourceAt: @escaping (CGPoint) -> LongCaptureSource? = LongCaptureSource.at,
          captureFrame: @escaping () async throws -> CGImage, completion: @escaping (CGImage?, URL?) -> Void) {
         self.target = target; self.saveLocation = saveLocation
+        self.sourceAt = sourceAt
         self.captureFrame = captureFrame; self.completion = completion
     }
 
     func start() {
+        guard panel == nil, !closed else { return }
         hiddenWindows = NSApp.windows.filter {
             $0.isVisible && ["main", "settings"].contains($0.identifier?.rawValue ?? "")
         }
         hiddenWindows.forEach { $0.orderOut(nil) }
         mask.show(region: target.rect)
         showPanel()
+        wheelMonitor = NSEvent.addGlobalMonitorForEvents(matching: [.scrollWheel, .leftMouseDragged, .leftMouseDown, .rightMouseDown, .otherMouseDown]) { [weak self] event in
+            guard let self, self.ready, let cg = event.cgEvent,
+                  cg.getIntegerValueField(.eventSourceUserData) != LongCaptureWheel.marker else { return }
+            if self.automatic { self.stopAutomatic(L10n.tr("manual.scrolling.enabled")) }
+            if (event.type == .scrollWheel || event.type == .leftMouseDragged), self.target.rect.contains(cg.location) {
+                self.requestSample()
+            }
+        }
+        beginSampling()
+    }
+
+    // A failed first frame can be retried in place. Keep the selection,
+    // event monitor and any already identified window across attempts.
+    func beginSampling() {
+        guard !closed, !ready, task == nil else { return }
+        paused = false
+        canSample = true
+        warning = nil
+        status = L10n.tr("preparing.scrolling.capture")
         task = Task { await run() }
     }
 
@@ -101,14 +125,17 @@ final class LongCaptureSession: ObservableObject {
             guard NSScreen.screens.contains(where: { $0.frame.contains(cocoaRegion) }) else {
                 throw CaptureError.message(L10n.tr("select.an.area.on.a.single.display"))
             }
-            guard let source = LongCaptureSource.at(center),
-                  target.windowID == nil || source.windowID == target.windowID else {
-                throw CaptureError.message(L10n.tr("bring.the.window.forward.and.center.the.selection"))
+            let selectedID = target.windowID ?? target.windowIDs.first
+            guard target.windowIDs.count <= 1, let candidate = sourceAt(center),
+                  let id = candidate.windowID, selectedID == nil || id == selectedID,
+                  source?.matches(candidate) != false else {
+                throw CaptureError.message(L10n.tr("scroll.target.unavailable"))
             }
-            sourceApplication = NSRunningApplication(processIdentifier: source.pid)?.localizedName ?? L10n.tr("target.app")
-            self.source = source
+            source = candidate
+            sourceApplication = NSRunningApplication(processIdentifier: candidate.pid)?.localizedName ?? L10n.tr("target.app")
             let first = try await captureFrame()
             try Task.checkCancellation()
+            guard sourceIsCurrent() else { throw CaptureError.message(L10n.tr("scroll.target.unavailable")) }
             let buffer = try LongScreenshotBuffer(first: first)
             self.buffer = buffer
             let width = first.width
@@ -116,14 +143,6 @@ final class LongCaptureSession: ObservableObject {
             dimensions = L10n.tr("1.frame", "\(width)", "\(first.height)")
             status = Self.manualHint
 
-            wheelMonitor = NSEvent.addGlobalMonitorForEvents(matching: [.scrollWheel, .leftMouseDragged, .leftMouseDown, .rightMouseDown, .otherMouseDown]) { [weak self] event in
-                guard let self, let cg = event.cgEvent,
-                      cg.getIntegerValueField(.eventSourceUserData) != LongCaptureWheel.marker else { return }
-                if self.automatic { self.stopAutomatic(L10n.tr("manual.scrolling.enabled")) }
-                if (event.type == .scrollWheel || event.type == .leftMouseDragged), self.target.rect.contains(cg.location) {
-                    self.requestSample()
-                }
-            }
             if wheelMonitor == nil { status = L10n.tr("manual.scrolling.unavailable.auto.scroll.or.export.a") }
             var lastAppend = 0.0
             for await _ in requests.stream {
@@ -134,17 +153,7 @@ final class LongCaptureSession: ObservableObject {
                 }
                 repeat {
                     try await Task.sleep(for: .milliseconds(80))
-                    guard isSampling(revision) else { break }
-                    guard sourceIsCurrent() else {
-                        pause(L10n.tr("window.covered.or.moved.restore.its.position.to"))
-                        break
-                    }
-                    let sample = try await captureFrame()
-                    guard isSampling(revision) else { break }
-                    guard sourceIsCurrent() else {
-                        pause(L10n.tr("window.covered.or.moved.restore.its.position.to"))
-                        break
-                    }
+                    guard let sample = await sampleFrame(revision: revision) else { break }
                     let (result, height, frames) = await buffer.append(sample)
                     if result == .appended { dimensions = L10n.tr("frames", "\(width)", "\(height)", "\(frames)") }
                     guard isSampling(revision) else { break }
@@ -169,11 +178,11 @@ final class LongCaptureSession: ObservableObject {
                     }
                 } while isSampling(revision) && ProcessInfo.processInfo.systemUptime - lastWheel < 0.42
             }
-        } catch is CancellationError { }
-        catch {
-            guard !closed else { return }
-            pause(buffer == nil ? L10n.tr("setup.failed.cancel.and.retry") : L10n.tr("stopped.copy.or.save.the.existing.capture"))
-            warning = error.localizedDescription
+        } catch {
+            guard !closed, !Task.isCancelled else { return }
+            task = nil
+            pause(error.localizedDescription)
+            warning = status
             canSample = false
         }
     }
@@ -240,10 +249,7 @@ final class LongCaptureSession: ObservableObject {
                 let wait = attempt == 0 ? 92 : (acceptedHeight == startHeight ? 155 : 90)
                 try await Task.sleep(for: .milliseconds(wait))
                 guard automatic, isSampling(revision) else { return }
-                guard sourceIsCurrent() else { pause(L10n.tr("window.covered.or.moved.auto.scroll.stopped")); return }
-                let frame = try await captureFrame()
-                guard automatic, isSampling(revision) else { return }
-                guard sourceIsCurrent() else { pause(L10n.tr("window.covered.or.moved.auto.scroll.stopped")); return }
+                guard let frame = await sampleFrame(revision: revision) else { return }
                 let (result, height, frames) = await buffer.append(frame)
                 if result == .appended { dimensions = L10n.tr("frames", "\(width)", "\(height)", "\(frames)") }
                 guard automatic, isSampling(revision) else { return }
@@ -286,8 +292,29 @@ final class LongCaptureSession: ObservableObject {
     }
 
     private func sourceIsCurrent() -> Bool {
-        guard let source, let current = LongCaptureSource.at(center) else { return false }
+        guard let source, let current = sourceAt(center) else { return false }
         return source.matches(current)
+    }
+
+    private func sampleFrame(revision: Int) async -> CGImage? {
+        guard isSampling(revision) else { return nil }
+        func pauseForObstruction() {
+            pause(automatic ? L10n.tr("window.covered.or.moved.auto.scroll.stopped")
+                            : L10n.tr("window.covered.or.moved.restore.its.position.to"))
+        }
+        guard sourceIsCurrent() else { pauseForObstruction(); return nil }
+        do {
+            let frame = try await captureFrame()
+            guard isSampling(revision) else { return nil }
+            guard sourceIsCurrent() else { pauseForObstruction(); return nil }
+            return frame
+        } catch {
+            // Keep the consumer alive so Resume can continue with the same buffer.
+            guard isSampling(revision) else { return nil }
+            pause(L10n.tr("scroll.frame.failed"))
+            warning = status
+            return nil
+        }
     }
 
     private func requestSample() {
@@ -424,8 +451,13 @@ struct LongCaptureControls: View {
                     .accessibilityIdentifier("capture.autoScroll")
                     .disabled(!session.ready || !session.canSample)
                     .help(L10n.tr("send.scroll.events.to.the.center.click.again"))
-                Button(session.paused ? L10n.tr("resume") : L10n.tr("pause"), systemImage: session.paused ? "play" : "pause") { session.togglePause() }
-                    .disabled(!session.ready || !session.canSample)
+                if session.canRetrySetup {
+                    Button(L10n.tr("retry"), systemImage: "arrow.clockwise") { session.beginSampling() }
+                        .accessibilityIdentifier("capture.retryLongScreenshot")
+                } else {
+                    Button(session.paused ? L10n.tr("resume") : L10n.tr("pause"), systemImage: session.paused ? "play" : "pause") { session.togglePause() }
+                        .disabled(!session.ready || !session.canSample)
+                }
                 Button(L10n.tr("folder"), systemImage: "folder") { session.chooseDirectory() }
                     .labelStyle(.iconOnly)
                     .disabled(!session.ready)

@@ -322,8 +322,13 @@ final class CaptureCoordinator: NSObject, ObservableObject, SCRecordingOutputDel
             guard let display = content.displays.max(by: { $0.frame.intersection(target.rect).area < $1.frame.intersection(target.rect).area }), display.frame.intersects(target.rect) else {
                 throw CaptureError.message(L10n.tr("display.for.selection.unavailable"))
             }
-            let ownWindows = content.windows.filter { $0.owningApplication?.processID == ProcessInfo.processInfo.processIdentifier }
-            filter = SCContentFilter(display: display, excludingWindows: ownWindows)
+            let excluded = content.windows.filter { window in
+                window.owningApplication?.processID == ProcessInfo.processInfo.processIdentifier ||
+                    (!isRecording && LongCaptureSource.isDisplayFilter(
+                        layer: Int(window.windowLayer), bounds: window.frame, display: display.frame,
+                        bundleID: window.owningApplication?.bundleIdentifier))
+            }
+            filter = SCContentFilter(display: display, excludingWindows: excluded)
             config.sourceRect = target.rect.intersection(display.frame).offsetBy(dx: -display.frame.minX, dy: -display.frame.minY)
         }
         let scale = CGFloat(filter.pointPixelScale)
@@ -346,7 +351,13 @@ final class CaptureCoordinator: NSObject, ObservableObject, SCRecordingOutputDel
                 configuration?.1.showsCursor = false
             }
             guard let (filter, config) = configuration else { throw CancellationError() }
-            return try await SCScreenshotManager.captureImage(contentFilter: filter, configuration: config)
+            do {
+                return try await SCScreenshotManager.captureImage(contentFilter: filter, configuration: config)
+            } catch {
+                // A stale display/filter must not poison a retry in the same selection.
+                configuration = nil
+                throw error
+            }
         }, completion: { [weak self] image, url in
             guard let self else { return }
             if let image {

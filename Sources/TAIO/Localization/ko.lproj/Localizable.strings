@@ -124,7 +124,6 @@
 "blocks.sleep.including.manual.sleep.but.allows.shutdown" = "수동 잠자기도 차단하지만 시스템 종료는 가능합니다. 배터리 사용량이 늘어납니다. 덮개를 닫을 때 통풍에 유의하세요.";
 "bluetooth" = "Bluetooth";
 "bottom" = "화면 하단";
-"bring.the.window.forward.and.center.the.selection" = "윈도우를 전면에 놓고 선택 영역 중앙을 스크롤할 곳에 맞추세요.";
 "brought.to.front" = "%1$@ 전면으로 이동";
 "brush" = "브러시";
 "caches" = "캐시";
@@ -1017,6 +1016,8 @@
 "screenshot.saved" = "스크린샷 저장됨";
 "screenshot.tools" = "스크린샷 도구";
 "scroll" = "스크롤";
+"scroll.frame.failed" = "화면 캡처에 실패했습니다. 재개하여 다시 시도하거나 지금까지 캡처한 부분을 복사 또는 저장하세요.";
+"scroll.target.unavailable" = "선택 영역 중앙의 윈도우를 확인할 수 없습니다. 대상 윈도우를 앞으로 가져온 후 다시 시도하세요.";
 "scroll.unfreezes.the.selection.scroll.manually.or.choose" = "스크롤을 선택하면 고정이 해제됩니다. 직접 스크롤하거나 자동 스크롤을 누르세요. 선택 영역의 중앙을 스크롤 가능한 곳에 맞추세요.";
 "search.apps" = "앱 검색";
 "search.by.app.name.or.identifier" = "앱 이름 또는 식별자로 검색하세요.";
@@ -1054,7 +1055,6 @@
 "set.up.context.menus.templates.and.favorite.folders" = "컨텍스트 메뉴, 템플릿, 즐겨찾는 폴더 설정";
 "settings" = "설정";
 "settings.dashboardpanel" = "설정…";
-"setup.failed.cancel.and.retry" = "준비 실패. 취소 후 재시도하세요";
 "shares.output.volume" = "출력 음량 공유";
 "shell.script" = "셸 스크립트";
 "shortcut.callback" = "단축키 응답 · %1$@";
@@ -1121,7 +1121,6 @@
 "stop.recording" = "기록 중지";
 "stop.scroll" = "스크롤 중지";
 "stop.service" = "서비스 중지";
-"stopped.copy.or.save.the.existing.capture" = "중지됨. 기존 캡처를 복사하거나 저장할 수 있습니다";
 "summary" = "요약";
 "sunburst" = "선버스트";
 "support.files" = "지원 파일";

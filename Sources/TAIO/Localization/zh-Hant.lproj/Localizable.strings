@@ -124,7 +124,6 @@
 "blocks.sleep.including.manual.sleep.but.allows.shutdown" = "此模式暫時禁止系統睡眠（包括手動睡眠），不影響關機。電池消耗會增加，闔蓋運行請保持通風。";
 "bluetooth" = "藍牙";
 "bottom" = "螢幕底部";
-"bring.the.window.forward.and.center.the.selection" = "請將目標視窗置於前景，並讓選區中心落在捲動內容上。";
 "brought.to.front" = "已切換並置頂 %1$@";
 "brush" = "畫筆";
 "caches" = "快取";
@@ -1017,6 +1016,8 @@
 "screenshot.saved" = "截圖已儲存";
 "screenshot.tools" = "截圖工具";
 "scroll" = "長截圖";
+"scroll.frame.failed" = "無法擷取目前畫面。可按「繼續」重試，或拷貝、儲存已擷取的長圖。";
+"scroll.target.unavailable" = "無法辨識選取範圍中心的視窗。請將目標視窗移到最前方，然後按「重試」。";
 "scroll.unfreezes.the.selection.scroll.manually.or.choose" = "選擇「長截圖」後解凍，可手動捲動或點「自動捲動」。請將選區中心放在可以捲動的區域。";
 "search.apps" = "搜尋應用程式";
 "search.by.app.name.or.identifier" = "可以按應用程式名稱或標識符查找。";
@@ -1054,7 +1055,6 @@
 "set.up.context.menus.templates.and.favorite.folders" = "設定右鍵選單、檔案樣板和常用目錄";
 "settings" = "設定";
 "settings.dashboardpanel" = "設定…";
-"setup.failed.cancel.and.retry" = "準備失敗，可取消後重試";
 "shares.output.volume" = "與輸出共用音量";
 "shell.script" = "Shell 指令稿";
 "shortcut.callback" = "快速鍵回調：%1$@";
@@ -1121,7 +1121,6 @@
 "stop.recording" = "停止螢幕錄製";
 "stop.scroll" = "停止捲動";
 "stop.service" = "停止服務";
-"stopped.copy.or.save.the.existing.capture" = "採集已停止，已有結果仍可複製或儲存";
 "summary" = "組合摘要";
 "sunburst" = "旭日圖";
 "support.files" = "支援檔案";

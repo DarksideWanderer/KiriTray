@@ -124,7 +124,6 @@
 "blocks.sleep.including.manual.sleep.but.allows.shutdown" = "此模式暂时禁止系统休眠（包括手动休眠），不影响关机。电池消耗会增加，合盖运行请保持通风。";
 "bluetooth" = "蓝牙";
 "bottom" = "屏幕底部";
-"bring.the.window.forward.and.center.the.selection" = "请将目标窗口置于前台，并让选区中心落在滚动内容上。";
 "brought.to.front" = "已切换并置顶 %1$@";
 "brush" = "画笔";
 "caches" = "缓存";
@@ -1017,6 +1016,8 @@
 "screenshot.saved" = "截图已保存";
 "screenshot.tools" = "截图工具";
 "scroll" = "长截图";
+"scroll.frame.failed" = "当前画面采集失败。可点“继续”重试，或复制、保存已有长图。";
+"scroll.target.unavailable" = "无法识别选区中心的窗口。请将目标窗口移到前台，然后点“重试”。";
 "scroll.unfreezes.the.selection.scroll.manually.or.choose" = "选择「长截图」后解冻，可手动滚动或点「自动滚动」。请将选区中心放在可以滚动的区域。";
 "search.apps" = "搜索应用";
 "search.by.app.name.or.identifier" = "可以按应用名称或标识符查找。";
@@ -1054,7 +1055,6 @@
 "set.up.context.menus.templates.and.favorite.folders" = "设置右键菜单、文件模板和常用目录";
 "settings" = "设置";
 "settings.dashboardpanel" = "设置…";
-"setup.failed.cancel.and.retry" = "准备失败，可取消后重试";
 "shares.output.volume" = "与输出共用音量";
 "shell.script" = "Shell 脚本";
 "shortcut.callback" = "快捷键回调：%1$@";
@@ -1121,7 +1121,6 @@
 "stop.recording" = "停止录屏";
 "stop.scroll" = "停止滚动";
 "stop.service" = "停止服务";
-"stopped.copy.or.save.the.existing.capture" = "采集已停止，已有结果仍可复制或保存";
 "summary" = "组合摘要";
 "sunburst" = "旭日图";
 "support.files" = "支持文件";

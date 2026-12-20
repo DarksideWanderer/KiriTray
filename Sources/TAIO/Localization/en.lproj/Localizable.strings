@@ -124,7 +124,6 @@
 "blocks.sleep.including.manual.sleep.but.allows.shutdown" = "Blocks sleep including manual sleep, but allows shutdown. Increases battery use. Keep vents clear with the lid closed.";
 "bluetooth" = "Bluetooth";
 "bottom" = "Bottom";
-"bring.the.window.forward.and.center.the.selection" = "Bring the window forward and center the selection on the scrolling area.";
 "brought.to.front" = "Brought %1$@ to front";
 "brush" = "Brush";
 "caches" = "Caches";
@@ -1017,6 +1016,8 @@
 "screenshot.saved" = "Screenshot saved";
 "screenshot.tools" = "Screenshot tools";
 "scroll" = "Scroll";
+"scroll.frame.failed" = "Frame capture failed. Resume to try again, or copy or save the capture so far.";
+"scroll.target.unavailable" = "Can’t identify the window at the center of the selection. Bring it to the front and click Retry.";
 "scroll.unfreezes.the.selection.scroll.manually.or.choose" = "Scroll unfreezes the selection. Scroll manually or choose Auto-scroll. Center the selection on scrollable content.";
 "search.apps" = "Search apps";
 "search.by.app.name.or.identifier" = "Search by app name or identifier.";
@@ -1054,7 +1055,6 @@
 "set.up.context.menus.templates.and.favorite.folders" = "Set up context menus, templates and favorite folders";
 "settings" = "Settings";
 "settings.dashboardpanel" = "Settings…";
-"setup.failed.cancel.and.retry" = "Setup failed. Cancel and retry.";
 "shares.output.volume" = "Shares output volume";
 "shell.script" = "Shell Script";
 "shortcut.callback" = "Shortcut callback · %1$@";
@@ -1121,7 +1121,6 @@
 "stop.recording" = "Stop recording";
 "stop.scroll" = "Stop scroll";
 "stop.service" = "Stop service";
-"stopped.copy.or.save.the.existing.capture" = "Stopped. Copy or save the existing capture.";
 "summary" = "Summary";
 "sunburst" = "Sunburst";
 "support.files" = "Support files";
