@@ -248,6 +248,40 @@ struct LongScreenshotTests {
         #expect(buffer.height == 531)
     }
 
+    @Test func aSettlingWheelKeepsTheFurthestFrameAndDoesNotDuplicateRows() throws {
+        var buffer = try LongScreenshotAccumulator(first: framed(0, contentHeight: 480))
+        for offset in [58, 154, 312, 486] {
+            #expect(buffer.append(try framed(offset, contentHeight: 480)) == .appended)
+        }
+        let settling = try framed(485, contentHeight: 480)
+        // No recent automatic progress means a backwards scroll must still stop.
+        #expect(buffer.append(settling) == .mismatch)
+        for _ in 0..<3 {
+            #expect(buffer.append(settling, advancedThisStep: 174) == .unchanged)
+            #expect(buffer.measurement.delta == -1 && buffer.measurement.mismatch == nil)
+        }
+        #expect(buffer.frameCount == 5 && buffer.height == 630 + 486)
+        #expect(buffer.append(try framed(489, contentHeight: 480)) == .appended)
+        #expect(buffer.measurement.delta == 3 && buffer.frameCount == 6)
+        let actual = try #require(LongScreenshotPixels(cgImage: buffer.render()))
+        let expected = try #require(LongScreenshotPixels(cgImage: framed(0, contentHeight: 480 + 489)))
+        let identical = actual.bytes.elementsEqual(expected.bytes)
+        #expect(identical)
+    }
+
+    @Test func settlingRequiresSmallUnambiguousMotionWithinOneWheelStep() throws {
+        var buffer = try LongScreenshotAccumulator(first: framed(0))
+        #expect(buffer.append(try framed(90)) == .appended)
+        #expect(buffer.append(try framed(88), advancedThisStep: 4) == .mismatch)
+        #expect(buffer.measurement.mismatch == .reverse)
+        #expect(buffer.append(try framed(82), advancedThisStep: 90) == .mismatch)
+        #expect(buffer.measurement.mismatch == .reverse && buffer.measurement.delta == -8)
+        #expect(buffer.append(try framed(8000), advancedThisStep: 90) == .mismatch)
+        #expect(buffer.append(try framed(91, top: 85), advancedThisStep: 90) == .mismatch)
+        #expect(buffer.measurement.mismatch == .dimensions)
+        #expect(buffer.frameCount == 2 && buffer.height == 560)
+    }
+
     @Test func periodicRowsCannotDetermineScrollDistance() throws {
         func tiled(_ offset: Int) throws -> CGImage {
             let context = try #require(CGContext(data: nil, width: 240, height: 400, bitsPerComponent: 8, bytesPerRow: 0,
@@ -260,6 +294,7 @@ struct LongScreenshotTests {
         }
         var buffer = try LongScreenshotAccumulator(first: tiled(0))
         #expect(buffer.append(try tiled(15)) == .mismatch)
+        #expect(buffer.measurement.mismatch == .ambiguous)
         #expect(buffer.frameCount == 1)
     }
 

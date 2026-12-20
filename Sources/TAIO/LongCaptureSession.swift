@@ -1,4 +1,5 @@
 import AppKit
+import OSLog
 import SwiftUI
 
 /// Wheel units are input, never an assumed number of image rows. Compare
@@ -50,6 +51,7 @@ enum LongCaptureWheel {
 
 @MainActor
 final class LongCaptureSession: ObservableObject {
+    private static let log = Logger(subsystem: "com.darkside.TAIO", category: "long-capture")
     @Published private(set) var paused = false
     @Published private(set) var automatic = false
     @Published private(set) var exporting = false
@@ -171,7 +173,10 @@ final class LongCaptureSession: ObservableObject {
                             if status != message { status = message }
                         }
                     case .mismatch:
-                        if warning == nil { warning = L10n.tr("no.overlap.scroll.back.to.the.previous.screen") }
+                        if warning == nil {
+                            warning = L10n.tr("no.overlap.scroll.back.to.the.previous.screen")
+                            Self.logMismatch(await buffer.measurement, frames: frames, step: 0, advanced: 0)
+                        }
                     case .limit:
                         pause(L10n.tr("size.limit.reached.copy.or.save.now"))
                         canSample = false
@@ -213,10 +218,36 @@ final class LongCaptureSession: ObservableObject {
         status = message
     }
 
+    private static func logMismatch(_ measurement: LongCaptureMeasurement, frames: Int, step: Int32, advanced: Int) {
+        guard let reason = measurement.mismatch else { return }
+        log.notice("Mismatch reason=\(reason.rawValue, privacy: .public) frames=\(frames) wheel=\(step) advanced=\(advanced) span=\(measurement.motionSpan) delta=\(measurement.delta)")
+    }
+
     private func scrollAutomatically(buffer: LongScreenshotBuffer, width: Int, viewport: Int, revision: Int) async throws {
         guard let source else { return }
         var feedback = LongScrollFeedback(height: target.rect.height)
         var acceptedHeight = await buffer.height
+        // On retry, do not send another wheel event until the current viewport
+        // is aligned with the last accepted frame. Otherwise the gap can grow.
+        if await buffer.measurement.mismatch != nil {
+            guard let frame = await sampleFrame(revision: revision) else { return }
+            let (result, height, frames) = await buffer.append(frame)
+            guard automatic, isSampling(revision) else { return }
+            switch result {
+            case .mismatch:
+                stopAutomatic(L10n.tr("auto.scroll.stopped"))
+                warning = L10n.tr("movement.uncertain.clear.portion.kept.scroll.back.one")
+                return
+            case .limit:
+                pause(L10n.tr("size.limit.reached.copy.or.save.now"))
+                canSample = false
+                return
+            case .appended:
+                acceptedHeight = height
+                dimensions = L10n.tr("frames", "\(width)", "\(height)", "\(frames)")
+            case .unchanged: break
+            }
+        }
         while automatic && isSampling(revision) {
             try await Task.sleep(for: .milliseconds(85))
             guard automatic, isSampling(revision) else { return }
@@ -250,7 +281,7 @@ final class LongCaptureSession: ObservableObject {
                 try await Task.sleep(for: .milliseconds(wait))
                 guard automatic, isSampling(revision) else { return }
                 guard let frame = await sampleFrame(revision: revision) else { return }
-                let (result, height, frames) = await buffer.append(frame)
+                let (result, height, frames) = await buffer.append(frame, advancedThisStep: acceptedHeight - startHeight)
                 if result == .appended { dimensions = L10n.tr("frames", "\(width)", "\(height)", "\(frames)") }
                 guard automatic, isSampling(revision) else { return }
                 switch result {
@@ -265,6 +296,11 @@ final class LongCaptureSession: ObservableObject {
                     continue
                 case .unchanged:
                     if acceptedHeight > startHeight {
+                        let measurement = await buffer.measurement
+                        guard automatic, isSampling(revision) else { return }
+                        if measurement.delta < 0 {
+                            Self.log.info("Settled frames=\(frames) wheel=\(feedback.step) advanced=\(acceptedHeight - startHeight) delta=\(measurement.delta)")
+                        }
                         feedback.moved(pixels: acceptedHeight - startHeight, viewport: viewport)
                     } else {
                         if attempt < 2 { continue }
@@ -280,6 +316,7 @@ final class LongCaptureSession: ObservableObject {
                     if misses < 3 && attempt < 9 { continue }
                     stopAutomatic(L10n.tr("auto.scroll.stopped"))
                     warning = L10n.tr("movement.uncertain.clear.portion.kept.scroll.back.one")
+                    Self.logMismatch(await buffer.measurement, frames: frames, step: feedback.step, advanced: acceptedHeight - startHeight)
                     return
                 case .limit:
                     pause(L10n.tr("size.limit.reached.copy.or.save.now"))

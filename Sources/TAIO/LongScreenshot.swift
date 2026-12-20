@@ -138,14 +138,14 @@ private struct LongCaptureSample {
             .prefix(16).map(\.delta)
     }
 
-    func match(_ next: Self, moving motion: Motion) -> LongCaptureMatch? {
+    func match(_ next: Self, moving motion: Motion) -> Result<LongCaptureMatch, LongCaptureMismatch> {
         let moving = motion.rows
         let minimum = max(20, (moving.count * 3 + 9) / 10)
-        guard moving.count > minimum else { return nil }
+        guard moving.count > minimum else { return .failure(.insufficientRows) }
         var best: LongCaptureMatch?
         var bestScore = Double.infinity, runnerUp = Double.infinity
         for delta in candidates(next, moving: motion, maximum: moving.count - minimum) {
-            if Task.isCancelled { return nil }
+            if Task.isCancelled { return .failure(.cancelled) }
             let overlap = moving.count - delta
             var error = 0.0, baseline = 0.0, evidence = 0, compared = 0
             var first = Int.max, last = 0, outliers = 0, precise = 0
@@ -177,13 +177,14 @@ private struct LongCaptureSample {
             if score < bestScore {
                 runnerUp = bestScore
                 bestScore = score
-                best = LongCaptureMatch(delta: delta, seam: seam)
+                best = LongCaptureMatch(delta: delta, seam: seam, score: score)
             } else {
                 runnerUp = min(runnerUp, score)
             }
         }
-        guard runnerUp > bestScore + max(0.025, bestScore * 0.08) else { return nil }
-        return best
+        guard let best else { return .failure(.noOverlap) }
+        guard runnerUp > bestScore + max(0.025, bestScore * 0.08) else { return .failure(.ambiguous) }
+        return .success(best)
     }
 }
 
@@ -192,13 +193,14 @@ private struct LongCaptureMatch {
     // Cut INSIDE matching content, never on the boundary of a fixed bar.
     // The leading portion comes from the first frame, the footer from the last.
     let seam: Int
+    let score: Double
 }
 
 enum LongScreenshotStitcher {
     static func overlap(bottom previous: CGImage, top next: CGImage) -> Int? {
         guard previous.width == next.width, previous.height == next.height,
               let a = LongCaptureSample(previous), let b = LongCaptureSample(next),
-              let moving = a.motion(comparedTo: b), let match = a.match(b, moving: moving) else { return nil }
+              let moving = a.motion(comparedTo: b), case let .success(match) = a.match(b, moving: moving) else { return nil }
         return previous.height - match.delta
     }
 
@@ -217,6 +219,17 @@ enum LongScreenshotStitcher {
 
 enum LongScreenshotAppendResult: Equatable { case appended, unchanged, mismatch, limit }
 
+enum LongCaptureMismatch: String, Error {
+    case dimensions, insufficientRows, noOverlap, ambiguous, reverse, seam, cancelled
+}
+
+/// Numeric evidence only. Never retain pixels, titles or application identifiers here.
+struct LongCaptureMeasurement: Sendable {
+    var mismatch: LongCaptureMismatch?
+    var motionSpan = 0
+    var delta = 0
+}
+
 /// Match adjacent viewports, store only new rows, render the final bitmap once.
 struct LongScreenshotAccumulator {
     private var previous: CGImage
@@ -225,6 +238,7 @@ struct LongScreenshotAccumulator {
     private var pieces: [CGImage] = []
     private(set) var height: Int
     private(set) var frameCount = 1
+    private(set) var measurement = LongCaptureMeasurement()
     let width: Int
     let maximumHeight: Int
     let maximumPixels: Int
@@ -236,15 +250,53 @@ struct LongScreenshotAccumulator {
         self.maximumHeight = maximumHeight; self.maximumPixels = maximumPixels
     }
 
-    mutating func append(_ next: CGImage) -> LongScreenshotAppendResult {
-        guard next.width == previous.width, next.height == previous.height else { return .mismatch }
+    mutating func append(_ next: CGImage, advancedThisStep: Int = 0) -> LongScreenshotAppendResult {
+        measurement = LongCaptureMeasurement()
+        guard next.width == previous.width, next.height == previous.height else {
+            measurement.mismatch = .dimensions
+            return .mismatch
+        }
         if sample == nil { sample = LongCaptureSample(previous) }
         guard let sample, let incoming = LongCaptureSample(next) else { return .limit }
         guard let moving = sample.motion(comparedTo: incoming) else { return .unchanged }
-        guard let match = sample.match(incoming, moving: moving) else { return .mismatch }
+        measurement.motionSpan = moving.rows.count
+        let forward = sample.match(incoming, moving: moving)
+        // Repeated rows can produce a plausible forward match during a small
+        // reverse movement. Check the other direction only on an imperfect
+        // match or after motion within this wheel step.
+        let forwardScore: Double
+        switch forward {
+        case .success(let candidate): forwardScore = candidate.score
+        case .failure(.noOverlap) where advancedThisStep > 0: forwardScore = .infinity
+        case .failure(let reason):
+            measurement.mismatch = reason
+            return .mismatch
+        }
+        if forwardScore > 0.025, case .success(let reverse) = incoming.match(sample, moving: moving),
+           reverse.score <= forwardScore + 0.025 {
+            guard reverse.score + 0.025 < forwardScore else {
+                measurement.mismatch = .ambiguous
+                return .mismatch
+            }
+            // Ignore only a small settling motion from this very wheel step.
+            // Keep the furthest frame as the anchor for the next forward move.
+            measurement.delta = -reverse.delta
+            let tolerance = min(6, advancedThisStep / 4, previous.height / 60)
+            if frameCount > 1, reverse.delta <= tolerance { return .unchanged }
+            measurement.mismatch = .reverse
+            return .mismatch
+        }
+        guard case .success(let match) = forward else {
+            measurement.mismatch = .noOverlap
+            return .mismatch
+        }
+        measurement.delta = match.delta
         guard height + match.delta <= maximumHeight, height + match.delta <= maximumPixels / width else { return .limit }
         let seam = max(match.seam, consumed - match.delta)
-        guard seam + match.delta < moving.rows.upperBound else { return .mismatch }
+        guard seam + match.delta < moving.rows.upperBound else {
+            measurement.mismatch = .seam
+            return .mismatch
+        }
         let rows = seam + match.delta - consumed
         if rows > 0 {
             // Copy instead of retaining a crop backed by the full viewport.
@@ -289,8 +341,9 @@ actor LongScreenshotBuffer {
     private var accumulator: LongScreenshotAccumulator
     var height: Int { accumulator.height }
     init(first: CGImage) throws { accumulator = try LongScreenshotAccumulator(first: first) }
-    func append(_ image: CGImage) -> (LongScreenshotAppendResult, Int, Int) {
-        let result = accumulator.append(image)
+    var measurement: LongCaptureMeasurement { accumulator.measurement }
+    func append(_ image: CGImage, advancedThisStep: Int = 0) -> (LongScreenshotAppendResult, Int, Int) {
+        let result = accumulator.append(image, advancedThisStep: advancedThisStep)
         return (result, accumulator.height, accumulator.frameCount)
     }
     func output() throws -> (CGImage, Data) {

@@ -73,6 +73,16 @@ xcrun swiftc -parse-as-library -I .build/debug/Modules -I Sources/CArchive \
 | 归档 | 校验解压内容，覆盖中文名、错密、损坏内容、缺卷、目标重名和取消。失败后检查无新输出和残留临时目录。 |
 | 音量 | 区分音量为零和设备静音。用隔离样本检查自动接入、应用退出后保留、重启恢复、总开关和设备清理。 |
 
+## 长截图停止时的诊断
+
+如果出现「未能确认页面位移」，记下时间，并在本机查看最近十分钟的匹配记录。
+
+```sh
+/usr/bin/log show --last 10m --info --style compact --predicate 'subsystem == "com.darkside.TAIO" AND category == "long-capture"'
+```
+
+`Mismatch` 记录拒绝原因、已接受帧数、滚轮步长、本次滚轮已拼接的像素数、变化行跨度和候选位移。位移为 0 时可能没有可信候选。`Settled` 表示同一次滚动中的微小回退已被识别，未重复拼接。诊断不写入截图、窗口标题或正文。
+
 ## 独立混音样本
 
 需要可用的纯输出立体声设备和系统音频录制权限。仅连接测试程序创建的两个无声子进程。运行前退出正在自动接入应用的 KiriTray 实例，避免重复处理样本。
