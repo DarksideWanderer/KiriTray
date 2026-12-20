@@ -42,15 +42,17 @@ private extension SIMD8 where Scalar == Int32 {
 
 /// Only the horizontal axis is sampled. Every source row remains addressable
 /// so a one-pixel displacement still produces an integral seam on Retina.
-private struct LongCaptureSample {
+struct LongCaptureSample {
     let pixels: LongScreenshotPixels
+    let signatures: [SIMD8<Int32>]
 
     init?(_ image: CGImage) {
         guard let pixels = LongScreenshotPixels(cgImage: image, maximumWidth: 144) else { return nil }
         self.pixels = pixels
+        signatures = Self.signatures(pixels)
     }
 
-    private func difference(_ y: Int, _ other: Self, _ row: Int) -> Double {
+    func difference(_ y: Int, _ other: Self, _ row: Int) -> Double {
         let stride = pixels.width * 4
         // Skip narrow scroll indicators at the edges of the viewport.
         let inset = (pixels.width / 32) * 4
@@ -90,12 +92,12 @@ private struct LongCaptureSample {
     // Nominate displacements using edge and colour evidence rather than
     // counting matching white pixels. This bounds full row checks on tall,
     // mostly blank pages. Preserve vertical resolution even on Retina.
-    private func signatures(_ rows: Range<Int>) -> [SIMD8<Int32>] {
+    private static func signatures(_ pixels: LongScreenshotPixels) -> [SIMD8<Int32>] {
         var result = [SIMD8<Int32>](repeating: .zero, count: pixels.height)
         let inset = pixels.width / 32
         let columns = pixels.width - 2 * inset
         pixels.bytes.withUnsafeBufferPointer { data in
-            for row in rows {
+            for row in 0..<pixels.height {
                 let start = (row * pixels.width + inset) * 4
                 for segment in 0..<8 {
                     let left = segment * columns / 8
@@ -114,7 +116,7 @@ private struct LongCaptureSample {
 
     private func candidates(_ next: Self, moving motion: Motion, maximum: Int) -> [Int] {
         let rows = motion.rows
-        let left = signatures(rows), right = next.signatures(rows)
+        let left = signatures, right = next.signatures
         let changed = rows.filter { motion.errors[$0] >= 0.8 }
         let hop = max(1, (changed.count + 47) / 48)
         let anchors = stride(from: 0, to: changed.count, by: hop).map { changed[$0] }
@@ -138,7 +140,7 @@ private struct LongCaptureSample {
             .prefix(16).map(\.delta)
     }
 
-    func match(_ next: Self, moving motion: Motion) -> Result<LongCaptureMatch, LongCaptureMismatch> {
+    private func match(_ next: Self, moving motion: Motion) -> Result<LongCaptureMatch, LongCaptureMismatch> {
         let moving = motion.rows
         let minimum = max(20, (moving.count * 3 + 9) / 10)
         guard moving.count > minimum else { return .failure(.insufficientRows) }
@@ -186,28 +188,55 @@ private struct LongCaptureSample {
         guard runnerUp > bestScore + max(0.025, bestScore * 0.08) else { return .failure(.ambiguous) }
         return .success(best)
     }
+
+    func alignment(_ next: Self, moving motion: Motion, advanced: Bool = false,
+                   consumed: Int = 0, tracking: [UInt8] = []) -> Result<LongCaptureMatch, LongCaptureMismatch> {
+        if stationaryOutsideAnimation(next, moving: motion, tracking: tracking) {
+            return .success(LongCaptureMatch(delta: 0, seam: 0, score: 0))
+        }
+        let forward = match(next, moving: motion)
+        switch forward {
+        case .failure(.noOverlap), .failure(.insufficientRows):
+            // Vote for both directions once the stationary check has failed.
+            if let local = regionMatch(next, moving: motion, consumed: consumed) { return .success(local) }
+            if advanced, case .success(let reverse) = next.match(self, moving: motion) {
+                return .success(reverse.reversed)
+            }
+        case .success(let candidate):
+            if candidate.score > 0.025, case .success(let reverse) = next.match(self, moving: motion),
+               reverse.score <= candidate.score + 0.025 {
+                guard reverse.score + 0.025 < candidate.score else { return .failure(.ambiguous) }
+                return .success(reverse.reversed)
+            }
+        default: break
+        }
+        return forward
+    }
 }
 
-private struct LongCaptureMatch {
+struct LongCaptureMatch {
     let delta: Int
     // Cut INSIDE matching content, never on the boundary of a fixed bar.
     // The leading portion comes from the first frame, the footer from the last.
     let seam: Int
     let score: Double
+    var reversed: Self { Self(delta: -delta, seam: 0, score: score) }
 }
 
 enum LongScreenshotStitcher {
     static func overlap(bottom previous: CGImage, top next: CGImage) -> Int? {
         guard previous.width == next.width, previous.height == next.height,
               let a = LongCaptureSample(previous), let b = LongCaptureSample(next),
-              let moving = a.motion(comparedTo: b), case let .success(match) = a.match(b, moving: moving) else { return nil }
+              let moving = a.motion(comparedTo: b), case let .success(match) = a.alignment(b, moving: moving),
+              match.delta > 0 else { return nil }
         return previous.height - match.delta
     }
 
     static func isUnchanged(_ first: CGImage, _ second: CGImage) -> Bool {
         guard first.width == second.width, first.height == second.height,
               let a = LongCaptureSample(first), let b = LongCaptureSample(second) else { return false }
-        return a.motion(comparedTo: b) == nil
+        guard let moving = a.motion(comparedTo: b) else { return true }
+        return a.stationaryOutsideAnimation(b, moving: moving)
     }
 
     static func stitch(top: CGImage, bottom: CGImage, overlap: Int) -> CGImage? {
@@ -234,6 +263,7 @@ struct LongCaptureMeasurement: Sendable {
 struct LongScreenshotAccumulator {
     private var previous: CGImage
     private var sample: LongCaptureSample?
+    private var tracking: [UInt8] = []
     private var consumed = 0
     private var pieces: [CGImage] = []
     private(set) var height: Int
@@ -260,37 +290,25 @@ struct LongScreenshotAccumulator {
         guard let sample, let incoming = LongCaptureSample(next) else { return .limit }
         guard let moving = sample.motion(comparedTo: incoming) else { return .unchanged }
         measurement.motionSpan = moving.rows.count
-        let forward = sample.match(incoming, moving: moving)
-        // Repeated rows can produce a plausible forward match during a small
-        // reverse movement. Check the other direction only on an imperfect
-        // match or after motion within this wheel step.
-        let forwardScore: Double
-        switch forward {
-        case .success(let candidate): forwardScore = candidate.score
-        case .failure(.noOverlap) where advancedThisStep > 0: forwardScore = .infinity
+        let alignment = sample.alignment(incoming, moving: moving, advanced: advancedThisStep > 0,
+                                         consumed: consumed, tracking: tracking)
+        let match: LongCaptureMatch
+        switch alignment {
+        case .success(let candidate): match = candidate
         case .failure(let reason):
             measurement.mismatch = reason
             return .mismatch
         }
-        if forwardScore > 0.025, case .success(let reverse) = incoming.match(sample, moving: moving),
-           reverse.score <= forwardScore + 0.025 {
-            guard reverse.score + 0.025 < forwardScore else {
-                measurement.mismatch = .ambiguous
-                return .mismatch
-            }
+        measurement.delta = match.delta
+        if match.delta == 0 { return .unchanged }
+        if match.delta < 0 {
             // Ignore only a small settling motion from this very wheel step.
             // Keep the furthest frame as the anchor for the next forward move.
-            measurement.delta = -reverse.delta
             let tolerance = min(6, advancedThisStep / 4, previous.height / 60)
-            if frameCount > 1, reverse.delta <= tolerance { return .unchanged }
+            if frameCount > 1, -match.delta <= tolerance { return .unchanged }
             measurement.mismatch = .reverse
             return .mismatch
         }
-        guard case .success(let match) = forward else {
-            measurement.mismatch = .noOverlap
-            return .mismatch
-        }
-        measurement.delta = match.delta
         guard height + match.delta <= maximumHeight, height + match.delta <= maximumPixels / width else { return .limit }
         let seam = max(match.seam, consumed - match.delta)
         guard seam + match.delta < moving.rows.upperBound else {
@@ -307,6 +325,7 @@ struct LongScreenshotAccumulator {
             guard let piece = context.makeImage() else { return .limit }
             pieces.append(piece)
         }
+        tracking = sample.scrollingLandmarks(incoming, delta: match.delta)
         self.sample = incoming
         previous = next
         consumed = seam
