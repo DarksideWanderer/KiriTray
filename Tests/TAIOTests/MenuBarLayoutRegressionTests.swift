@@ -62,6 +62,69 @@ struct MenuBarLayoutRegressionTests {
         #expect(!Policy.isSynchronized(hidden + rest, boundary: collapsed))
     }
 
+    @Test func passivePlacementRepairsSevenIconsSplitByDividerWhileBrowserIsProtected() {
+        let divider = CGRect(x: 1468, y: 0, width: 36, height: 24)
+        func item(_ id: String, _ x: CGFloat, _ width: CGFloat, _ mode: MenuBarVisibilityMode) -> Entry {
+            Entry(id: id, frame: CGRect(x: x, y: 0, width: width, height: divider.height), mode: mode)
+        }
+        let left = [item("backup",1386,38,.alwaysHidden), item("shot",1424,44,.alwaysHidden)]
+        let right = [item("remote",1504,35,.alwaysHidden), item("desk",1539,34,.alwaysHidden),
+                     item("agent",1573,38,.hidden), item("search",1611,31,.hidden), item("mouse",1642,36,.hidden)]
+        let visible = [item("input",1711,44,.visible), item("music",2037,38,.visible)]
+        let nowPlaying = CGRect(x: 1678, y: 0, width: 33, height: 24)
+        let entries = left + right + visible
+        #expect(entries.allSatisfy {
+            MenuBarRetryPolicy.belongsToBar($0.frame, divider: divider, primaryWidth: 2560, hasName: true)
+        })
+        #expect(MenuBarPointerPolicy.deferMaintenance(frontmost: "com.google.Chrome"))
+        #expect(Policy.dividerPosition(entries, boundary: divider, fixed: [nowPlaying], screenWidth: 2560) == 880)
+        let activeFocus = CGRect(x: 1454, y: 0, width: 38, height: 24)
+        #expect(Policy.dividerPosition(entries, boundary: divider, fixed: [activeFocus, nowPlaying], screenWidth: 2560) == nil)
+
+        // Verify the *observed* placement before widening the divider.
+        let moved = divider.offsetBy(dx: 174, dy: 0)
+        let grouped = left + right.map { item($0.id, $0.frame.minX - divider.width, $0.frame.width, $0.mode) }
+        #expect(Policy.dividerPosition(grouped + visible, boundary: moved, fixed: [nowPlaying], screenWidth: 2560) == nil)
+        #expect(Policy.dividerChange(grouped + visible, boundary: moved, fixed: [nowPlaying]) == .collapse)
+        let collapsed = CGRect(x: -3338, y: 0, width: 5016, height: 24)
+        let hidden = grouped.map { item($0.id, $0.frame.minX - 4980, $0.frame.width, $0.mode) }
+        #expect(Policy.isSynchronized(hidden + visible, boundary: collapsed))
+        #expect(Policy.dividerChange(hidden + visible, boundary: collapsed, fixed: [nowPlaying]) == .keep)
+        #expect(Policy.dividerPosition(hidden + visible, boundary: collapsed, fixed: [nowPlaying], screenWidth: 2560) == nil)
+    }
+
+    @Test func passiveReadbackAndBackoffWorkWithoutBrowserGesturesOrScreenCapture() {
+        var policy = MenuBarRefreshPolicy(monitoring: true, needsCheck: true, deferredForBrowser: true)
+        for delay in [0.18, 0.12, MenuBarRetryPolicy.delay(failures: 1), MenuBarRetryPolicy.delay(failures: 2)] {
+            policy.pendingDelay = delay
+            #expect(policy.interval == delay)
+            #expect(policy.icons == .none)
+        }
+        policy.pendingDelay = nil
+        #expect(policy.interval == 30)
+        policy.suspended = true
+        policy.pendingDelay = 0.18
+        #expect(policy.interval == nil)
+    }
+
+    @Test func passivePlacementCannotCrossUnknownVisibleOrFixedItems() {
+        let first = item("first",1792,32,.hidden)
+        let second = item("second",1824,32,.alwaysHidden)
+        let visible = item("visible",1824,32,.visible)
+        let last = item("last",1856,32,.hidden)
+        func position(_ entries: [Entry], fixed: [CGRect] = []) -> CGFloat? {
+            Policy.dividerPosition(entries, boundary: open, fixed: fixed, screenWidth: 2560)
+        }
+        #expect(position([second]) == nil)
+        #expect(position([first, last]) == 734)
+        #expect(position([last, first, visible]) == 734)
+        #expect(position([first, second], fixed: [second.frame]) == 734)
+        #expect(position([first, second], fixed: [first.frame]) == nil)
+        #expect(position([item("left",1710,46,.visible), first]) == nil)
+        #expect(position([first], fixed: [CGRect(x: 1700, y: 0, width: 42, height: 60)]) == nil)
+        #expect(Policy.dividerPosition([first], boundary: closed, fixed: [], screenWidth: 2560) == 734)
+    }
+
     @Test func dividerCannotSweepPastUnidentifiedOrVisibleWindows() {
         let a = item("a",1792,30,.alwaysHidden)
         let b = item("b",1822,30,.hidden)

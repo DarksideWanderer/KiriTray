@@ -76,17 +76,35 @@ enum MenuBarLayoutPolicy {
     static func dividerInsertionTarget(_ entries: [Entry], boundary: CGRect, fixed: [CGRect]) -> CGPoint? {
         guard !boundary.isEmpty, boundary.minX >= 0, boundary.width < 1_000,
               entries.allSatisfy({ $0.frame.minX >= boundary.maxX - 1 }) else { return nil }
+        guard let run = adjacentHiddenRun(entries, boundary: boundary, fixed: fixed), run.count >= 2 else { return nil }
+        return CGPoint(x: run.end - 2, y: boundary.midY)
+    }
+
+    // Re-create just our own status item. AppKit positions it by distance
+    // from the right edge; an exact tie inserts it BEFORE the last hidden
+    // icon. Aim two points into the following item, then verify the result.
+    static func dividerPosition(_ entries: [Entry], boundary: CGRect, fixed: [CGRect], screenWidth: CGFloat) -> CGFloat? {
+        guard !boundary.isEmpty, boundary.maxX > 0, screenWidth.isFinite,
+              !fixed.contains(where: { $0.maxX > 0 && $0.minX < boundary.maxX - 1 }),
+              entries.allSatisfy({ $0.frame.minX >= boundary.maxX - 1 ||
+                  ($0.mode != .visible && $0.frame.maxX <= boundary.minX + 1) }),
+              let run = adjacentHiddenRun(entries, boundary: boundary, fixed: fixed),
+              run.end + 2 < screenWidth else { return nil }
+        return screenWidth - run.end - 2
+    }
+
+    private static func adjacentHiddenRun(_ entries: [Entry], boundary: CGRect, fixed: [CGRect]) -> (end: CGFloat, count: Int)? {
         let limit = fixed.filter { $0.maxX > 0 }.map(\.minX).min() ?? .infinity
         var edge = boundary.maxX
         var count = 0
-        for item in entries.sorted(by: { $0.frame.minX < $1.frame.minX }) {
+        let right = entries.filter { $0.frame.minX >= boundary.maxX - 1 }
+        for item in right.sorted(by: { $0.frame.minX < $1.frame.minX }) {
             guard item.mode != .visible, abs(item.frame.minX - edge) <= 1,
                   item.frame.maxX <= limit + 1 else { break }
             edge = item.frame.maxX
             count += 1
         }
-        guard count >= 2 else { return nil }
-        return CGPoint(x: edge - 2, y: boundary.midY)
+        return count > 0 ? (edge, count) : nil
     }
 
     private static func prepend(_ item: Entry, to group: [Entry], boundary: CGRect) -> (id: String, target: CGPoint) {

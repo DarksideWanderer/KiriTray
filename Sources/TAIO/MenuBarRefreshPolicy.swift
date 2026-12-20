@@ -25,10 +25,10 @@ struct MenuBarRefreshPolicy {
         guard !suspended else { return nil }
         if panel { return 2 }
         var delay: TimeInterval? = inspector ? 5 : nil
-        // A deferred restore must not keep retrying, sampling activity, or
-        // bypassing the backoff. Activating another app wakes the scheduler.
+        // Browser protection suspends gestures. A Space change or a passive
+        // divider repair can still request one geometry check without mouse tracking.
         if deferredForBrowser {
-            return monitoring ? min(delay ?? 30, 30) : delay
+            return monitoring ? min(delay ?? 30, 30, pendingDelay ?? 30) : delay
         }
         if monitoring || requested {
             let maintenance = requested || needsCheck ? max(pendingDelay ?? 1, retryAfter) : 30

@@ -201,6 +201,10 @@ final class MenuBarManagerStore: NSObject, ObservableObject {
     private var retriedMissingBoundary = false
     private var dividerFailures = 0
     private var nextDividerAttempt = Date.distantPast
+    private var placementFailures = 0
+    private var nextPlacementAttempt = Date.distantPast
+    private var retiredDividerID: CGWindowID?
+    private var fixedFrames: [CGRect] = []
     private let iconCapture = MenuBarIconCapture()
     private var restoringItem = false
     private var needsReconcile = true
@@ -232,11 +236,7 @@ final class MenuBarManagerStore: NSObject, ObservableObject {
         control.button?.sendAction(on: [.leftMouseUp, .rightMouseUp])
         control.button?.toolTip = L10n.tr("taio.menu.bar.menubarmanager")
         controlItem = control
-        let boundary = NSStatusBar.system.statusItem(withLength: 20)
-        boundary.autosaveName = "TAIO.iBar.boundary"
-        boundary.button?.title = ""
-        boundary.button?.toolTip = L10n.tr("hidden.section.divider")
-        boundaryItem = boundary
+        installDivider()
         observers.append(NotificationCenter.default.addObserver(forName: NSApplication.willTerminateNotification, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.shutdown() }
         })
@@ -429,6 +429,9 @@ final class MenuBarManagerStore: NSObject, ObservableObject {
         pauseLayoutForInteraction()
         consecutiveFailures = 0
         nextDividerAttempt = .distantPast
+        nextPlacementAttempt = .distantPast
+        placementFailures = 0
+        if deferredForBrowser { pendingDelay = 3 }
         nextAttempt = Date().addingTimeInterval(3)
         scheduleRefresh()
     }
@@ -437,7 +440,7 @@ final class MenuBarManagerStore: NSObject, ObservableObject {
         guard monitorEnabled || inspectorVisible || isAggregationPanelVisible else { return }
         drift.reset()
         waitingForInput = false
-        pendingDelay = nil
+        pendingDelay = deferredForBrowser ? 1 : nil
         needsReconcile = true
         // Coalesce launch bursts without postponing a pending check or shortening failure backoff.
         scheduleRefresh(earlierOnly: true)
@@ -474,6 +477,7 @@ final class MenuBarManagerStore: NSObject, ObservableObject {
             drift.reset()
             // A just-created NSStatusItem may not have a WindowServer entry yet.
             needsReconcile = !retriedMissingBoundary
+            if needsReconcile && deferredForBrowser { pendingDelay = 1 }
             retriedMissingBoundary = true
             urgentReconcile = false
             restoringItem = false
@@ -481,10 +485,12 @@ final class MenuBarManagerStore: NSObject, ObservableObject {
             return
         }
         retriedMissingBoundary = false
-        // Resizing our own divider requires neither synthetic input nor a
-        // successful sort. Do it before waiting for AX, idle input or order retries.
-        if updateDivider() { return }
-        if !layoutHasDrifted() {
+        // Restore the hidden section even when the browser guard forbids drags.
+        // Always verify the actual placement before making the divider wide.
+        let entries = layoutEntries
+        if repositionDividerIfNeeded(entries, boundary: boundary) { return }
+        if updateDivider(entries) { return }
+        if MenuBarLayoutPolicy.isSynchronized(entries, boundary: boundary) {
             deferredForBrowser = false
             drift.reset()
             needsReconcile = false
@@ -507,17 +513,77 @@ final class MenuBarManagerStore: NSObject, ObservableObject {
         }
     }
 
+    private static let dividerName = "TAIO.iBar.boundary"
+
+    private func installDivider(position: CGFloat? = nil) {
+        if let existing = boundaryItem {
+            retiredDividerID = currentBoundary?.windowID
+            NSStatusBar.system.removeStatusItem(existing)
+            boundaryItem = nil
+            currentBoundary = nil
+        }
+        if let position {
+            UserDefaults.standard.set(Double(position), forKey: "NSStatusItem Preferred Position " + Self.dividerName)
+        }
+        let divider = NSStatusBar.system.statusItem(withLength: 20)
+        divider.autosaveName = Self.dividerName
+        divider.button?.title = ""
+        divider.button?.toolTip = L10n.tr("hidden.section.divider")
+        boundaryItem = divider
+    }
+
+    private func repositionDividerIfNeeded(_ entries: [MenuBarLayoutPolicy.Entry], boundary: CGRect) -> Bool {
+        guard let width = NSScreen.screens.first?.frame.width,
+              let position = MenuBarLayoutPolicy.dividerPosition(entries, boundary: boundary,
+                                                               fixed: fixedFrames, screenWidth: width) else {
+            placementFailures = 0
+            nextPlacementAttempt = .distantPast
+            return false
+        }
+        guard Date() >= nextPlacementAttempt else { return false }
+        guard NSEvent.pressedMouseButtons == 0,
+              let pointer = CGEvent(source: nil)?.location, !boundary.insetBy(dx: -width, dy: -2).contains(pointer),
+              !hasBlockingMenu() else {
+            // Don't resize a partial section under the pointer or put a
+            // passive repair on the browser's much longer drag-backoff timer.
+            deferredForBrowser = Self.browserProtected
+            needsReconcile = true
+            pendingDelay = 2
+            nextAttempt = .distantPast
+            return true
+        }
+        placementFailures += 1
+        nextPlacementAttempt = Date().addingTimeInterval(MenuBarRetryPolicy.delay(failures: placementFailures))
+        installDivider(position: position)
+        drift.reset()
+        deferredForBrowser = Self.browserProtected
+        needsReconcile = true
+        nextAttempt = .distantPast
+        nextDividerAttempt = .distantPast
+        pendingDelay = 0.18
+        supervisionStatus = L10n.tr("collapsing.hidden.section")
+        layoutLog.info("Repositioning own divider without mouse input. Offset=\(position)")
+        return true
+    }
+
     private func boundaryWindow(in windows: [[String: Any]]) -> ResolvedMenuBarWindow? {
+        let activeID = boundaryItem?.button?.window?.windowNumber
+        var named: ResolvedMenuBarWindow?
         for window in windows {
             guard (window[kCGWindowOwnerPID as String] as? Int32) == ProcessInfo.processInfo.processIdentifier,
                   let id = window[kCGWindowNumber as String] as? UInt32,
-                  ((window[kCGWindowName as String] as? String) == "TAIO.iBar.boundary" ||
-                      Int(id) == boundaryItem?.button?.window?.windowNumber),
+                  id != retiredDividerID || activeID == Int(id),
                   let raw = window[kCGWindowBounds as String] as? NSDictionary,
                   let frame = CGRect(dictionaryRepresentation: raw) else { continue }
-            return ResolvedMenuBarWindow(windowID: id, frame: frame)
+            let resolved = ResolvedMenuBarWindow(windowID: id, frame: frame)
+            if activeID == Int(id) { return resolved }
+            // An old named window can linger for one refresh after replacement.
+            if window[kCGWindowName as String] as? String == Self.dividerName,
+               named == nil || window[kCGWindowIsOnscreen as String] as? Bool == true {
+                named = resolved
+            }
         }
-        return nil
+        return named
     }
 
     private var layoutEntries: [MenuBarLayoutPolicy.Entry] {
@@ -525,10 +591,6 @@ final class MenuBarManagerStore: NSObject, ObservableObject {
             guard let frame = item.frame else { return nil }
             return .init(id: item.id, frame: frame, mode: visibilityMode(for: item))
         }
-    }
-
-    private var fixedFrames: [CGRect] {
-        items.compactMap { $0.canHide ? nil : $0.frame }
     }
 
     private func layoutHasDrifted() -> Bool {
@@ -539,11 +601,11 @@ final class MenuBarManagerStore: NSObject, ObservableObject {
     /// Always decide from a single WindowServer snapshot. A deferred sort, a
     /// failed move or an item being temporarily shown must not expand the group.
     @discardableResult
-    private func updateDivider() -> Bool {
+    private func updateDivider(_ entries: [MenuBarLayoutPolicy.Entry]? = nil) -> Bool {
         guard let boundary = currentBoundary?.frame, let divider = boundaryItem,
               !isTerminating, !sessionSuspended, !longCaptureInteraction,
               !layoutDragActive, temporaryItemID == nil else { return false }
-        let change = MenuBarLayoutPolicy.dividerChange(layoutEntries, boundary: boundary, fixed: fixedFrames)
+        let change = MenuBarLayoutPolicy.dividerChange(entries ?? layoutEntries, boundary: boundary, fixed: fixedFrames)
         guard change != .keep else {
             dividerFailures = 0
             nextDividerAttempt = .distantPast
@@ -568,6 +630,7 @@ final class MenuBarManagerStore: NSObject, ObservableObject {
             divider.length = divider.length == target ? target + 1 : target
         } else {
             divider.length = target
+            deferredForBrowser = Self.browserProtected
             pendingDelay = 0.12
             supervisionStatus = change == .collapse ? L10n.tr("collapsing.hidden.section") : L10n.tr("restoring.visible.section")
             nextAttempt = .distantPast
@@ -610,6 +673,7 @@ final class MenuBarManagerStore: NSObject, ObservableObject {
     func refresh(captureImages: Bool = true) {
         guard !layoutDragActive, !sessionSuspended, !longCaptureInteraction, !isTerminating else { return }
         currentBoundary = nil
+        fixedFrames.removeAll(keepingCapacity: true)
         ownerFilter.beginRefresh()
         var sawWindowCandidate = false
         var found: [ManagedMenuBarItem] = []
@@ -634,13 +698,19 @@ final class MenuBarManagerStore: NSObject, ObservableObject {
                       bounds.width <= 600 else { continue }
                 let windowName = entry[kCGWindowName as String] as? String
                 let hasName = windowName?.isEmpty == false
+                let onScreen = (entry[kCGWindowIsOnscreen as String] as? Bool) == true
                 guard windowName != "System Status Item Clone",
                       MenuBarRetryPolicy.belongsToBar(bounds, divider: reference?.frame, primaryWidth: primaryWidth, hasName: hasName),
-                      MenuBarRetryPolicy.isLayoutCandidate(bounds, onScreen: (entry[kCGWindowIsOnscreen as String] as? Bool) == true, hasName: hasName) else { continue }
+                      MenuBarRetryPolicy.isLayoutCandidate(bounds, onScreen: onScreen, hasName: hasName) else { continue }
+                if owner.int32Value == ProcessInfo.processInfo.processIdentifier {
+                    if onScreen, windowNumber.uint32Value != reference?.windowID, windowName != Self.dividerName {
+                        fixedFrames.append(bounds)
+                    }
+                    continue
+                }
                 let rawName = entry[kCGWindowOwnerName as String] as? String
                 let ownerName = rawName ?? L10n.tr("unknown.app")
-                guard owner.int32Value != ProcessInfo.processInfo.processIdentifier,
-                      ownerName != "Window Server" else { continue }
+                guard ownerName != "Window Server" else { continue }
                 sawWindowCandidate = true
                 guard ownerFilter.includes(owner.int32Value, hasLiveWindow: true) else { continue }
                 let title = hasName ? windowName! : ownerName
@@ -660,20 +730,22 @@ final class MenuBarManagerStore: NSObject, ObservableObject {
                 } else {
                     unnamed.insert(windowNumber.uint32Value)
                 }
-                found.append(
-                    ManagedMenuBarItem(
-                        id: identifier,
-                        title: title,
-                        applicationName: ownerName,
-                        help: nil,
-                        originalPosition: bounds.origin,
-                        size: bounds.size,
-                        positionSettable: true,
-                        ownerPID: pid_t(owner.int32Value),
-                        windowID: CGWindowID(windowNumber.uint32Value),
-                        element: nil
-                    )
+                let item = ManagedMenuBarItem(
+                    id: identifier,
+                    title: title,
+                    applicationName: ownerName,
+                    help: nil,
+                    originalPosition: bounds.origin,
+                    size: bounds.size,
+                    positionSettable: true,
+                    ownerPID: pid_t(owner.int32Value),
+                    windowID: CGWindowID(windowNumber.uint32Value),
+                    element: nil
                 )
+                // WindowServer keeps inactive Control Center extras at their
+                // former positive x coordinate, overlapping the live row.
+                if !item.canHide && onScreen { fixedFrames.append(bounds) }
+                found.append(item)
             }
             // Same-size displays can overlap in Quartz coordinates. Prefer
             // the named originals over anonymous mirrors of the same owner.
@@ -852,7 +924,8 @@ final class MenuBarManagerStore: NSObject, ObservableObject {
         deferredForBrowser = true
         needsReconcile = false
         waitingForInput = false
-        pendingDelay = nil
+        let placementDelay = nextPlacementAttempt.timeIntervalSinceNow
+        pendingDelay = placementDelay > 0 ? max(0.18, placementDelay) : nil
         drift.reset()
         if supervisionStatus != L10n.tr("restoring.saved.order.after.leaving.browser") {
             supervisionStatus = L10n.tr("restoring.saved.order.after.leaving.browser")
